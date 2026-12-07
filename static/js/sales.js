@@ -96,7 +96,7 @@ Stage.prototype.render = function () {
  s.types.forEach(function (t) { var n = Math.round(cl((lt - t.a) / (t.b - t.a)) * t.txt.length); t.el.textContent = t.txt.slice(0, n) + (lt >= t.a && lt < t.b + .2 && Math.floor(lt * 3) % 2 == 0 ? '｜' : ''); });
  s.oks.forEach(function (e) { e.classList.toggle('ok', lt >= +e.dataset.ok); }); s.ons.forEach(function (e) { e.classList.toggle('on', lt >= +e.dataset.on); }); s.sts.forEach(function (e) { e.classList.toggle('on', lt >= +e.dataset.st); });
  s.wv.forEach(function (b, k) { b.style.height = 'calc(var(--u) * ' + (10 + 46 * Math.abs(Math.sin(lt * 6 + k * .8) * Math.sin(lt * 2.3 + k * .3))) + ')'; });
- if (s.timer) { var x = Math.floor(Math.max(0, lt) * 7 + 754); s.timer.textContent = '語音通話中　' + String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); }
+ if (s.timer) { var x = Math.floor(Math.max(0, lt) + 754); s.timer.textContent = '語音通話中　' + String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); }
  if (s.pop) { var k = eo((lt - .1) / .4); s.pop.style.opacity = k; s.pop.style.transform = 'scale(' + (.6 + .4 * k) + ')'; }
 };
 
@@ -113,7 +113,7 @@ var SV = {
 var heroV = function (mob) {
  return '<section class="hero"><div class="wrap">' + T('svEyebrow', 'div').replace('<div ', '<div class="eyebrow" ') + '<h1>' + T('svTitle') + '<span class="hl">' + T('svTitleHl') + '</span></h1>' + T('svLead', 'p') +
   (mob ? '<div class="hint"><b>往下慢慢滑，30 秒看完這趟諮詢會怎麼聊</b><ol class="chips">' + CH_V.slice(0, 4).map(function (c, i) { return '<li><span>' + (i + 1) + '</span>' + c.tab + '</li>'; }).join('') + '</ol>' + CHEV + '</div>'
-   : '<p style="font-size:15px;color:var(--muted);margin-top:4px">請捲動滑鼠，左邊的動畫會跟著播。</p><div class="cta-mini" style="margin-top:20px"><div class="price">' + price() + '<small>' + T('svPriceUnit') + '</small></div>' + ctaBtns() + '</div>') +
+   : '<div class="cta-mini" style="margin-top:20px"><div class="price">' + price() + '<small>' + T('svPriceUnit') + '</small></div>' + ctaBtns() + '</div>') +
   '</div></section>';
 };
 function renderVM() {
@@ -144,12 +144,17 @@ function mountV(mob, scope, so) {
   /* 動畫永遠對準「最靠近畫面中間」的那一段字（捲太快也不會錯位；不用 IntersectionObserver 的入場事件） */
   var ss = $$('.ssec', scope), raf = 0;
   /* 首頁預約流程（2026-11-26 大正）：四步像疊積木，一步滑上來定在原本的位置，下一步再疊上去；捲動距離短一點 */
-  var col = so.stack && $('.pcol', scope), pin = col && $('.pin', col);
-  if (col) {
-   var seg = 0, fit = function () { seg = Math.round(innerHeight * .22); col.style.height = (pin.offsetHeight + seg * 3.6) + 'px'; };
+  var trk = so.stack && $('.ptrack', scope), stk = trk && $('.pstick', trk), col = trk && $('.pcol', trk);
+  if (trk) {
+   /* 2026-12-01 大正：整段（標題＋手機＋四步）一進來就固定在畫面上，四步疊完才繼續往下；固定的高度一開始就留好，不會頓 */
+   var seg = 0, fit = function () {
+    var nv = document.querySelector('.site-nav') || document.querySelector('.nav'), nh = nv ? Math.round(nv.getBoundingClientRect().height) : 0, sh = stk.offsetHeight;
+    var tp = Math.min(nh, innerHeight - sh - 10); stk.style.top = tp + 'px'; stk.dataset.top = tp;
+    seg = Math.round(Math.max(150, innerHeight * .26)); trk.style.height = (sh + seg * 4.2) + 'px';
+   };
    fit();
    var pickS = function () {
-    raf = 0; if (!st.alive) return; var r = col.getBoundingClientRect(), top = parseFloat(getComputedStyle(pin).top) || 0;
+    raf = 0; if (!st.alive) return; var r = trk.getBoundingClientRect(), top = parseFloat(stk.dataset.top) || 0;
     var y = top - r.top, ch = y < 0 ? 0 : Math.min(ss.length - 1, Math.floor(y / seg)), shown = r.top < innerHeight * .78;
     ss.forEach(function (e, i) { e.classList.toggle('in', shown && i <= ch); e.classList.toggle('act', shown && i === ch); });
     $$('.pseg i', col).forEach(function (e, i) { e.classList.toggle('on', i <= ch); }); var pn = $('.pnum', col); if (pn) pn.textContent = (ch + 1) + '／' + ss.length;
@@ -285,17 +290,17 @@ if (CFG.mode === 'home') {
   stages.forEach(function (s) { s.alive = false; }); stages = [];
   var mob = mq.matches; lastMob = mob;
   if (mob) {   /* 手機（11/26 大正）：只放一支手機動畫，四步從頭播到尾，不放文字說明卡 */
-   el.innerHTML = '<div class="sp sp-home sp-proc"><div class="wrap">' + '<h2 class="section-title"><span class="hl">' + T('hpProcTitle') + '</span></h2>' + T('hpProcLead', 'p').replace('<p ', '<p class="lead" ') + '</div>' +
+   el.innerHTML = '<div class="sp sp-home sp-proc"><div class="ptrack"><div class="pstick"><div class="wrap">' + '<h2 class="section-title"><span class="hl">' + T('hpProcTitle') + '</span></h2>' + T('hpProcLead', 'p').replace('<p ', '<p class="lead" ') + '</div>' +
     '<div class="wrap mph"><div class="mphone"></div><div class="mcap"></div></div>' +
     '<div class="wrap pgo"><a class="btn btn-brass" href="/services/">立即預約服務諮詢</a></div></div>';
    var mst = new Stage($('.mphone', el), { pw: 270, advance: true, scene: sceneP, chs: CH_P }); stages.push(mst);
    mst.on(function (ch) { $('.mcap', el).innerHTML = '<b>' + CH_P[ch].title + '</b><div class="pbar pbar2"><div class="pseg">' + CH_P.map(function (_, i) { return '<i class="' + (i <= ch ? 'on' : '') + '"></i>'; }).join('') + '</div><b class="pnum">' + (ch + 1) + '／' + CH_P.length + '</b></div>'; });
    return;
   }
-  el.innerHTML = '<div class="sp sp-home sp-proc"><div class="wrap">' + '<h2 class="section-title"><span class="hl">' + T('hpProcTitle') + '</span></h2>' + T('hpProcLead', 'p').replace('<p ', '<p class="lead" ') + '</div>' +
+  el.innerHTML = '<div class="sp sp-home sp-proc"><div class="ptrack"><div class="pstick"><div class="wrap">' + '<h2 class="section-title"><span class="hl">' + T('hpProcTitle') + '</span></h2>' + T('hpProcLead', 'p').replace('<p ', '<p class="lead" ') + '</div>' +
    '<div class="wrap"><div class="story"><div class="stick" id="stC"><div class="ph"></div><div class="cap2"></div></div><div class="col pcol"><div class="pin">' + (mob ? '' : '<div class="pbar"><span>請捲動滑鼠</span><div class="pseg">' + [0, 1, 2, 3].map(function () { return '<i></i>'; }).join('') + '</div><b class="pnum">1／4</b></div>') +
    [1, 2, 3, 4].map(function (n) { return '<div class="ssec" data-ch="' + (n - 1) + '"><div class="mini" data-mini="' + (n - 1) + '"></div><ol class="steps pstep"><li><div class="sn"><small>STEP</small><b>' + n + '</b></div><div class="bx">' + T('hpStep' + n + 'T', 'b') + T('hpStep' + n + 'D') + '</div></li></ol></div>'; }).join('') +
-   '</div></div></div></div>' +
+   '</div></div></div></div></div></div>' +
    '<div class="wrap pgo"><a class="btn btn-brass" href="/services/">立即預約服務諮詢</a></div></div>';
   mountV(mob, el, { scene: sceneP, chs: CH_P, stack: true });
  };
