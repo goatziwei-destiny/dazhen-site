@@ -1,0 +1,2 @@
+{{/* 主題/小類列表頁的「整理：大正・最近更新」署名。日期取這頁最新一篇文章的真實發布日期，沒有文章就不顯示日期。 */}}
+<p class="hub-byline">整理：<a href="/about/">大正</a>{{ range first 1 (where .Pages "Params.draft" "ne" true).ByDate.Reverse }}　·　最近更新：<time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2006-01-02" }}</time>{{ end }}</p>
