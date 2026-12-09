@@ -41,10 +41,10 @@ var steps = function (pre) { return '<ol class="steps hsteps">' + [1, 2, 3, 4].m
 var NOTES = (CFG.rules || []).map(function (r, i) { return { t: r[0], d: r[1], n: i + 1 }; });   // 語音頁完整預約規則（後台「預約須知」note1~6）
 var rules = function () {
  var list = NOTES.map(function (r) { return '<li><b data-k="note' + r.n + 'Title">' + esc(r.t) + '</b><span data-k="note' + r.n + 'Desc">' + br(r.d) + '</span></li>'; });
- return '<ul class="rules" style="margin-top:18px;max-width:760px">' + list.join('') + '</ul><a class="more" href="/services/#faq" style="display:inline-block;margin-top:16px;font-weight:700;color:var(--clay);border-bottom:2px solid currentColor">還有其他問題？看常見問題 →</a>';
+ return '<ul class="rules" style="margin-top:18px;max-width:760px">' + list.join('') + '</ul><a class="more" href="/#faq" style="display:inline-block;margin-top:16px;font-weight:700;color:var(--clay);border-bottom:2px solid currentColor">還有其他問題？看常見問題 →</a>';
 };
 var memtip = function (kt, kd) { return '<div class="memtip">' + T(kt, 'b') + T(kd) + '</div>'; };
-var ctaBand = function () { return '<section class="cta-band"><div class="wrap">' + T(P + 'CtaTitle', 'h2') + '<p>' + T(P + 'CtaName') + '　' + price() + '／' + (KIND === 'text' ? T('txPriceUnit') : '60 分鐘') + '</p><div class="cta-row">' + BOOK('btn btn-brass', P + 'BookBtn') + '<div class="qr"><img src="' + QR + '" alt="LINE QR Code" width="84" height="84"><div><small>或掃 QR Code 加 LINE</small><small>LINE 搜尋 ID</small><b>' + esc(CFG.lineId || '') + '</b></div></div></div></div></section>'; };
+var ctaBand = function () { return '<section class="cta-band"><div class="wrap">' + T(P + 'CtaTitle', 'h2') + (KIND === 'text' ? '<p>' + T('txCtaName') + '　' + price() + '／' + T('txPriceUnit') + '</p>' : '') + '<div class="cta-row">' + BOOK('btn btn-brass', P + 'BookBtn') + '<div class="qr"><img src="' + QR + '" alt="LINE QR Code" width="84" height="84"><div><small>或掃 QR Code 加 LINE</small><small>LINE 搜尋 ID</small><b>' + esc(CFG.lineId || '') + '</b></div></div></div></div></section>'; };
 var ctaBtns = function () { return '<div class="cta-btns">' + BOOK('btn btn-brass', P + 'BookBtn') + LINE('btn btn-navy', P + 'LineBtn') + '</div>'; };
 
 /* ================= 語音版：手機動畫（字固定，不開放後台改） ================= */
@@ -149,7 +149,10 @@ function mountV(mob, scope, so) {
    /* 2026-12-01 大正：整段（標題＋手機＋四步）一進來就固定在畫面上，四步疊完才繼續往下；固定的高度一開始就留好，不會頓 */
    var seg = 0, fit = function () {
     var nv = document.querySelector('.site-nav') || document.querySelector('.nav'), nh = nv ? Math.round(nv.getBoundingClientRect().height) : 0, sh = stk.offsetHeight;
-    var tp = Math.min(nh, innerHeight - sh - 10); stk.style.top = tp + 'px'; stk.dataset.top = tp;
+    /* 12/09（GPT #71 P2）：視窗太矮放不下時，原本整段往上推、標題會被上方導覽列蓋住 → 改成固定在導覽列下面、整段等比例縮小（最小 0.6 倍） */
+    stk.style.zoom = ''; sh = stk.offsetHeight;   // 先量原本的高度
+    var avail = innerHeight - nh - 10, k = sh > avail ? Math.max(.6, avail / sh) : 1;
+    stk.style.zoom = k < 1 ? k.toFixed(3) : ''; stk.style.top = (k < 1 ? Math.round(nh / k) : nh) + 'px'; stk.dataset.top = nh;   // zoom 之後 top 也會跟著縮，要除回來
     seg = Math.round(Math.max(150, innerHeight * .26)); trk.style.height = (sh + seg * 4.2) + 'px';
    };
    fit();
