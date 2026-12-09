@@ -188,6 +188,7 @@ h1,h2,h3,h4{text-wrap:balance}p,li{text-wrap:pretty}
 .social-icon.si-line{background:#06C755}.social-icon.si-line svg{width:22px;height:22px}
 .sticky-cta{position:fixed;left:0;right:0;bottom:0;z-index:150;background:rgba(27,40,69,.97);border-top:1px solid rgba(255,255,255,.12);padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));display:none;gap:8px;align-items:center;transform:translateY(110%);transition:transform .25s}
 .sticky-cta.show{transform:none}
+@media(min-width:901px){.sticky-cta.show.off-proc{transform:translate(-50%,140%)}}
 .sticky-cta .btn{flex:1;padding:11px 10px;font-size:14px}
 .sticky-cta .x{flex:0 0 32px;height:32px;border:none;background:none;color:var(--text-muted);font-size:20px;cursor:pointer;font-family:inherit}
 @media(max-width:767px){.sticky-cta{display:flex}body{padding-bottom:64px}}
@@ -368,7 +369,7 @@ body{letter-spacing:.02em}
 <div id="app"></div>
 {{- if eq $.page "home" }}{{- $defs := dict -}}{{- range index site.Data.sales "home" }}{{ $defs = merge $defs (dict (index . 0) (index . 3)) }}{{ end }}
 <script>window.SALES = { mode: "home", kind: "voice", defaults: {{ $defs | jsonify | safeJS }}, fee: 3600, lineUrl: {{ site.Params.lineUrl }}, lineId: {{ site.Params.lineBasicId }}, bookUrl: "/booking/" };</script>
-<script src="/js/sales.js?v=20261201a"></script>{{ end }}
+<script src="/js/sales.js?v=20261209a"></script>{{ end }}
 <script src="/booking-bridge.js?v=20261108"></script>
 <script src="/line-qr.js?v=20261011" defer></script>
 <script>
@@ -463,12 +464,12 @@ const SITE = {
   textServiceTitle: "用文字慢慢問，回覆可以反覆看",
   textServiceDesc: "適合不方便通話、講話會緊張，或想把回答留下來慢慢看的人。你用文字寫下想問的事，我看完命盤後，用文字一題一題回覆。",
   textServicePrice: "NT$990",
-  textServicePriceUnit: "每次最多 2 題，每題 500 字內",
+  textServicePriceUnit: "每次最多 2 題，每題 3000 字內",
   serviceRows: '60 分鐘，時間內不限題數\n可加看面相，不另收費\n先定盤，對上才開始計時',
   compareTitle: '三種方式，差在哪裡',
   compareRows: '誰幫你看盤｜大正本人｜大正本人｜程式自動產生\n怎麼進行｜60 分鐘語音通話，不開鏡頭｜寫下 2 個問題，收到文字回覆｜輸入生日，馬上出結果\n多久拿到｜約好的時段當天｜確認收款後 7–10 個工作天｜幾秒鐘\n最大的好處｜當下就能問清楚｜回覆隨時拿出來反覆讀｜馬上就有結果\n事後回看｜重點整理成文字，會員中心可讀，可下載 PDF｜會員中心可讀，可下載 PDF｜看各網站\n退費｜無法定盤全額退；開始前 24 小時取消全額退｜付款 7 天內還沒開始寫，或超過 10 個工作天沒寄出｜看各網站\n適合誰｜想一次問清楚、來回討論的人｜預算有限、不喜歡電話對談的人｜好奇，想先玩玩看',
-  textServiceRows: '2 個問題，每題 500 字內\n不用約時間、不用講電話\n寫好用 LINE 和 Email 通知你',
-  textServiceDetail: "✍️ 在預約表單寫下問題（最多 2 題，每題 500 字內），不用約時段、不通話<br>⏳ 確認收款後 7-10 個工作天內，用文字回覆到你的 Email<br>📲 預約後掃描 QR Code 綁定 LINE，匯款末五碼在網頁或 LINE 都能回報，完成會同步通知<br>🕐 要填確定的出生時間（文字版不核對過去發生的事）<br>↩️ 付款後 7 天內、我還沒開始撰寫，可以退款；沒有改約、遲到的問題",
+  textServiceRows: '2 個問題，每題 3000 字內\n不用約時間、不用講電話\n寫好用 LINE 和 Email 通知你',
+  textServiceDetail: "✍️ 在預約表單寫下問題（最多 2 題，每題 3000 字內），不用約時段、不通話<br>⏳ 確認收款後 7-10 個工作天內，用文字回覆到你的 Email<br>📲 預約後掃描 QR Code 綁定 LINE，匯款末五碼在網頁或 LINE 都能回報，完成會同步通知<br>🕐 要填確定的出生時間（文字版不核對過去發生的事）<br>↩️ 付款後 7 天內、我還沒開始撰寫，可以退款；沒有改約、遲到的問題",
 
 
   // ── 排盤體驗（iframe 嵌入）──
@@ -745,8 +746,10 @@ function setupStickyCta_() {
   // 2026-11-03 大正：手機上預約列跟著捲動一下出現一下消失，會擋視線。改成：捲過開場出現一次之後就固定在底部，不再進進出出（按 × 才收起）
   var past = function (h) { return h.getBoundingClientRect().bottom < 0; };
   var upd = function () { if (!stickyClosed_ && past(hero)) bar.classList.add('show'); };
-  if (!window.__stickyBound) { window.addEventListener('scroll', function () { var b = document.getElementById('stickyCta'), h = document.querySelector('.hero'); if (b && h && !stickyClosed_ && past(h)) b.classList.add('show'); }, { passive: true }); window.__stickyBound = true; }
-  upd();
+  // 大正 12/09：電腦版捲到「預約流程」那一段（左邊手機固定、右邊四步疊上來）時，底部預約條會蓋到手機下方的步驟名稱 → 這一段先收起來，捲過去再出現
+  var procHide = function () { var b = document.getElementById('stickyCta'), t = document.querySelector('.sp-proc .ptrack'); if (!b) return; var r = t && window.innerWidth > 900 ? t.getBoundingClientRect() : null; b.classList.toggle('off-proc', !!(r && r.top < window.innerHeight && r.bottom > 0)); };
+  if (!window.__stickyBound) { window.addEventListener('scroll', function () { var b = document.getElementById('stickyCta'), h = document.querySelector('.hero'); if (b && h && !stickyClosed_ && past(h)) b.classList.add('show'); procHide(); }, { passive: true }); window.addEventListener('resize', procHide, { passive: true }); window.__stickyBound = true; }
+  upd(); procHide();
 }
 
 // 先用 SITE 預設值立即渲染（SEO + 快速顯示）；建置時已預先寫好內容的話（scripts/prerender-home.js），就先沿用，只接上互動功能

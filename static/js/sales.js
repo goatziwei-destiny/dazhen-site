@@ -44,7 +44,7 @@ var rules = function () {
  return '<ul class="rules" style="margin-top:18px;max-width:760px">' + list.join('') + '</ul><a class="more" href="/services/#faq" style="display:inline-block;margin-top:16px;font-weight:700;color:var(--clay);border-bottom:2px solid currentColor">還有其他問題？看常見問題 →</a>';
 };
 var memtip = function (kt, kd) { return '<div class="memtip">' + T(kt, 'b') + T(kd) + '</div>'; };
-var ctaBand = function () { return '<section class="cta-band"><div class="wrap">' + T(P + 'CtaTitle', 'h2') + '<p>' + T(P + 'CtaName') + '　' + price() + '／' + (KIND === 'text' ? T('txPriceUnit') : '60 分鐘') + '</p><div class="cta-row">' + BOOK('btn btn-brass', P + 'BookBtn') + '<div class="qr"><img src="' + QR + '" alt="LINE QR Code" width="84" height="84"><div><small>或掃 QR Code 加 LINE</small><small>LINE 搜尋 ID</small><b>' + esc(CFG.lineId || '') + '</b></div></div></div></div></section>'; };
+var ctaBand = function () { return '<section class="cta-band"><div class="wrap">' + T(P + 'CtaTitle', 'h2') + (KIND === 'text' ? '<p>' + T('txCtaName') + '　' + price() + '／' + T('txPriceUnit') + '</p>' : '') + '<div class="cta-row">' + BOOK('btn btn-brass', P + 'BookBtn') + '<div class="qr"><img src="' + QR + '" alt="LINE QR Code" width="84" height="84"><div><small>或掃 QR Code 加 LINE</small><small>LINE 搜尋 ID</small><b>' + esc(CFG.lineId || '') + '</b></div></div></div></div></section>'; };
 var ctaBtns = function () { return '<div class="cta-btns">' + BOOK('btn btn-brass', P + 'BookBtn') + LINE('btn btn-navy', P + 'LineBtn') + '</div>'; };
 
 /* ================= 語音版：手機動畫（字固定，不開放後台改） ================= */
