@@ -1,5 +1,11 @@
 {{ define "head" }}
 {{ partial "blog-css.html" . }}
+<style>
+.topic-intro{background:#fff;border-radius:14px;padding:20px 24px;margin:0 0 28px;line-height:1.95;color:#44403c;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.topic-intro h2{font-size:20px;line-height:1.5;margin:24px 0 10px;color:var(--navy)}
+.topic-intro h2:first-child{margin-top:0}
+.topic-intro ol,.topic-intro ul{margin:0 0 12px 1.4em}
+</style>
 {{ $topic := site.GetPage (printf "/topics/%s" .Params.topic) }}
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[
@@ -25,6 +31,7 @@
 <div class="container blog-wrap blog-layout">
   {{ partial "blog-sidebar.html" . }}
   <section class="blog-main blog-list">
+    {{ with .Content }}<div class="topic-intro">{{ . }}</div>{{ end }}
     <h2 class="sec-h">{{ .Title }}的文章</h2>
     {{ range (where .Pages "Params.draft" "ne" true).ByDate.Reverse }}{{ partial "post-card.html" . }}{{ else }}<div class="blog-empty"><p>這個小類的文章準備中。</p></div>{{ end }}
   </section>
