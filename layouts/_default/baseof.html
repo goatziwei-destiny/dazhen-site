@@ -39,6 +39,7 @@ a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}img
 /* 和首頁同一套：手機選單放第二行，可以左右滑 */
 @media (max-width:900px){.site-nav{padding:0 16px}.site-nav-inner{flex-wrap:wrap;height:auto;padding-top:10px;row-gap:6px}.site-nav-links{order:3;width:100%;margin:0;gap:18px;overflow-x:auto;white-space:nowrap;padding:2px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}.site-nav-links::-webkit-scrollbar{display:none}.site-nav-links a{padding:8px 0}[id]{scroll-margin-top:112px}}
 @media (max-width:480px){.site-nav-brand{font-size:14px;letter-spacing:0;white-space:nowrap}}
+[data-ck][hidden],.ck-sep[hidden]{display:none!important}
 .site-footer{background:var(--navy);color:var(--text-muted);text-align:center;padding:24px;font-size:12px;margin-top:60px}
 .social-links{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .social-icon{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;transition:transform .15s,opacity .15s}
@@ -62,12 +63,12 @@ p,li,figcaption,blockquote{text-wrap:pretty}
   <div class="site-nav-inner">
     <a href="/" class="site-nav-brand">大正<span>·</span>命理諮詢</a>
     <div class="site-nav-links">
-      <a href="/about/">關於大正</a>
-      <a href="/blog/">命理文章</a>
-      <a href="/member/">會員中心</a>
-      {{ with site.GetPage "/testimonials" }}{{ with .RelPermalink }}<a href="{{ . }}">顧客好評</a>{{ end }}{{ end }}
+      <a href="/about/" data-ck="navAbout">關於大正</a>
+      <a href="/blog/" data-ck="navBlog">命理文章</a>
+      <a href="/member/" data-ck="navMember">會員中心</a>
+      {{ with site.GetPage "/testimonials" }}{{ with .RelPermalink }}<a href="{{ . }}" data-ck="navReviews">顧客好評</a>{{ end }}{{ end }}
     </div>
-    <a href="/services/" class="site-nav-cta">立即預約服務諮詢</a>
+    <a href="/services/" class="site-nav-cta" data-ck="navCta">立即預約服務諮詢</a>
   </div>
 </nav>
 
@@ -96,7 +97,7 @@ p,li,figcaption,blockquote{text-wrap:pretty}
     {{ end }}
   </div>
   {{ end }}
-  <p>© {{ now.Year }} 大正命理諮詢．保留所有權利　·　<a href="/privacy-policy/" style="color:inherit">隱私權政策</a></p>
+  <p><span data-ck="footerText">© {{ now.Year }} 大正命理諮詢．保留所有權利</span><span class="ck-sep">　·　</span><a href="/privacy-policy/" style="color:inherit" data-ck="footerPrivacy">隱私權政策</a></p>
 </footer>
 
 <script>
@@ -105,6 +106,29 @@ p,li,figcaption,blockquote{text-wrap:pretty}
       if (!user) { window.netlifyIdentity.on("login", function() { document.location.href = "/admin/"; }); }
     });
   }
+</script>
+<script>
+/* 上方選單和頁尾的字：後台「網站：上方選單／頁尾」改的會蓋掉上面的預設；新版後台清空的那一個就不顯示。
+   只抓這幾個字（part=chrome），同一次瀏覽記在 sessionStorage，換頁不會閃。 */
+(function () {
+  var api = {{ site.Params.bookingFormUrl }}, KEY = 'dzChrome1';
+  if (!api || /[?&]dzpreview=1/.test(location.search)) return;
+  function put(d) {
+    if (!d || typeof d !== 'object' || !d._blank) return;   // 舊版後台沒有 _blank：照頁面上的預設字
+    var els = document.querySelectorAll('[data-ck]');
+    for (var i = 0; i < els.length; i++) {
+      var v = d[els[i].getAttribute('data-ck')];
+      if (typeof v !== 'string') continue;
+      if (v.trim()) { els[i].textContent = v; els[i].hidden = false; } else els[i].hidden = true;
+    }
+    var sep = document.querySelector('.ck-sep'), a = document.querySelector('[data-ck="footerText"]'), b = document.querySelector('[data-ck="footerPrivacy"]');
+    if (sep) sep.hidden = !(a && !a.hidden && b && !b.hidden);
+  }
+  try { put(JSON.parse(sessionStorage.getItem(KEY))); } catch (e) {}
+  window._dzChromeCb = function (d) { put(d); try { if (d && d._blank) sessionStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} };
+  var s = document.createElement('script'); s.async = true; s.src = api + '?page=siteConfig&part=chrome&callback=_dzChromeCb';
+  document.body.appendChild(s);
+})();
 </script>
 <script src="/line-qr.js?v=20261011" defer></script>
 </body>
