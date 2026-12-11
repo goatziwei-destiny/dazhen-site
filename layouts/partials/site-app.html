@@ -103,9 +103,6 @@ h1,h2,h3,h4{text-wrap:balance}p,li{text-wrap:pretty}
 .svc-card h3{font-size:24px;margin:4px 0 12px}.svc-card p{color:var(--text-light);line-height:1.9}
 .svc-label{color:var(--warm);font-size:12px;letter-spacing:2px;font-weight:700}
 .price{font-size:38px;font-weight:700;line-height:1.1}.price-unit{color:var(--text-muted);font-size:13px;margin-bottom:16px}
-.svc-list{list-style:none;margin:0 0 22px;padding:0;display:grid;gap:10px;font-size:14px;color:var(--text-light)}
-.svc-list li{display:flex;gap:10px;line-height:1.7}
-.svc-list svg{flex:0 0 20px;width:20px;height:20px;margin-top:2px;fill:none;stroke:var(--warm);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .svc-card .btn{width:100%}
 @media(max-width:768px){.svc-card{grid-template-columns:1fr;padding:26px 22px;gap:20px}}
 .about-inner{display:grid;grid-template-columns:220px 1fr;gap:48px;align-items:start}
@@ -218,9 +215,6 @@ h1,h2,h3,h4{text-wrap:balance}p,li{text-wrap:pretty}
 .svc-paper .svc-card h3{color:var(--navy)}.svc-paper .svc-card p{color:#4a443e}
 .svc-paper .svc-label{color:var(--clay)}
 .svc-paper .price{color:var(--navy);margin-top:18px}.svc-paper .price-unit{color:#6b635b}
-.svc-paper .svc-list,.ch-card .svc-list{gap:0;color:var(--body);border-top:1px solid var(--rule);font-size:15px;margin-bottom:0}
-.svc-paper .svc-list li,.ch-card .svc-list li{padding:12px 0;border-bottom:1px solid var(--rule)}
-.svc-paper .svc-list svg,.ch-card .svc-list svg{stroke:var(--navy)}
 .svc-paper .btn-primary{background:var(--navy)}
 .sticky-cta.cta-night{background:var(--night);border-top:1px solid rgba(227,195,143,.3)}
 .cta-night .when{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;font-size:12px;line-height:1.45;color:#9aa3b5}
@@ -369,7 +363,7 @@ body{letter-spacing:.02em}
 <div id="app"></div>
 {{- if eq $.page "home" }}{{- $defs := dict -}}{{- range index site.Data.sales "home" }}{{ $defs = merge $defs (dict (index . 0) (index . 3)) }}{{ end }}
 <script>window.SALES = { mode: "home", kind: "voice", defaults: {{ $defs | jsonify | safeJS }}, fee: 3600, lineUrl: {{ site.Params.lineUrl }}, lineId: {{ site.Params.lineBasicId }}, bookUrl: "/booking/" };</script>
-<script src="/js/sales.js?v=20261209b"></script>{{ end }}
+<script src="/js/sales.js?v=20261211a"></script>{{ end }}
 <script src="/booking-bridge.js?v=20261108"></script>
 <script src="/line-qr.js?v=20261011" defer></script>
 <script>
@@ -390,6 +384,13 @@ const SITE = {
   siteUrl: "",              // 你正式的網址，例如 https://yourdomain.com
   ogImage: "",              // 社群分享預覽圖（建議 1200×630px），貼圖片網址在這裡
   lineUrl: "https://lin.ee/vlvPoMa",
+
+  // ── 上方選單（後台「網站：上方選單」；清空那一格＝那一個不顯示）──
+  navAbout: "關於大正",
+  navBlog: "命理文章",
+  navMember: "會員中心",
+  navReviews: "顧客好評",
+  navCta: "立即預約服務諮詢",
 
   // ── 社群連結（填了 url 才會顯示圖示，留空的平台自動隱藏）──
   // ⚠️ 這份是首頁專用的設定；文章頁/列表頁的社群連結是另外在 config.toml 的 [[params.social]] 設定，
@@ -414,6 +415,8 @@ const SITE = {
   brandBadge: "",
 
   // ── Hero 區塊 ──
+  heroMeLine: "我是大正，一隻會算命的羊。",   // 手機開場頭像旁邊那一行
+  heroLineBtn: "先加入 LINE 聊聊",
   heroDesc: "用紫微斗數，把你現在的位置、可能的發展，和可以選的路說清楚。<br>命盤給線索，人生還是你決定。",
   heroInfoCard: [
     { label: "諮詢經驗", value: "3 年" },
@@ -425,6 +428,12 @@ const SITE = {
   aboutPhoto: "/images/avatar-goat.webp",   // 大頭貼（後台「關於我」可改）
   aboutName: "大正",
   aboutRole: "紫微斗數命理師",
+  aboutKicker: "ABOUT",
+  aboutDoTitle: "我會做的事",
+  aboutDontTitle: "我不會做的事",
+  fitYesTitle: "適合找我的人",
+  fitNoTitle: "可能不適合的人",
+  aboutMore: "更多關於大正與諮詢風格 →",
   aboutLead: "我學命理，是想知道自己什麼時候會過得好。後來明白命盤說的是傾向和時機。所以我不用一顆星替你貼標籤，會把線索放回你的生活，講清楚你有哪些選項。",
   fitYes: "心裡有一件卡住的事，想好好說一次\n想看清楚自己的選項，再自己做決定\n願意說說自己的狀況，一起討論",
   fitNo: "只想把決定權交到我手上的人\n想聽「一定會怎樣」的保證\n想要開運、改運的方法",
@@ -436,28 +445,24 @@ const SITE = {
   ],
   aboutDo: ["把命盤訊號講成你聽得懂的話", "說明每個選項的機會、風險和代價", "把命盤跟你的現實條件放在一起看", "坦白說哪些事命理判斷不了，最後的決定留給你"],
   aboutDont: ["賣開運、改運商品", "算壽命、判斷重大疾病", "用合八字替你決定要不要分手", "給投資建議，或違反道德、傷害他人的建議"],
-  aboutTopics: "感情、工作、家庭、性向與自我認同",
-  aboutNotFor: "已經在同一個問題上卡很久，這次也還沒打算做任何行動的人。我可以把路講清楚，但走出去那一步，要你自己來。",
-
-  // ── 我的諮詢風格 ──
-  styleIntro: "算命不是魔法，我也不是神仙。我在意的是這三件事：",
-  styleItems: [
-    { title: "互動感", sub: "算命是一起合作的事", desc: "你補充的一句話，常常會改變整張盤的讀法。所以我會問，也會請你多說一點，不是我一個人在台上講。" },
-    { title: "現實感", sub: "規劃要能落地", desc: "命盤再漂亮，也要對上你的時間、關係、資源和限制。說得出做不到的建議，對你沒有用。" },
-    { title: "方向感", sub: "先把問題問對", desc: "你嘴上問的，不一定是心裡真正擔心的。問題對了，答案才有用。" },
-  ],
 
   // ── 結尾推一把 ──
   ctaTitle: "還在猶豫，很正常。",
+  ctaLineBtn: "先加入 LINE 聊聊",   // /services/ 最下面的按鈕
   ctaDesc: "要把心裡的事說給一個陌生人聽，本來就需要一點勇氣。你可以先加入 LINE 問問題，看看我們聊不聊得來；覺得對了，再預約也不遲。我不會催你，羊講話本來就慢。",
 
-  // ── 服務介紹 ──
+  // ── 預約服務諮詢（/services/）──
+  chTitle: "預約服務諮詢",
+  chLead: "點一下，先看這個服務怎麼進行，看完就能直接預約。",
+  chVoiceBtn: "點擊看詳細方案",
+  chTextBtn: "點擊看詳細方案",
+  cmpColVoice: "一對一語音諮詢",
+  cmpColText: "文字版諮詢",
+  cmpColAi: "AI 算命網站",
+  cmpColAiSub: "各網站不同",
   serviceLabel: "一對一線上諮詢",
-  serviceTitle: "把卡住的事，一來一往談清楚",
-  serviceDesc: "適合心裡卡著一件事的人。談完你會更清楚自己的處境、手上有哪些選項，和下一步可以先做什麼。",
   servicePrice: "NT$3,600",
   servicePriceUnit: "每次 60 分鐘",
-  serviceDetail: "⏱ 60 分鐘，時間內不限題數<br>💻 語音通話：Google Meet 或 LINE（選 LINE，時間到由大正撥給你）<br>📷 想一起看面相：事先傳一張正面、兩張側面照片（最多可傳 5 張；露出額頭和左右耳朵，可以素顏最好）；不傳也可以",
 
   // ── 文字版諮詢（config.toml 的 showTextService 控制是否顯示）──
   textServiceLabel: "文字版諮詢",
@@ -480,6 +485,8 @@ const SITE = {
   // ── 注意事項 ──
 
   // ── FAQ ──
+  faqKicker: "FAQ",
+  faqTitle: "常見問題",
   faqItems: [
     { q: "我完全不懂算命，這樣可以嗎？", a: "完全可以，大部分來找我的人都不懂。命盤我來讀，你只要帶著問題、說說你的狀況就好，我會用一般人聽得懂的話解釋。" },
     { q: "不知道確切的出生時辰怎麼辦？", a: "時辰是排盤最關鍵的資料，預約時要填確定的出生時間（到分鐘）。不確定的話，可以先問家人，或到戶政事務所申請出生證明（上面有登記的出生時間）；查不到確定的時間，暫時無法預約。" },
@@ -495,7 +502,16 @@ const SITE = {
 
   // ── 頁尾 ──
   footerText: "© 2026 大正命理諮詢．保留所有權利",
+  footerPrivacy: "隱私權政策",
+
+  // ── 底部固定預約列 ──
+  stickyWhen: "最快可約時間",
+  stickyWait: "查詢中…",
+  stickyFail: "點右邊看所有空檔",
+  stickyBtn: "預約諮詢",
 };
+// 搜尋引擎用的三格留空時，照上面的預設（不能讓網頁標題變成空白）
+var KEEP_WHEN_BLANK = { siteTitle: 1, siteDescription: 1, siteKeywords: 1, siteUrl: 1, ogImage: 1, lineUrl: 1, bookingFormUrl: 1, aboutPhoto: 1 };
 
 // ╔═══════════════════════════════════════════════════════════════════════════╗
 // ║  以下是自動渲染程式碼，不用動                                              ║
@@ -528,27 +544,12 @@ function renderSocialLinks(list) {
   }).join('') + '</div>';
 }
 
-// 服務說明：每一行換成精緻的線條圖示（取代表情符號）
-var SVC_ICONS = {
-  time:  '<path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="8"/>',
-  video: '<rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3"/>',
-  camera:'<path d="M4 8h3l2-2h6l2 2h3v10H4z"/><circle cx="12" cy="13" r="3.2"/>',
-  chat:  '<path d="M5 5h14v10H9l-4 4z"/>',
-  pen:   '<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>',
-  dot:   '<circle cx="12" cy="12" r="2.5"/>'
-};
-function renderServiceDetail(html) {
-  var lines = String(html).split(/<br\s*\/?>|\n/i).map(function (l) {
-    return l.replace(/<[^>]*>/g, '').replace(/^[\s\u2190-\u2BFF\uFE0F\u200D]+/, '').replace(/^(?:\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDFFF])+\s*/, '').trim();
-  }).filter(Boolean);
-  return '<ul class="svc-list">' + lines.map(function (l) {
-    var k = /分鐘|題數/.test(l) ? 'time' : /面相|相機|照片/.test(l) ? 'camera' : /LINE|語音|通話|Meet/.test(l) ? 'chat' : /視訊|線上/.test(l) ? 'video' : /文字|書面/.test(l) ? 'pen' : 'dot';
-    return '<li><svg viewBox="0 0 24 24" aria-hidden="true">' + SVC_ICONS[k] + '</svg><span>' + esc(l) + '</span></li>';
-  }).join('') + '</ul>';
-}
-
 // 預覽模式（新版後台的設定頁嵌這一頁）用：每段可改的字標上欄位代號，點了就跳回後台那一格；正式頁面也標，不影響顯示
 function dk(k) { return k ? ' data-k="' + k + '"' : ''; }
+// 後台每一格都可以按 Enter 換行：網頁上照樣換行（先轉義，再把換行變成 <br>）
+function tx(t) { return String(t == null ? '' : t).split(/\r?\n/).map(esc).join('<br>'); }
+// 這一格有字才畫出來（清空＝不顯示）
+function on_(t) { return t != null && String(t).trim() !== ''; }
 var DZ_PREVIEW = /[?&]dzpreview=1(&|$)/.test(location.search) && window.parent !== window;   // 預覽模式（說明在檔案下方）
 function lines_(t) { return String(t || '').split(/\n|<br\s*\/?>/i).map(function (s) { return s.trim(); }).filter(Boolean); }
 var LINE_ATTR = ' target="_blank" rel="noopener" data-line';
@@ -578,24 +579,28 @@ if (typeof document !== 'undefined' && document.addEventListener) document.addEv
 (function () { try { if (PAGE !== 'home') return; var h = location.hash; var m = { '#choose': '/services/', '#service': '/services/', '#rules': '/voice/#rules', '#first-time': '/voice/' }; if (m[h]) location.replace(m[h]); } catch (e) {} })();
 var PV_TEXT = (function () { try { return /^deploy-preview-/.test(location.hostname); } catch (e) { return false; } })();
 function chooseBlock_(S) {
-  var list = [{ label: S.serviceLabel || '', lk: 'serviceLabel', price: S.servicePrice || '', unit: S.servicePriceUnit || '', rows: lines_(S.serviceRows), rk: 'serviceRows', go: '/voice/', btn: '點擊看詳細方案' }];
-  if (SHOW_TEXT_SERVICE || PV_TEXT) list.push({ label: S.textServiceLabel || '', price: S.textServicePrice || '', unit: S.textServicePriceUnit || '', rows: lines_(S.textServiceRows), rk: 'textServiceRows', go: '/text/', btn: '點擊看詳細方案', pv: !SHOW_TEXT_SERVICE });
+  var list = [{ label: S.serviceLabel, lk: 'serviceLabel', price: S.servicePrice, pk: 'servicePrice', unit: S.servicePriceUnit, uk: 'servicePriceUnit', rows: lines_(S.serviceRows), rk: 'serviceRows', go: '/voice/', btn: S.chVoiceBtn, bk: 'chVoiceBtn' }];
+  if (SHOW_TEXT_SERVICE || PV_TEXT) list.push({ label: S.textServiceLabel, lk: 'textServiceLabel', price: S.textServicePrice, pk: 'textServicePrice', unit: S.textServicePriceUnit, uk: 'textServicePriceUnit', rows: lines_(S.textServiceRows), rk: 'textServiceRows', go: '/text/', btn: S.chTextBtn, bk: 'chTextBtn', pv: !SHOW_TEXT_SERVICE });
   return '<section id="choose" class="sec section-light choose"><div class="container">' +
-    '<h1 class="section-title"><span class="hl">預約服務諮詢</span></h1>' +   /* 這頁唯一的 H1（SEO）；樣式沿用 section-title，畫面不變 */
-    '<p class="ch-lead">' + '點一下，先看這個服務怎麼進行，看完就能直接預約。' + '</p>' +
+    (on_(S.chTitle) ? '<h1 class="section-title"' + dk('chTitle') + '><span class="hl">' + tx(S.chTitle) + '</span></h1>' : '') +   /* 這頁唯一的 H1（SEO）；樣式沿用 section-title，畫面不變 */
+    (on_(S.chLead) ? '<p class="ch-lead"' + dk('chLead') + '>' + tx(S.chLead) + '</p>' : '') +
     '<div class="ch-cmp ch-n' + list.length + '">' + list.map(function (c) {
       return '<div class="ch-card">' + (c.pv ? '<div class="ch-pv">預覽：文字版開放後才會出現</div>' : '') +
-        '<div class="ch-label"' + (c.lk ? dk(c.lk) : '') + '>' + esc(c.label) + '</div><div class="ch-price">' + esc(c.price) + '</div><div class="ch-unit">' + esc(c.unit) + '</div>' +
-        '<ul class="ch-rows"' + dk(c.rk) + '>' + c.rows.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>' +
-        '<a class="btn btn-primary ch-go" href="' + c.go + '">' + esc(c.btn) + '</a></div>';
+        (on_(c.label) ? '<div class="ch-label"' + dk(c.lk) + '>' + tx(c.label) + '</div>' : '') +
+        (on_(c.price) ? '<div class="ch-price"' + dk(c.pk) + '>' + tx(c.price) + '</div>' : '') +
+        (on_(c.unit) ? '<div class="ch-unit"' + dk(c.uk) + '>' + tx(c.unit) + '</div>' : '') +
+        (c.rows.length ? '<ul class="ch-rows"' + dk(c.rk) + '>' + c.rows.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>' : '') +
+        (on_(c.btn) ? '<a class="btn btn-primary ch-go" href="' + c.go + '"' + dk(c.bk) + '>' + tx(c.btn) + '</a>' : '') + '</div>';
     }).join('') + '</div>' + compareBlock_(S, list.length > 1) + '</div></section>';
 }
 // 常見問題：只放首頁（後台「常見問題」；12/01 /services/ 拿掉）
 function faqBlock_(S) {
+  if (!(S.faqItems || []).length) return '';   // 一題都沒有：整段不顯示
   return '<section id="faq" class="sec section-white"><div class="container">' +
-  '<div class="eyebrow" style="text-align:center">FAQ</div><h2 class="section-title" style="text-align:center">常見問題</h2>' +
+  (on_(S.faqKicker) ? '<div class="eyebrow" style="text-align:center"' + dk('faqKicker') + '>' + tx(S.faqKicker) + '</div>' : '') +
+  (on_(S.faqTitle) ? '<h2 class="section-title" style="text-align:center"' + dk('faqTitle') + '>' + tx(S.faqTitle) + '</h2>' : '') +
   '<div class="faq-list">' + (S.faqItems||[]).map(function (f, i) {
-    return '<div class="faq-item"><button type="button" class="faq-q" aria-expanded="false" onclick="var o=this.parentElement.classList.toggle(\'open\');this.setAttribute(\'aria-expanded\',o)"' + dk(f.n && 'faq' + f.n + 'Q') + '>' + esc(f.q) + '</button><div class="faq-a"' + dk(f.n && 'faq' + f.n + 'A') + '>' + esc(f.a) + '</div></div>';
+    return '<div class="faq-item"><button type="button" class="faq-q" aria-expanded="false" onclick="var o=this.parentElement.classList.toggle(\'open\');this.setAttribute(\'aria-expanded\',o)"' + dk(f.n && 'faq' + f.n + 'Q') + '>' + tx(f.q) + '</button><div class="faq-a"' + dk(f.n && 'faq' + f.n + 'A') + '>' + tx(f.a) + '</div></div>';
   }).join('') + '</div>' +
 '</div></section>';
 }
@@ -603,14 +608,14 @@ function faqBlock_(S) {
 function compareBlock_(S, withText) {
   var rows = lines_(S.compareRows).map(function (l) { return l.split(/[｜|]/).map(function (x) { return x.trim(); }); }).filter(function (r) { return r.length >= 4 && r[0]; });
   if (!rows.length) return '';
-  var cols = [{ i: 1, name: '一對一語音諮詢', sub: S.servicePrice || '', me: true }];
-  if (withText) cols.push({ i: 2, name: '文字版諮詢', sub: S.textServicePrice || '', me: true });
-  cols.push({ i: 3, name: 'AI 算命網站', sub: '各網站不同', ai: true });
-  var head = '<div class="cp-row cp-head"><div class="cp-k"></div>' + cols.map(function (c) { return '<div class="cp-c' + (c.ai ? ' cp-ai' : '') + '"><b>' + esc(c.name) + '</b><small>' + esc(c.sub) + '</small></div>'; }).join('') + '</div>';
+  var cols = [{ i: 1, name: S.cmpColVoice || '', nk: 'cmpColVoice', sub: S.servicePrice || '', me: true }];
+  if (withText) cols.push({ i: 2, name: S.cmpColText || '', nk: 'cmpColText', sub: S.textServicePrice || '', me: true });
+  cols.push({ i: 3, name: S.cmpColAi || '', nk: 'cmpColAi', sub: S.cmpColAiSub || '', sk: 'cmpColAiSub', ai: true });
+  var head = '<div class="cp-row cp-head"><div class="cp-k"></div>' + cols.map(function (c) { return '<div class="cp-c' + (c.ai ? ' cp-ai' : '') + '"><b' + dk(c.nk) + '>' + tx(c.name) + '</b>' + (on_(c.sub) ? '<small' + dk(c.sk) + '>' + tx(c.sub) + '</small>' : '') + '</div>'; }).join('') + '</div>';
   var body = rows.map(function (r) {
     return '<div class="cp-row"><div class="cp-k">' + esc(r[0]) + '</div>' + cols.map(function (c) { return '<div class="cp-c' + (c.ai ? ' cp-ai' : '') + '"><em>' + esc(c.name) + '</em>' + esc(r[c.i] || '—') + '</div>'; }).join('') + '</div>';
   }).join('');
-  return '<div class="cp"' + dk('compareRows') + '><h3 class="cp-title"' + dk('compareTitle') + '>' + esc(S.compareTitle || '') + '</h3><div class="cp-tbl cp-n' + cols.length + '">' + head + body + '</div></div>';
+  return '<div class="cp"' + dk('compareRows') + '>' + (on_(S.compareTitle) ? '<h3 class="cp-title"' + dk('compareTitle') + '>' + tx(S.compareTitle) + '</h3>' : '') + '<div class="cp-tbl cp-n' + cols.length + '">' + head + body + '</div></div>';
 }
 // ── 「你是不是也卡在這邊？」問題卡片（2026-11-25 大正：參考別人網站的問題卡片）──
 // 文字在後台「首頁：你是不是也卡在這邊」改；後台沒送來時用下面的預設
@@ -622,18 +627,34 @@ var STUCK_DEFAULT = [
 ];
 function stuckBlock_(S) {
   var hasCfg = false, cards = [], i;
-  for (i = 1; i <= 6; i++) if (S['stuck' + i + 'Q'] !== undefined) hasCfg = true;
-  if (hasCfg) { for (i = 1; i <= 6; i++) { var q = String(S['stuck' + i + 'Q'] || '').trim(); if (q) cards.push({ n: i, q: q, a: String(S['stuck' + i + 'A'] || '').trim() }); } }
+  for (var k in S) if (/^stuck\d+Q$/.test(k)) hasCfg = true;
+  if (hasCfg) { for (i = 1; i <= 12; i++) { var q = String(S['stuck' + i + 'Q'] || '').trim(); if (q) cards.push({ n: i, q: q, a: String(S['stuck' + i + 'A'] || '').trim() }); } }
   else cards = STUCK_DEFAULT.map(function (c, j) { return { n: j + 1, q: c[0], a: c[1] }; });
   if (!cards.length) return '';
   var title = S.stuckTitle === undefined ? '你是不是也卡在這邊？' : S.stuckTitle;
   var line = S.stuckLine === undefined ? '這些，都可以好好聊。' : S.stuckLine;
   return '<section id="stuck" class="sec section-white stuck"><div class="container">' +
-    (title ? '<h2 class="section-title"' + dk('stuckTitle') + '><span class="hl">' + esc(title) + '</span></h2>' : '') +
-    '<div class="pains">' + cards.map(function (c) { return '<div class="pain"' + dk('stuck' + c.n + 'Q') + '>' + esc(c.q) + (c.a ? '<small' + dk('stuck' + c.n + 'A') + '>' + esc(c.a) + '</small>' : '') + '</div>'; }).join('') + '</div>' +
-    (line ? '<p class="stuck-line"' + dk('stuckLine') + '>' + esc(line) + '</p>' : '') + '</div></section>';
+    (title ? '<h2 class="section-title"' + dk('stuckTitle') + '><span class="hl">' + tx(title) + '</span></h2>' : '') +
+    '<div class="pains">' + cards.map(function (c) { return '<div class="pain"' + dk('stuck' + c.n + 'Q') + '>' + tx(c.q) + (c.a ? '<small' + dk('stuck' + c.n + 'A') + '>' + tx(c.a) + '</small>' : '') + '</div>'; }).join('') + '</div>' +
+    (line ? '<p class="stuck-line"' + dk('stuckLine') + '>' + tx(line) + '</p>' : '') + '</div></section>';
 }
+// 上方選單：清空的那一個不顯示；「顧客好評」要有好評頁才放
+function navLinks_(S) {
+  return [['navAbout', '/about/'], ['navBlog', '/blog/'], ['navMember', '/member/'], ['navReviews', TESTIMONIALS_URL]].filter(function (n) { return n[1] && on_(S[n[0]]); })
+    .map(function (n) { return '<a href="' + n[1] + '"' + dk(n[0]) + '>' + esc(S[n[0]]) + '</a>'; }).join('');
+}
+function h4_(S, k) { return on_(S[k]) ? '<h4' + dk(k) + '>' + tx(S[k]) + '</h4>' : ''; }
+// 頁尾：版權那行（正式頁面照舊可放連結）＋隱私權政策；兩個都清空就只剩社群圖示
+function footerLine_(S) {
+  var a = on_(S.footerText) ? '<span' + dk('footerText') + '>' + (DZ_PREVIEW ? tx(S.footerText) : S.footerText) + '</span>' : '';
+  var b = on_(S.footerPrivacy) ? '<a href="/privacy-policy/" style="color:inherit"' + dk('footerPrivacy') + '>' + esc(S.footerPrivacy) + '</a>' : '';
+  return a || b ? '<p>' + a + (a && b ? '　·　' : '') + b + '</p>' : '';
+}
+// 底部預約列左邊：上面小字（stickyWhen）＋下面那一行
+function whenHtml_(b) { var S = curS_ || SITE; return (on_(S.stickyWhen) ? '<span' + dk('stickyWhen') + '>' + esc(S.stickyWhen) + '</span>' : '') + '<b>' + esc(b || '') + '</b>'; }
+var curS_ = SITE;   // 底部預約列的字（後台改了以後，查到空檔時也用新的）
 function renderSite(S) {
+  curS_ = S;
   if (PAGE === 'home') {   // 標題、說明、canonical 只有首頁用後台的；/services/ 用自己的
     document.title = S.siteTitle || '';
     try { document.querySelector('meta[name="description"]').content = S.siteDescription || ''; } catch(e){}
@@ -642,17 +663,16 @@ function renderSite(S) {
   var heroDesc = (S.heroDesc || '').replace(/\\n/g, '\n').replace(/<br\s*\/?>/gi, '\n').split('\n').map(esc).join('<br>');
   var aboutDo = S.aboutDo || [], aboutDont = S.aboutDont || [];
   var fitYes = lines_(S.fitYes), fitNo = lines_(S.fitNo);
-  var lead = S.aboutLead || (S.aboutParagraphs || [])[0] || '';
+  var lead = S._blank ? (S.aboutLead || '') : (S.aboutLead || (S.aboutParagraphs || [])[0] || '');   // 新版後台：清空就是不顯示，不拿第一段補
   var photo = S.aboutPhoto || '';
   var STAT_ICONS = ['<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', '<rect x="3" y="3" width="18" height="18"/><path d="M7.5 3v18M16.5 3v18M3 7.5h18M3 16.5h18"/>', '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/>'];
-  var stats = (S.heroInfoCard || []).map(function (r, i) { return '<div class="st"><svg viewBox="0 0 24 24" aria-hidden="true">' + STAT_ICONS[i % 3] + '</svg><b' + dk(r.n && 'heroCard' + r.n + 'Value') + '>' + esc(r.value) + '</b><span' + dk(r.n && 'heroCard' + r.n + 'Label') + '>' + esc(r.label) + '</span></div>'; }).join('');
+  var stats = (S.heroInfoCard || []).map(function (r, i) { return '<div class="st"><svg viewBox="0 0 24 24" aria-hidden="true">' + STAT_ICONS[i % 3] + '</svg><b' + dk(r.n && 'heroCard' + r.n + 'Value') + '>' + tx(r.value) + '</b><span' + dk(r.n && 'heroCard' + r.n + 'Label') + '>' + tx(r.label) + '</span></div>'; }).join('');
 
   document.getElementById('app').innerHTML =
 '<nav class="nav"><div class="container nav-inner">' +
   '<a class="nav-brand" href="/">' + esc(S.brandName||'') + '<i>·</i>命理諮詢</a>' +
-  '<div class="nav-links"><a href="/about/">關於大正</a><a href="/blog/">命理文章</a><a href="/member/">會員中心</a>' +
-    (TESTIMONIALS_URL ? '<a href="' + TESTIMONIALS_URL + '">顧客好評</a>' : '') + '</div>' +
-  '<a href="/services/" class="nav-cta">立即預約服務諮詢</a>' +
+  '<div class="nav-links">' + navLinks_(S) + '</div>' +
+  (on_(S.navCta) ? '<a href="/services/" class="nav-cta"' + dk('navCta') + '>' + esc(S.navCta) + '</a>' : '') +
 '</div></nav>' +
 
 '<main>' +
@@ -661,8 +681,8 @@ function renderSite(S) {
 chooseBlock_(S) +
 
 '<section class="sec cta section-dark"><div class="container">' +
-  '<h2 class="section-title"' + dk('ctaTitle') + '>' + esc(S.ctaTitle||'') + '</h2><p' + dk('ctaDesc') + '>' + esc(S.ctaDesc||'') + '</p>' +
-  '<div class="btns"><a href="' + esc(S.lineUrl||'') + '"' + LINE_ATTR + ' class="btn btn-warm">先加入 LINE 聊聊</a></div>' +
+  (on_(S.ctaTitle) ? '<h2 class="section-title"' + dk('ctaTitle') + '>' + tx(S.ctaTitle) + '</h2>' : '') + (on_(S.ctaDesc) ? '<p' + dk('ctaDesc') + '>' + tx(S.ctaDesc) + '</p>' : '') +
+  (on_(S.ctaLineBtn) ? '<div class="btns"><a href="' + esc(S.lineUrl||'') + '"' + LINE_ATTR + ' class="btn btn-warm"' + dk('ctaLineBtn') + '>' + tx(S.ctaLineBtn) + '</a></div>' : '') +
 '</div></section>'
 :
 /* 首頁：開場 → 卡住的事 → 關於大正 → 預約流程（動畫） → 最新文章 → 還在猶豫（11/26 大正：第一次諮詢、規則、常見問題、服務卡片移到 /voice/、/services/） */
@@ -670,11 +690,11 @@ chooseBlock_(S) +
   (S.brandBadge ? '<div class="hero-badge"' + dk('brandBadge') + '>' + esc(S.brandBadge) + '</div>' : '') +
   '<h1><span class="hero-eyebrow"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20"/><path d="M7 2v20M17 2v20M2 7h20M2 17h20"/></svg>' + '<span' + dk('brandTitle') + '>' + esc(S.brandTitle||'') + '</span></span><span' + dk(S.brandTagline ? 'brandTagline' : 'brandTitle') + '>' + esc(S.brandTagline||S.brandTitle||'') + '</span></h1>' +
   '<p class="hero-desc"' + dk('heroDesc') + '>' + heroDesc + '</p>' +
-  (photo ? '<div class="hero-me"><img src="' + esc(photo) + '" alt="" width="60" height="60">' + esc(S.heroMeLine || '我是大正，一隻會算命的羊。') + '</div>' : '') +
-  '<div class="btns"><a href="' + esc(S.lineUrl||'') + '"' + LINE_ATTR + ' class="btn btn-primary">先加入 LINE 聊聊</a></div>' +
+  (photo && on_(S.heroMeLine) ? '<div class="hero-me"><img src="' + esc(photo) + '" alt="" width="60" height="60"><span' + dk('heroMeLine') + '>' + tx(S.heroMeLine) + '</span></div>' : '') +
+  (on_(S.heroLineBtn) ? '<div class="btns"><a href="' + esc(S.lineUrl||'') + '"' + LINE_ATTR + ' class="btn btn-primary"' + dk('heroLineBtn') + '>' + tx(S.heroLineBtn) + '</a></div>' : '') +
   '</div>' + (photo ? '<div class="hero-goat"><img src="' + esc(photo) + '" alt="' + esc(S.aboutName||'大正') + '的頭像" width="280" height="280"></div>' : '') +
 '</div></section>' +
-'<section class="stats-row" aria-label="大正的諮詢經驗"><div class="container">' + stats + '</div></section>' +
+(stats ? '<section class="stats-row" aria-label="大正的諮詢經驗"><div class="container">' + stats + '</div></section>' : '') +
 
 stuckBlock_(S) +
 
@@ -684,15 +704,16 @@ stuckBlock_(S) +
 '<section id="about" class="sec section-light"><div class="container about-inner about-solo">' +
   // 11/11 大正：頭像和「一隻會算命的羊」上面開場已經有了，這裡不再放頭像；手機上標題也藏起來（開場那行已經說了）
   '<div style="min-width:0">' +
-    '<div class="eyebrow">ABOUT</div><h2 class="section-title about-title"' + dk('aboutTitle') + '>' + esc(S.aboutTitle||'') + '</h2>' +
-    (lead ? '<p class="about-lead"' + dk(S.aboutLead ? 'aboutLead' : 'aboutP1') + '>' + esc(lead) + '</p>' : '') +
+    (on_(S.aboutKicker) ? '<div class="eyebrow"' + dk('aboutKicker') + '>' + tx(S.aboutKicker) + '</div>' : '') +
+    (on_(S.aboutTitle) ? '<h2 class="section-title about-title"' + dk('aboutTitle') + '>' + tx(S.aboutTitle) + '</h2>' : '') +
+    (on_(lead) ? '<p class="about-lead"' + dk(S.aboutLead ? 'aboutLead' : 'aboutP1') + '>' + tx(lead) + '</p>' : '') +
     (aboutDo.length || aboutDont.length ? '<div class="dd">' +
-      (aboutDo.length ? '<div class="do"><h4>我會做的事</h4><ul>' + aboutDo.map(function (i, j) { return '<li' + dk(S.aboutDoK && S.aboutDoK[j]) + '>' + esc(i) + '</li>'; }).join('') + '</ul></div>' : '') +
-      (aboutDont.length ? '<div class="dont"><h4>我不會做的事</h4><ul>' + aboutDont.map(function (i, j) { return '<li' + dk(S.aboutDontK && S.aboutDontK[j]) + '>' + esc(i) + '</li>'; }).join('') + '</ul></div>' : '') + '</div>' : '') +
+      (aboutDo.length ? '<div class="do">' + h4_(S, 'aboutDoTitle') + '<ul>' + aboutDo.map(function (i, j) { return '<li' + dk(S.aboutDoK && S.aboutDoK[j]) + '>' + tx(i) + '</li>'; }).join('') + '</ul></div>' : '') +
+      (aboutDont.length ? '<div class="dont">' + h4_(S, 'aboutDontTitle') + '<ul>' + aboutDont.map(function (i, j) { return '<li' + dk(S.aboutDontK && S.aboutDontK[j]) + '>' + tx(i) + '</li>'; }).join('') + '</ul></div>' : '') + '</div>' : '') +
     (fitYes.length || fitNo.length ? '<div class="fit">' +
-      (fitYes.length ? '<div' + dk('fitYes') + '><h4>適合找我的人</h4><ul>' + fitYes.map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ul></div>' : '') +
-      (fitNo.length ? '<div' + dk('fitNo') + '><h4>可能不適合的人</h4><ul>' + fitNo.map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ul></div>' : '') + '</div>' : '') +
-    '<a class="more" href="/about/">更多關於大正與諮詢風格 →</a>' +
+      (fitYes.length ? '<div>' + h4_(S, 'fitYesTitle') + '<ul' + dk('fitYes') + '>' + fitYes.map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ul></div>' : '') +
+      (fitNo.length ? '<div>' + h4_(S, 'fitNoTitle') + '<ul' + dk('fitNo') + '>' + fitNo.map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ul></div>' : '') + '</div>' : '') +
+    (on_(S.aboutMore) ? '<a class="more" href="/about/"' + dk('aboutMore') + '>' + tx(S.aboutMore) + '</a>' : '') +
   '</div>' +
 '</div></section>' +
 
@@ -702,16 +723,16 @@ stuckBlock_(S) +
 faqBlock_(S) +
 
 '<section class="sec cta section-dark"><div class="container">' +
-  '<h2 class="section-title"' + dk('ctaTitle') + '>' + esc(S.ctaTitle||'') + '</h2><p' + dk('ctaDesc') + '>' + esc(S.ctaDesc||'') + '</p>' +
+  (on_(S.ctaTitle) ? '<h2 class="section-title"' + dk('ctaTitle') + '>' + tx(S.ctaTitle) + '</h2>' : '') + (on_(S.ctaDesc) ? '<p' + dk('ctaDesc') + '>' + tx(S.ctaDesc) + '</p>' : '') +
 '</div></section>'
 ) +
 '</main>' +
 
 '<footer class="footer"><div class="container">' + renderSocialLinks(S.socialLinks) +
-  '<p><span' + dk('footerText') + '>' + (DZ_PREVIEW ? esc(S.footerText||'') : (S.footerText||'')) + '</span>　·　<a href="/privacy-policy/" style="color:inherit">隱私權政策</a></p>' +
+  footerLine_(S) +
 '</div></footer>' +
 
-(PAGE === 'services' ? '' : '<div class="sticky-cta cta-night" id="stickyCta"><div class="when" id="ctaWhen"><span>最快可約時間</span><b>查詢中…</b></div><a href="/voice/" class="btn btn-gold">預約諮詢</a><button type="button" class="x" id="stickyClose" aria-label="關閉預約列">×</button></div>');
+(PAGE === 'services' || !on_(S.stickyBtn) ? '' : '<div class="sticky-cta cta-night" id="stickyCta"><div class="when" id="ctaWhen">' + whenHtml_(S.stickyWait) + '</div><a href="/voice/" class="btn btn-gold"' + dk('stickyBtn') + '>' + esc(S.stickyBtn) + '</a><button type="button" class="x" id="stickyClose" aria-label="關閉預約列">×</button></div>');
   if (PAGE !== 'services') setupStickyCta_();
   if (typeof window !== 'undefined' && window.DZStory) window.DZStory.mount();   // 首頁「預約流程」的動畫（sales.js）
 }
@@ -726,8 +747,8 @@ function nextSlotTime_(iso) {
 }
 function showNextSlot_(failed) {
   var w = document.getElementById('ctaWhen'); if (!w) return;
-  if (nextSlot_ && nextSlot_.ok && nextSlot_.label) w.innerHTML = '<span>最快可約時間</span><b>' + esc(String(nextSlot_.label).replace(/（農曆.*?）/, '').replace('（週', '（') + ' ' + nextSlotTime_(nextSlot_.iso)).trim() + '</b>';
-  else if (failed) w.innerHTML = '<span>最快可約時間</span><b>點右邊看所有空檔</b>';
+  if (nextSlot_ && nextSlot_.ok && nextSlot_.label) w.innerHTML = whenHtml_((String(nextSlot_.label).replace(/（農曆.*?）/, '').replace('（週', '（') + ' ' + nextSlotTime_(nextSlot_.iso)).trim());
+  else if (failed) w.innerHTML = whenHtml_(curS_.stickyFail);
 }
 function askNextSlot_() {
   if (DZ_PREVIEW || nextSlotAsked_ || !SITE.bookingFormUrl || typeof document.createElement !== 'function' || !document.head) return;
@@ -756,48 +777,41 @@ function setupStickyCta_() {
 if (document.getElementById('app').children && document.getElementById('app').children.length) { setupStickyCta_(); if (window.DZStory) window.DZStory.mount(); } else renderSite(SITE);
 
 // 後台資料（攤平的欄位）→ 首頁用的格式。正式頁面和預覽模式共用
+// 新版後台存的資料會帶 _blank：空白的格子＝網頁上不顯示；清單（卡片、常見問題…）只用後台那幾張，張數不固定。
+// 沒帶 _blank 的舊資料照以前：空白的格子用上面 SITE 的預設字。
+function listOf_(data, re) {   // 找出 faq1Q、faq2Q… 這種有編號的欄位，照編號排好
+  var ns = [];
+  for (var k in data) { var m = re.exec(k); if (m && ns.indexOf(+m[1]) < 0) ns.push(+m[1]); }
+  return ns.sort(function (x, y) { return x - y; });
+}
 function mergeSiteConfig_(data) {
+    var blank = !!data._blank;
     var merged = {};
     for (var k in SITE) merged[k] = SITE[k];
-    for (var k in data) if (data[k] !== '' && data[k] !== undefined) merged[k] = data[k];
-
-    // 「關於我」三段文字（後台是拆成 aboutP1/aboutP2/aboutP3 三個欄位存的）
-    if (data.aboutP1 || data.aboutP2 || data.aboutP3) {
-      merged.aboutParagraphs = [data.aboutP1, data.aboutP2, data.aboutP3].filter(Boolean);
+    for (var k in data) {
+      if (k === '_blank' || data[k] === undefined) continue;
+      if (data[k] !== '' || (blank && !KEEP_WHEN_BLANK[k])) merged[k] = data[k];
     }
+    var has = function (k) { return data[k] !== undefined && data[k] !== null && String(data[k]).trim() !== ''; };
 
-    // 「我會做的事／不會做的事」（後台是 aboutDo1~4／aboutDont1~4 四個欄位存的，留空的那格不會出現在清單裡）
-    var aboutDoK = ['aboutDo1', 'aboutDo2', 'aboutDo3', 'aboutDo4'].filter(function (k) { return data[k]; }), aboutDo = aboutDoK.map(function (k) { return data[k]; });
-    if (aboutDo.length) { merged.aboutDo = aboutDo; merged.aboutDoK = aboutDoK; }
-    var aboutDontK = ['aboutDont1', 'aboutDont2', 'aboutDont3', 'aboutDont4'].filter(function (k) { return data[k]; }), aboutDont = aboutDontK.map(function (k) { return data[k]; });
-    if (aboutDont.length) { merged.aboutDont = aboutDont; merged.aboutDontK = aboutDontK; }
+    // 「關於我」段落（aboutP1、aboutP2…）
+    var ps = listOf_(data, /^aboutP(\d+)$/).filter(function (n) { return has('aboutP' + n); }).map(function (n) { return data['aboutP' + n]; });
+    if (ps.length || blank) merged.aboutParagraphs = ps;
 
-    // 我的諮詢風格（後台 style1~3 的 Title/Sub/Desc，標題留空代表這張不顯示）
-    var styleItems = [];
-    for (var si = 1; si <= 3; si++) {
-      var st = data['style' + si + 'Title'];
-      if (st) styleItems.push({ title: st, sub: data['style' + si + 'Sub'] || '', desc: data['style' + si + 'Desc'] || '' });
-    }
-    if (styleItems.length) merged.styleItems = styleItems;
+    // 「我會做的事／不會做的事」（aboutDo1…、aboutDont1…，留空的那格不出現）
+    ['aboutDo', 'aboutDont'].forEach(function (p) {
+      var ks = listOf_(data, new RegExp('^' + p + '(\\d+)$')).map(function (n) { return p + n; }).filter(has);
+      if (ks.length || blank) { merged[p] = ks.map(function (k) { return data[k]; }); merged[p + 'K'] = ks; }
+    });
 
-    // Hero 資訊卡（後台開了 5 格 heroCard1Label/Value ~ heroCard5Label/Value，標籤跟內容都填了才算一格）
-    var heroCards = [];
-    for (var i = 1; i <= 5; i++) {
-      var label = data['heroCard' + i + 'Label'], value = data['heroCard' + i + 'Value'];
-      if (label && value) heroCards.push({ label: label, value: value, n: i });
-    }
-    if (heroCards.length) merged.heroInfoCard = heroCards;
+    // 開場數字卡（heroCard1Label/Value…）。舊資料要兩格都填；新版後台有一格有字就顯示
+    var heroCards = listOf_(data, /^heroCard(\d+)(?:Label|Value)$/).map(function (n) { return { label: data['heroCard' + n + 'Label'] || '', value: data['heroCard' + n + 'Value'] || '', n: n }; })
+      .filter(function (c) { return blank ? (String(c.label).trim() || String(c.value).trim()) : (c.label && c.value); });
+    if (heroCards.length || blank) merged.heroInfoCard = heroCards;
 
-
-
-
-    // 常見問題（後台開了 8 格，問題留空代表這格不使用）
-    var faqs = [];
-    for (var i = 1; i <= 8; i++) {
-      var q = data['faq' + i + 'Q'];
-      if (q) faqs.push({ q: q, a: data['faq' + i + 'A'] || '', n: i });
-    }
-    if (faqs.length) merged.faqItems = faqs;
+    // 常見問題（faq1Q/A…，問題留空代表這格不用）
+    var faqs = listOf_(data, /^faq(\d+)Q$/).filter(function (n) { return has('faq' + n + 'Q'); }).map(function (n) { return { q: data['faq' + n + 'Q'], a: data['faq' + n + 'A'] || '', n: n }; });
+    if (faqs.length || blank) merged.faqItems = faqs;
 
     // 社群連結（後台用 social_facebook／social_instagram... 這種攤平欄位存網址，key／label／color 還是用網頁預設的）
     merged.socialLinks = (SITE.socialLinks || []).map(function (s) {
@@ -805,6 +819,7 @@ function mergeSiteConfig_(data) {
       return url ? Object.assign({}, s, { url: url }) : s;
     });
 
+    merged._blank = blank;
     return merged;
 }
 
@@ -820,7 +835,7 @@ if (DZ_PREVIEW) {
   var DZ_ADMIN_ORIGINS = ['https://n-zsa5kblf6utdjampxzvdtwmrj3x3y4uiblx5uwq-0lu-script.googleusercontent.com'];
   var dzTrusted = function (o) { return DZ_ADMIN_ORIGINS.indexOf(o) >= 0 || (/^(127\.0\.0\.1|localhost)$/.test(location.hostname) && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(o)); };
   // 只收網站設定會用到的欄位名稱、每欄最多 4000 字、整包最多 400 欄
-  var DZ_KEY_RE = /^(aboutP[1-3]|aboutDo[1-4]|aboutDont[1-4]|style[1-3](Title|Sub|Desc)|heroCard[1-5](Label|Value)|(sv|hp)[A-Za-z0-9]{2,20}|processStep[1-6](Title|Desc|Done)|note[1-6](Title|Desc)|faq[1-8][QA]|social_[a-z]{1,20})$/;
+  var DZ_KEY_RE = /^(_blank|aboutP\d{1,2}|aboutDont?\d{1,2}|heroCard\d{1,2}(Label|Value)|stuck(\d{1,2}[QA]|Title|Line)|(sv|hp|tx)[A-Za-z0-9]{2,20}|processStep[1-6](Title|Desc|Done)|note\d{1,2}(Title|Desc)|faq\d{1,2}[QA]|social_[a-z]{1,20})$/;
   var dzKeyOk = function (k) { return typeof k === 'string' && k.length <= 40 && (DZ_KEY_RE.test(k) || (Object.prototype.hasOwnProperty.call(SITE, k) && typeof SITE[k] !== 'object') || !!document.querySelector('[data-k="' + k.replace(/[^\w]/g, '') + '"]')); };
   var dzValOk = function (v) { return typeof v === 'boolean' || (typeof v === 'number' && isFinite(v)) || (typeof v === 'string' && v.length <= 4000); };
   var dzParent = null;   // 第一次收到合格資料的來源；點字只回傳給它

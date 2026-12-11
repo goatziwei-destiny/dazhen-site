@@ -4,6 +4,7 @@
  * - 動畫裡的示範內容（小安、表單範例、STEP 動畫）固定寫在這裡，不開放後台改（大正 11/26：改了容易跑版）。
  * - 價格讀後台的實際費用（feeVoice／feeText）。
  * - 後台預覽（?dzpreview=1）：用還沒存的草稿畫頁面，點字會跳到那一格（跟首頁同一套做法）。
+ * - 新版後台送來的資料帶 _blank：空白的格子＝頁面上不顯示（沒帶的舊資料照舊用預設字）。
  */
 (function () {
 'use strict';
@@ -15,12 +16,13 @@ var cl = function (x, a, b) { a = a == null ? 0 : a; b = b == null ? 1 : b; retu
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 var br = function (s) { return esc(s).replace(/\r?\n/g, '<br>'); };
 /* 後台可改的字：外面包一層 data-k，後台預覽點得到 */
-var T = function (k, tag) { tag = tag || 'span'; return '<' + tag + ' data-k="' + k + '">' + br(V[k]) + '</' + tag + '>'; };
+var on = function (k) { return String(V[k] == null ? '' : V[k]).trim() !== ''; };
+var T = function (k, tag) { tag = tag || 'span'; return on(k) ? '<' + tag + ' data-k="' + k + '">' + br(V[k]) + '</' + tag + '>' : ''; };
 var lines = function (k) { return String(V[k] || '').split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean); };
 var price = function () { return 'NT$' + Number(FEE || 0).toLocaleString('en-US'); };
 var AV = '/images/avatar-goat.webp', QR = '/images/line-qr.png', IM = function (n) { return '/images/mingshu/' + n + '.webp'; };
-var LINE = function (cls, k) { return '<a class="' + cls + '" href="' + esc(CFG.lineUrl || '') + '" target="_blank" rel="noopener" data-line>' + T(k) + '</a>'; };
-var BOOK = function (cls, k) { return '<a class="' + cls + '" href="' + esc(CFG.bookUrl || '/booking/') + '">' + T(k) + '</a>'; };
+var LINE = function (cls, k) { if (!on(k)) return ''; return '<a class="' + cls + '" href="' + esc(CFG.lineUrl || '') + '" target="_blank" rel="noopener" data-line>' + T(k) + '</a>'; };
+var BOOK = function (cls, k) { if (!on(k)) return ''; return '<a class="' + cls + '" href="' + esc(CFG.bookUrl || '/booking/') + '">' + T(k) + '</a>'; };
 var P = KIND === 'text' ? 'tx' : 'sv';
 var CHEV = '<svg class="chev" viewBox="0 0 26 28" aria-hidden="true"><path d="M5 5l8 8 8-8"/><path d="M5 14l8 8 8-8"/></svg>';
 var ICON = {
@@ -35,16 +37,17 @@ var ICON = {
  line: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>'
 };
 var card = function (icon, kt, kd, cls) { return '<div class="card gcard' + (cls ? ' ' + cls : '') + '"><i>' + ICON[icon] + '</i><div>' + T(kt, 'b') + T(kd) + '</div></div>'; };
-var title = function (k) { return '<h2 class="sec-title"><span class="hl">' + T(k) + '</span></h2>'; };
+var title = function (k) { if (!on(k)) return ''; return '<h2 class="sec-title"><span class="hl">' + T(k) + '</span></h2>'; };
 var lead = function (k) { return T(k, 'p').replace('<p ', '<p class="lead" '); };
 var steps = function (pre) { return '<ol class="steps hsteps">' + [1, 2, 3, 4].map(function (n) { return '<li><div class="sn"><small>STEP</small><b>' + n + '</b></div><div class="bx">' + T(pre + n + 'T', 'b') + T(pre + n + 'D') + '</div></li>'; }).join('') + '</ol>'; };
-var NOTES = (CFG.rules || []).map(function (r, i) { return { t: r[0], d: r[1], n: i + 1 }; });   // 語音頁完整預約規則（後台「預約須知」note1~6）
+var NOTES = (CFG.rules || []).map(function (r, i) { return { t: r[0], d: r[1], n: i + 1 }; });   // 語音頁完整預約規則（後台「預約須知」，張數不固定）
 var rules = function () {
+ if (!NOTES.length && !on('svFaqLink')) return '';
  var list = NOTES.map(function (r) { return '<li><b data-k="note' + r.n + 'Title">' + esc(r.t) + '</b><span data-k="note' + r.n + 'Desc">' + br(r.d) + '</span></li>'; });
- return '<ul class="rules" style="margin-top:18px;max-width:760px">' + list.join('') + '</ul><a class="more" href="/#faq" style="display:inline-block;margin-top:16px;font-weight:700;color:var(--clay);border-bottom:2px solid currentColor">還有其他問題？看常見問題 →</a>';
+ return '<ul class="rules" style="margin-top:18px;max-width:760px">' + list.join('') + '</ul>' + (on('svFaqLink') ? '<a class="more" href="/#faq" style="display:inline-block;margin-top:16px;font-weight:700;color:var(--clay);border-bottom:2px solid currentColor">' + T('svFaqLink') + '</a>' : '');
 };
 var memtip = function (kt, kd) { return '<div class="memtip">' + T(kt, 'b') + T(kd) + '</div>'; };
-var ctaBand = function () { return '<section class="cta-band"><div class="wrap">' + T(P + 'CtaTitle', 'h2') + (KIND === 'text' ? '<p>' + T('txCtaName') + '　' + price() + '／' + T('txPriceUnit') + '</p>' : '') + '<div class="cta-row">' + BOOK('btn btn-brass', P + 'BookBtn') + '<div class="qr"><img src="' + QR + '" alt="LINE QR Code" width="84" height="84"><div><small>或掃 QR Code 加 LINE</small><small>LINE 搜尋 ID</small><b>' + esc(CFG.lineId || '') + '</b></div></div></div></div></section>'; };
+var ctaBand = function () { return '<section class="cta-band"><div class="wrap">' + T(P + 'CtaTitle', 'h2') + (KIND === 'text' ? '<p>' + T('txCtaName') + '　' + price() + '／' + T('txPriceUnit') + '</p>' : '') + '<div class="cta-row">' + BOOK('btn btn-brass', P + 'BookBtn') + '<div class="qr"><img src="' + QR + '" alt="LINE QR Code" width="84" height="84"><div>' + T(P + 'QrNote', 'small') + T(P + 'LineIdLabel', 'small') + '<b>' + esc(CFG.lineId || '') + '</b></div></div></div></div></section>'; };
 var ctaBtns = function () { return '<div class="cta-btns">' + BOOK('btn btn-brass', P + 'BookBtn') + LINE('btn btn-navy', P + 'LineBtn') + '</div>'; };
 
 /* ================= 語音版：手機動畫（字固定，不開放後台改） ================= */
@@ -54,6 +57,9 @@ var CH_V = [
  { tab: '怎麼進行', title: '60 分鐘這樣聊', short: '先定盤，確認完才開始計時', dur: 9 },
  { tab: '定盤與退費', title: '無法定盤，全額退費', short: '若無法定盤，即結束論命並全額退費', dur: 6.5 },
  { tab: '預約', title: '想好好聊一次？', dur: 3 }];
+/* 四段的分頁名稱、標題、一句話在後台改（svCh1Tab/T/S…）；秒數和動畫固定 */
+var syncCH = function () { for (var i = 0; i < 4; i++) { var n = 'svCh' + (i + 1); if (V[n + 'Tab'] != null) CH_V[i].tab = V[n + 'Tab']; if (V[n + 'T'] != null) CH_V[i].title = V[n + 'T']; if (V[n + 'S'] != null) CH_V[i].short = V[n + 'S']; } if (V.svReadyTitle != null) CH_V[4].title = V.svReadyTitle; };
+syncCH();
 var STEPS_V = [['先定盤', '核對幾件過去的事，確認完才計時'], ['聽你說近況', '最想弄清楚的是什麼'], ['一起看盤', '一問一答，互相討論'], ['整理重點', '今天的結論和下一步']];
 function sceneV(i) {
  if (i == 0) return '<div class="sc"><div class="call"><img src="' + AV + '" alt=""><div class="nm">大正命理諮詢</div><div class="st" data-timer>語音通話中　00:00</div><div class="wave">' + Array.from({ length: 15 }, function (_, k) { return '<b data-wv="' + k + '"></b>'; }).join('') + '</div></div>' +
@@ -112,14 +118,14 @@ var SV = {
 };
 var heroV = function (mob) {
  return '<section class="hero"><div class="wrap">' + T('svEyebrow', 'div').replace('<div ', '<div class="eyebrow" ') + '<h1>' + T('svTitle') + '<span class="hl">' + T('svTitleHl') + '</span></h1>' + T('svLead', 'p') +
-  (mob ? '<div class="hint"><b>往下慢慢滑，30 秒看完這趟諮詢會怎麼聊</b><ol class="chips">' + CH_V.slice(0, 4).map(function (c, i) { return '<li><span>' + (i + 1) + '</span>' + c.tab + '</li>'; }).join('') + '</ol>' + CHEV + '</div>'
+  (mob ? '<div class="hint">' + T('svScrollHint', 'b') + '<ol class="chips">' + CH_V.slice(0, 4).map(function (c, i) { return '<li' + (i < 4 ? ' data-k="svCh' + (i + 1) + 'Tab"' : '') + '><span>' + (i + 1) + '</span>' + esc(c.tab) + '</li>'; }).join('') + '</ol>' + CHEV + '</div>'
    : '<div class="cta-mini" style="margin-top:20px"><div class="price">' + price() + '<small>' + T('svPriceUnit') + '</small></div>' + ctaBtns() + '</div>') +
   '</div></section>';
 };
 function renderVM() {
  var D = function (i) { return '<span class="dts">' + [0, 1, 2, 3].map(function (k) { return '<i class="' + (k === i ? 'on' : '') + '"></i>'; }).join('') + '</span>'; };
- return heroV(true) + [0, 1, 2, 3].map(function (i) { return '<section class="sm" data-ch="' + i + '"><div class="smtop"><span>' + (i + 1) + '／4</span>' + D(i) + '</div><h2>' + CH_V[i].title + '</h2><p class="sh">' + CH_V[i].short + '</p><div class="mini" data-mini="' + i + '"></div><div class="nxt">繼續往下滑<span style="font-weight:400">下一段：' + CH_V[i + 1].tab + '</span>' + CHEV + '</div></section>'; }).join('') +
-  '<section class="sm" data-ch="4"><div class="smtop"><span>準備好了</span></div><h2>' + CH_V[4].title + '</h2><p class="sh">' + price() + '／60 分鐘</p><div class="mini" data-mini="4"></div><div class="nxt" style="margin-top:12px">想看完整的文字說明，繼續往下' + CHEV + '</div></section><div class="sm-end"></div>' +
+ return heroV(true) + [0, 1, 2, 3].map(function (i) { return '<section class="sm" data-ch="' + i + '"><div class="smtop"><span>' + (i + 1) + '／4</span>' + D(i) + '</div>' + T('svCh' + (i + 1) + 'T', 'h2') + T('svCh' + (i + 1) + 'S', 'p').replace('<p ', '<p class="sh" ') + '<div class="mini" data-mini="' + i + '"></div><div class="nxt">繼續往下滑<span style="font-weight:400">下一段：' + esc(CH_V[i + 1].tab) + '</span>' + CHEV + '</div></section>'; }).join('') +
+  '<section class="sm" data-ch="4"><div class="smtop"><span>準備好了</span></div>' + T('svReadyTitle', 'h2') + '<p class="sh">' + price() + T('svPricePer') + '</p><div class="mini" data-mini="4"></div><div class="nxt" style="margin-top:12px">想看完整的文字說明，繼續往下' + CHEV + '</div></section><div class="sm-end"></div>' +
   '<div class="divider">完整說明</div>' + ['get', 'call', 'prep', 'how', 'refund', 'rules', 'cta'].map(function (k) { return SV[k](); }).join('');
 }
 var strip = function (h) { return h.replace(/^<section[^>]*>/, '').replace(/<\/section>$/, '').replace('<div class="wrap">', '').replace(/<\/div>$/, ''); };
@@ -127,7 +133,7 @@ var SS = function (ch, html, noMini) { return '<div class="ssec" data-ch="' + ch
 /* 邊捲邊播的段落（電腦：左邊手機跟著換；手機：每段上面一支小動畫）。首頁「第一次諮詢怎麼進行」也用這一份 */
 function storyCols(withReady) {
  return SS(0, strip(SV.get())) + SS(0, strip(SV.call()), true) + SS(1, strip(SV.prep())) + SS(2, strip(SV.how())) + SS(3, strip(SV.refund())) +
-  (withReady ? SS(4, '<h2 class="sec-title"><span class="hl">' + T('svReadyTitle') + '</span></h2><p class="lead">' + price() + '／60 分鐘</p><div class="cta-mini" style="margin-top:18px"><div class="price">' + price() + '<small>' + T('svPriceUnit') + '</small></div>' + ctaBtns() + '</div>') : '');
+  (withReady ? SS(4, '<h2 class="sec-title"><span class="hl">' + T('svReadyTitle') + '</span></h2><p class="lead">' + price() + T('svPricePer') + '</p><div class="cta-mini" style="margin-top:18px"><div class="price">' + price() + '<small>' + T('svPriceUnit') + '</small></div>' + ctaBtns() + '</div>') : '');
 }
 var storyHTML = function (withReady) { return '<div class="wrap"><div class="story"><div class="stick" id="stC"><div class="ph"></div><div class="cap2"></div></div><div class="col">' + storyCols(withReady) + '</div></div></div>'; };
 function renderVD() {
@@ -140,7 +146,7 @@ function mountV(mob, scope, so) {
  if (!mob) {
   var root = $('#stC', scope); if (!root) return;
   var st = new Stage($('.ph', root), Object.assign({ pw: 320, advance: false }, so)); stages.push(st);
-  st.on(function (ch) { var c = $('.cap2', root); if (c.dataset.cur != ch) { c.dataset.cur = ch; c.innerHTML = '<b>' + chs[ch].title + '</b>' + (so.stack ? '' : '<div class="pbar pbar2"><div class="pseg">' + chs.map(function (_, i) { return '<i class="' + (i <= ch ? 'on' : '') + '"></i>'; }).join('') + '</div><b class="pnum">' + (ch + 1) + '／' + chs.length + '</b></div><span class="ptip">請捲動滑鼠往下看</span>'); } });   /* 語音頁：動畫標題下面加進度條（11/26 大正） */
+  st.on(function (ch) { var c = $('.cap2', root); if (c.dataset.cur != ch) { c.dataset.cur = ch; c.innerHTML = '<b>' + esc(chs[ch].title) + '</b>' + (so.stack ? '' : '<div class="pbar pbar2"><div class="pseg">' + chs.map(function (_, i) { return '<i class="' + (i <= ch ? 'on' : '') + '"></i>'; }).join('') + '</div><b class="pnum">' + (ch + 1) + '／' + chs.length + '</b></div><span class="ptip">請捲動滑鼠往下看</span>'); } });   /* 語音頁：動畫標題下面加進度條（11/26 大正） */
   /* 動畫永遠對準「最靠近畫面中間」的那一段字（捲太快也不會錯位；不用 IntersectionObserver 的入場事件） */
   var ss = $$('.ssec', scope), raf = 0;
   /* 首頁預約流程（2026-11-26 大正）：四步像疊積木，一步滑上來定在原本的位置，下一步再疊上去；捲動距離短一點 */
@@ -228,7 +234,7 @@ function mountScene(box) {
  if (RM) { play(); T2.forEach(clearTimeout); $$('.fade', rp).forEach(function (e) { e.classList.add('in'); }); return { play: function () {}, reset: function () {}, dur: 0 }; }
  return { play: play, reset: reset, dur: { A: 14500, B: 10500, C: 7000 }[k] };
 }
-var TP = function (n, t, s, k, nx) { return '<section class="tp" data-pg="' + k + '"><div class="tpin"><div class="tx"><div class="step">' + n + '／3</div><h2>' + t + '</h2><p>' + s + '</p><div class="nxt">' + CHEV.replace('class="chev"', 'class="chev" style="width:20px;height:22px"') + nx + '</div></div><div class="tcol"><div class="tfw"><div class="tfs" data-sc="' + k + '"></div></div><div class="tpg"><div class="tpb"><i></i></div><span>動畫播放中…</span></div></div></div></section>'; };
+var TP = function (n, k) { var q = 'txPg' + n; return '<section class="tp" data-pg="' + k + '"><div class="tpin"><div class="tx"><div class="step">' + n + '／3</div>' + T(q + 'T', 'h2') + T(q + 'D', 'p') + (on(q + 'N') ? '<div class="nxt">' + CHEV.replace('class="chev"', 'class="chev" style="width:20px;height:22px"') + T(q + 'N') + '</div>' : '') + '</div><div class="tcol"><div class="tfw"><div class="tfs" data-sc="' + k + '"></div></div><div class="tpg"><div class="tpb"><i></i></div><span>動畫播放中…</span></div></div></div></section>'; };
 var ST = {
  how: function () { return '<section class="sec"><div class="wrap">' + title('txHowTitle') + lead('txHowLead') + steps('txStep') + '</div></section>'; },
  /* 2026-11-26 大正：金框取代「到會員中心回看」標題；LINE 會員那張卡重複拿掉；「預約前先知道」整段拿掉（付款期限併進 STEP 1，保存 3 年在這裡） */
@@ -241,9 +247,7 @@ function renderT() {
   '<div class="pr"><b>' + price() + '</b><small data-k="txPriceUnit">' + br(V.txPriceUnit) + '</small>' + (V.txPriceTag ? '<em data-k="txPriceTag">' + br(V.txPriceTag) + '</em>' : '') + '</div><h1>' + T('txTitle') + '<span class="hl">' + T('txTitleHl') + '</span></h1>' +
   '<div class="cta-mini">' + ctaBtns() + '</div>' +
   '<div class="feat">' + card('nocal', 'txFeat1T', 'txFeat1D', 'star') + card('nophone', 'txFeat2T', 'txFeat2D') + card('line', 'txFeat3T', 'txFeat3D') + '</div></div></section>' +
-  TP(1, '你的問題、我的回覆', '你寫下兩個問題，我對著你的命盤，一題一題寫給你。', 'A', '下一頁：重點整理') +
-  TP(2, '重點整理', '命盤裡的你、給你的建議，整理成幾個重點，一眼就看懂。', 'B', '下一頁：多久會收到') +
-  TP(3, '多久會收到看盤', '確認收款後 7–10 個工作天，寫好會通知你，到 LINE 或 Email 收信就能讀。', 'C', '下面是完整說明') + '<div class="sm-end"></div>' +
+  TP(1, 'A') + TP(2, 'B') + TP(3, 'C') + '<div class="sm-end"></div>' +
   ['how', 'notes', 'refund', 'cta'].map(function (k) { return ST[k](); }).join('');
 }
 function mountT() {
@@ -262,11 +266,13 @@ function mountT() {
 var KEYS = Object.keys(CFG.defaults || {});
 function apply(d) {
  var ch = false;
- KEYS.forEach(function (k) { if (typeof d[k] === 'string' && d[k].trim() && d[k] !== V[k]) { V[k] = d[k]; ch = true; } });
+ var blank = !!d._blank;   // 新版後台：空白＝不顯示
+ KEYS.forEach(function (k) { if (typeof d[k] === 'string' && (d[k].trim() || blank) && d[k] !== V[k]) { V[k] = d[k]; ch = true; } });
+ syncCH();
  var f = Number(KIND === 'text' ? d.feeText : d.feeVoice); if (f > 0 && f !== FEE) { FEE = f; ch = true; }
  if (KIND === 'voice' && CFG.mode !== 'home') {   // 語音頁的完整預約規則：後台「預約須知」note1~6，標題留空的那格不顯示
-  var nl = []; for (var i = 1; i <= 6; i++) { var t = d['note' + i + 'Title']; if (typeof t === 'string' && t.trim()) nl.push({ t: t, d: String(d['note' + i + 'Desc'] || ''), n: i }); }
-  if (nl.length && JSON.stringify(nl) !== JSON.stringify(NOTES)) { NOTES = nl; ch = true; }
+  var nl = []; for (var i = 1; i <= 12; i++) { var t = d['note' + i + 'Title']; if (typeof t === 'string' && t.trim()) nl.push({ t: t, d: String(d['note' + i + 'Desc'] || ''), n: i }); }
+  if ((nl.length || blank) && JSON.stringify(nl) !== JSON.stringify(NOTES)) { NOTES = nl; ch = true; }
  }
  return ch;
 }
@@ -295,7 +301,7 @@ if (CFG.mode === 'home') {
   if (mob) {   /* 手機（11/26 大正）：只放一支手機動畫，四步從頭播到尾，不放文字說明卡 */
    el.innerHTML = '<div class="sp sp-home sp-proc"><div class="ptrack"><div class="pstick"><div class="wrap">' + '<h2 class="section-title"><span class="hl">' + T('hpProcTitle') + '</span></h2>' + T('hpProcLead', 'p').replace('<p ', '<p class="lead" ') + '</div>' +
     '<div class="wrap mph"><div class="mphone"></div><div class="mcap"></div></div>' +
-    '<div class="wrap pgo"><a class="btn btn-brass" href="/services/">立即預約服務諮詢</a></div></div>';
+    (on('hpProcBtn') ? '<div class="wrap pgo"><a class="btn btn-brass" href="/services/">' + T('hpProcBtn') + '</a></div>' : '') + '</div>';
    var mst = new Stage($('.mphone', el), { pw: 270, advance: true, scene: sceneP, chs: CH_P }); stages.push(mst);
    mst.on(function (ch) { $('.mcap', el).innerHTML = '<b>' + CH_P[ch].title + '</b><div class="pbar pbar2"><div class="pseg">' + CH_P.map(function (_, i) { return '<i class="' + (i <= ch ? 'on' : '') + '"></i>'; }).join('') + '</div><b class="pnum">' + (ch + 1) + '／' + CH_P.length + '</b></div>'; });
    return;
@@ -304,14 +310,14 @@ if (CFG.mode === 'home') {
    '<div class="wrap"><div class="story"><div class="stick" id="stC"><div class="ph"></div><div class="cap2"></div></div><div class="col pcol"><div class="pin">' + (mob ? '' : '<div class="pbar"><span>請捲動滑鼠</span><div class="pseg">' + [0, 1, 2, 3].map(function () { return '<i></i>'; }).join('') + '</div><b class="pnum">1／4</b></div>') +
    [1, 2, 3, 4].map(function (n) { return '<div class="ssec" data-ch="' + (n - 1) + '"><div class="mini" data-mini="' + (n - 1) + '"></div><ol class="steps pstep"><li><div class="sn"><small>STEP</small><b>' + n + '</b></div><div class="bx">' + T('hpStep' + n + 'T', 'b') + T('hpStep' + n + 'D') + '</div></li></ol></div>'; }).join('') +
    '</div></div></div></div></div></div>' +
-   '<div class="wrap pgo"><a class="btn btn-brass" href="/services/">立即預約服務諮詢</a></div></div>';
+   (on('hpProcBtn') ? '<div class="wrap pgo"><a class="btn btn-brass" href="/services/">' + T('hpProcBtn') + '</a></div>' : '') + '</div>';
   mountV(mob, el, { scene: sceneP, chs: CH_P, stack: true });
  };
  window.DZStory = {
   mount: homeMount,
   /* 首頁拿到後台資料時先呼叫這個，再重畫首頁（首頁畫完會呼叫 mount） */
   apply: function (d) { if (d && typeof d === 'object') apply(d); },
-  preview: function (d) { V = Object.assign({}, CFG.defaults); FEE = CFG.fee; if (d && typeof d === 'object') apply(d); }
+  preview: function (d) { V = Object.assign({}, CFG.defaults); FEE = CFG.fee; syncCH(); if (d && typeof d === 'object') apply(d); }
  };
  var onHomeMq = function () { if (mq.matches !== lastMob) homeMount(); };
  if (mq.addEventListener) mq.addEventListener('change', onHomeMq); else mq.addListener(onHomeMq);
@@ -366,8 +372,8 @@ if (DZ_PREVIEW) {
   var m = e.data; if (!m || typeof m !== 'object' || m.type !== 'dz-preview') return;
   parentO = e.origin;
   if (m.data && typeof m.data === 'object' && !Array.isArray(m.data)) {
-   var d = {}; KEYS.concat(['feeVoice', 'feeText'], [1, 2, 3, 4, 5, 6].reduce(function (a, i) { return a.concat(['note' + i + 'Title', 'note' + i + 'Desc']); }, [])).forEach(function (k) { var v = m.data[k]; if ((typeof v === 'string' && v.length <= 4000) || typeof v === 'number') d[k] = v; });
-   V = Object.assign({}, CFG.defaults); NOTES = (CFG.rules || []).map(function (r, i) { return { t: r[0], d: r[1], n: i + 1 }; }); apply(d); render();
+   var d = {}; KEYS.concat(['feeVoice', 'feeText', '_blank'], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].reduce(function (a, i) { return a.concat(['note' + i + 'Title', 'note' + i + 'Desc']); }, [])).forEach(function (k) { var v = m.data[k]; if ((typeof v === 'string' && v.length <= 4000) || typeof v === 'number') d[k] = v; });
+   V = Object.assign({}, CFG.defaults); syncCH(); NOTES = (CFG.rules || []).map(function (r, i) { return { t: r[0], d: r[1], n: i + 1 }; }); apply(d); render();
   }
   if (typeof m.lit === 'string') {
    $$('.dz-lit').forEach(function (x) { x.classList.remove('dz-lit'); });
