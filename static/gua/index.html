@@ -41,6 +41,13 @@ button:focus-visible{outline:3px solid #b58d3d;outline-offset:2px}
 .pg{position:absolute;inset:0;pointer-events:none;color:#1f3338;transition:opacity .18s}
 .pg>div{position:absolute;display:flex;align-items:center;justify-content:center;white-space:nowrap;line-height:1}
 .pg svg{display:block}
+/* A10（12/14）：卜卦完成後等下一題 */
+#nx{transition:opacity .5s,color .5s}
+#nx.ready{color:#9a7428;opacity:1!important}
+.dots i{display:inline-block;width:4px;height:4px;margin:0 2px 2px;border-radius:50%;background:currentColor;opacity:.25;animation:dz 1.6s infinite}
+.dots i:nth-child(2){animation-delay:.25s}.dots i:nth-child(3){animation-delay:.5s}
+@keyframes dz{40%{opacity:.9}}
+@media (prefers-reduced-motion:reduce){.dots i{animation:none;opacity:.6}}
 </style>
 </head>
 <body>
@@ -50,7 +57,7 @@ button:focus-visible{outline:3px solid #b58d3d;outline-offset:2px}
 const MOON='/images/gua/moon.webp',ZOD=[0,1,2,3,4,5,6,7,8,9,10,11].map(k=>'/images/gua/z'+k+'.webp'),ART={back:'/images/gua/back.webp',face:'/images/gua/face.webp',book:{closed:'/images/mingshu/book2-closed.webp',half:'/images/mingshu/book2-half.webp',open:'/images/mingshu/book2-open.webp',t1:'/images/mingshu/book2-t1.webp',t2:'/images/mingshu/book2-t2.webp',t3:'/images/mingshu/book2-t3.webp'}};
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const Z='鼠牛虎兔龍蛇馬羊猴雞狗豬';
-let V='',cur=null,hist=[],pname='',picks=[],nums3=[],retScr='wait';
+let V='',cur=null,doneN=new Set(),hist=[],pname='',picks=[],nums3=[],retScr='wait';
 const S=document.getElementById('s'),$=q=>S.querySelector(q),$$=q=>[...S.querySelectorAll(q)];
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const rand=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
@@ -108,7 +115,7 @@ function hold(){
 function ask(){
   const Q=cur.q,multi=cur.type==='multi';
   const opts=multi?`<div class="a" style="left:22px;right:22px;top:344px;height:84px;overflow-y:auto;font-size:14px;line-height:1.55;text-align:center;opacity:.85">${cur.labels.map((x,i)=>`<b>${String.fromCharCode(65+i)}</b>　${esc(x)}`).join('<br>')}</div>`:T(356,'心裡想著這件事<br>想好了，選一種方式',15,'','opacity:.75');
-  S.innerHTML=`${moonHTML(106,34,80)}
+  S.innerHTML=`${moonHTML(106,34,80)}${cur.total>1?T(8,`第 ${cur.pos}／${cur.total} 題`,12,'','opacity:.6;letter-spacing:.06em'):''}
   <div class="q" id="q"><div id="qt" style="text-align:${Q.length>26?'left':'center'}">${esc(Q)}</div></div>
   ${opts}
   ${multi?`<button class="btn" style="top:470px" id="bz">開始抽牌（${cur.labels.length} 張）</button>`:`<button class="btn" style="top:428px" id="bz">抽一張生肖牌</button><button class="btn" style="top:488px" id="bn">翻書取數字</button>`}`;
@@ -326,9 +333,9 @@ async function submit(a,btn){
   /* 多選項時 a.m 是生肖編號，換成生肖字 */
   if(a.m)a={m:a.m.map(z=>Z[z])};
   const r=await call('guaAnswer',{n:cur.n,a:JSON.stringify(a)},20000);
-  if(r&&r.ok)return true;
+  if(r&&r.ok){doneN.add(cur.n);return true}
   btn.disabled=false;btn.textContent=old;
-  if(r&&r.code==='gone'){tell('這一題已換成新題，頁面即將更新');await ms(2000);location.reload();}
+  if(r&&(r.code==='gone'||r.code==='order')){tell('題目有更新，頁面即將重新載入');await ms(2000);location.reload();}
   else if(r&&r.code==='closed')tell('這條連結已結束，請向大正索取新的連結');
   else tell('沒有送成功，請再按一次');
   return false;
@@ -345,43 +352,56 @@ function start(){
 }
 const ansText=h=>!h.ans?'':h.ans.z?'抽到「'+h.ans.z+'」':h.ans.d?'數字　'+h.ans.d.map(x=>String(x).padStart(3,'0')).join('　'):h.ans.m?h.ans.m.map((z,i)=>String.fromCharCode(65+i)+(h.labels[i]?' '+esc(h.labels[i]):'')+'：'+z).join('<br>'):'';
 function history(){
-  S.innerHTML=`${T(22,'之前的題目',22)}<div class="a" style="left:14px;right:14px;top:66px;height:432px;overflow-y:auto;font-size:14px;line-height:1.6;-webkit-user-select:text;user-select:text">${hist.slice().reverse().map(h=>`<div style="padding:10px 4px;border-bottom:1px solid #1f333833"><div style="opacity:.6;font-size:12px">第 ${h.n} 題</div><div>${esc(h.q)}</div><div style="margin-top:4px;color:#234149">${ansText(h)}</div></div>`).join('')||'<div style="text-align:center;opacity:.6;padding-top:40px">還沒有答過的題目</div>'}</div><button class="btn" id="bb" style="top:520px">返回</button>`;
+  S.innerHTML=`${T(22,'之前的題目',22)}<div class="a" style="left:14px;right:14px;top:66px;height:432px;overflow-y:auto;font-size:14px;line-height:1.6;-webkit-user-select:text;user-select:text">${hist.slice().reverse().map(h=>`<div style="padding:10px 4px;border-bottom:1px solid #1f333833"><div style="opacity:.6;font-size:12px">第 ${h.pos||h.n} 題</div><div>${esc(h.q)}</div><div style="margin-top:4px;color:#234149">${ansText(h)}</div></div>`).join('')||'<div style="text-align:center;opacity:.6;padding-top:40px">還沒有答過的題目</div>'}</div><button class="btn" id="bb" style="top:520px">返回</button>`;
   $('#bb').onclick=()=>go(retScr);
 }
 function waiting(){
   retScr='wait';
-  plain(T(190,'目前沒有新的題目',22)+T(236,'大正出新題之後<br>這裡會自動換上',15,'','opacity:.75'),hist.length?'<button class="btn" id="hb" style="top:430px">看之前的題目</button>':'');
+  plain(T(190,'大正正在準備下一題<span class="dots"><i></i><i></i><i></i></span>',20,'nx')+T(236,'題目準備好了<br>這裡會自動接著起卦',15,'','opacity:.75'),hist.length?'<button class="btn" id="hb" style="top:430px">看之前的題目</button>':'');
   const b=$('#hb');if(b)b.onclick=()=>go('history');
 }
-/* 卜卦完成之後停在這裡：等大正的下一題 */
+const NXT=`${T(446,'大正正在準備下一題<span class="dots"><i></i><i></i><i></i></span>',15,'nx','opacity:.6;z-index:35')}`;
+/* 卜卦完成之後停在這裡：等大正的下一題（A10：下一題一到就自動接著起卦，不用重新整理） */
 function settle(){
   screen='fin';retScr='fin';
   if(!$('#got'))return;
-  if(hist.length||true){S.insertAdjacentHTML('beforeend','<button class="btn" id="hb" style="top:512px">看之前的題目</button>');$('#hb').onclick=()=>go('history')}
+  S.insertAdjacentHTML('beforeend',NXT+'<button class="btn" id="hb" style="top:512px">看之前的題目</button>');$('#hb').onclick=()=>go('history');
+  anim($('#nx'),[{opacity:0},{opacity:.6}],600);poll();
 }
 function finStatic(){
   retScr='fin';
-  S.innerHTML=`${moonHTML(67,96,158)}${T(300,'卜卦完成',40,'got','letter-spacing:.12em;text-indent:.12em;z-index:35')}${T(364,'等大正為你解說',16,'got2','opacity:.7;z-index:35')}<button class="btn" id="hb" style="top:512px">看之前的題目</button>`;
+  S.innerHTML=`${moonHTML(67,96,158)}${T(300,'卜卦完成',40,'got','letter-spacing:.12em;text-indent:.12em;z-index:35')}${T(364,'等大正為你解說',16,'got2','opacity:.7;z-index:35')}${NXT}<button class="btn" id="hb" style="top:512px">看之前的題目</button>`;
   $('#hb').onclick=()=>go('history');screen='fin';
 }
 const screens={start,hold,ask,cards,nums,done,wait:waiting,history,fin:finStatic};
 function go(name){gen++;screen=name;screens[name]()}
 function fitScale(){const k=Math.min(innerWidth/292,innerHeight/588,1.7);S.style.transform=`translate(-50%,-50%) scale(${k})`}
 addEventListener('resize',fitScale);fitScale();
-/* 輪詢：只在停著等的時候（等新題）每 3 秒問一次；問不到就算了，下次再問 */
-let polling=false;
-setInterval(async()=>{
-  if(polling||document.hidden||(screen!=='wait'&&screen!=='fin'))return;
+/* 輪詢：只在停著等的時候（卜卦完成、等新題）每 3 秒問一次；問不到就算了，下次再問。
+   A10（大正 12/14）：新題一到，先顯示「下一卦準備好了」一下下，再自動回到月亮呼吸的畫面，客人不用按 */
+let polling=false,stopped=false;
+async function poll(){
+  if(stopped||polling||document.hidden||(screen!=='wait'&&screen!=='fin'))return;
   polling=true;const g=gen,r=await call('guaView',{});polling=false;
-  if(!r||!r.ok||g!==gen)return;
-  hist=r.hist||hist;
-  if(r.cur&&(!cur||r.cur.n!==cur.n)){
-    cur=r.cur;picks=[];
-    S.insertAdjacentHTML('beforeend',T(560,'大正送來新的一題',16,'','z-index:60;color:#234149'));
-    await ms(1500);if(g!==gen)return;go('hold');
+  if(!r||g!==gen)return;
+  if(!r.ok){
+    if(r.code!=='closed'&&r.code!=='none')return;
+    stopped=true;const nx=$('#nx');
+    if(nx){nx.innerHTML='這條連結已結束，不會再有新的題目';nx.style.opacity='.6'}
+    if(screen==='wait'){const sub=S.querySelectorAll('.t')[1];if(sub)sub.innerHTML='謝謝你，等大正為你解說'}
+    return;
   }
-},3000);
-document.addEventListener('visibilitychange',()=>{});
+  hist=r.hist||hist;
+  if(r.cur&&!doneN.has(r.cur.n)&&(!cur||r.cur.n!==cur.n)){   // 剛答完的題不會再出一次（伺服器的暫存還沒更新時）
+    cur=r.cur;picks=[];
+    const nx=$('#nx');if(nx){nx.textContent='下一卦準備好了';nx.classList.add('ready')}
+    await ms(still?1200:1800);if(g!==gen)return;
+    if(!still){anim(S,[{opacity:1},{opacity:0}],600);await ms(600);if(g!==gen)return}
+    S.getAnimations().forEach(x=>x.cancel());go('hold');if(!still)anim(S,[{opacity:0},{opacity:1}],600,{fill:'none'});
+  }
+}
+setInterval(poll,3000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 (async()=>{
   [MOON,ART.back,ART.face].concat(ZOD,Object.values(ART.book)).forEach(u=>{new Image().src=u});
   const P=new URLSearchParams(location.search);let v=P.get('v');
