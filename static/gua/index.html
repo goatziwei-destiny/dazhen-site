@@ -374,7 +374,8 @@ function finStatic(){
   $('#hb').onclick=()=>go('history');screen='fin';
 }
 const screens={start,hold,ask,cards,nums,done,wait:waiting,history,fin:finStatic};
-function go(name){gen++;screen=name;screens[name]()}
+let entered=0;   // 已經真的進去起卦的題號（Codex #77 P1：「下一卦準備好了」時去看之前的題目再回來，第二題不能被當成已進入）
+function go(name){gen++;screen=name;if(name==='hold'&&cur)entered=cur.n;screens[name]()}
 function fitScale(){const k=Math.min(innerWidth/292,innerHeight/588,1.7);S.style.transform=`translate(-50%,-50%) scale(${k})`}
 addEventListener('resize',fitScale);fitScale();
 /* 輪詢：只在停著等的時候（卜卦完成、等新題）每 3 秒問一次；問不到就算了，下次再問。
@@ -392,7 +393,7 @@ async function poll(){
     return;
   }
   hist=r.hist||hist;
-  if(r.cur&&!doneN.has(r.cur.n)&&(!cur||r.cur.n!==cur.n)){   // 剛答完的題不會再出一次（伺服器的暫存還沒更新時）
+  if(r.cur&&!doneN.has(r.cur.n)&&r.cur.n!==entered){   // 剛答完的題不會再出一次（伺服器的暫存還沒更新時）；只有真的切到起卦畫面才算進入
     cur=r.cur;picks=[];
     const nx=$('#nx');if(nx){nx.textContent='下一卦準備好了';nx.classList.add('ready')}
     await ms(still?1200:1800);if(g!==gen)return;

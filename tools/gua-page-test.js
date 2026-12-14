@@ -47,7 +47,10 @@ const V = '0123456789abcdef01234567';
   S.stale = null;
   await p.waitForFunction(() => /下一卦準備好了/.test((document.querySelector('#nx') || {}).textContent || ''), null, { timeout: 5000 }).then(() => ok(true, '新題到了：顯示「下一卦準備好了」'), () => ok(false, '新題到了：顯示「下一卦準備好了」'));
   ok(await E(() => screen) === 'fin', '「下一卦準備好了」先停一下，不是立刻跳走');
-  await p.waitForFunction(() => screen === 'hold', null, { timeout: 5000 }).then(() => ok(true, '接著自動回到月亮呼吸（按住 5 秒）的畫面，不用重新整理'), () => ok(false, '接著自動回到月亮呼吸的畫面'));
+  // Codex #77 P1：「下一卦準備好了」那一下剛好按「看之前的題目」，回來後要接著進第 2 題，不能卡在等待
+  await E(() => go('history')); await p.waitForTimeout(3500);
+  await E(() => go('fin')); 
+  await p.waitForFunction(() => screen === 'hold' && cur && cur.n === 2, null, { timeout: 8000 }).then(() => ok(true, '準備好時去看之前的題目再回來：照樣自動接第 2 題'), () => ok(false, '準備好時去看之前的題目再回來：照樣自動接第 2 題'));
   ok(/先靜下心來/.test(await p.textContent('#s')) && await E(() => cur && cur.n) === 2, '自動接的是第 2 題');
   await E(() => go('ask')); await p.waitForTimeout(400);
   ok(/第 2／3 題/.test(await p.textContent('#s')), '第 2／3 題');
