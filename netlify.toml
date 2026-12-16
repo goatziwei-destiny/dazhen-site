@@ -5,6 +5,13 @@
 [build.environment]
   HUGO_VERSION = "0.147.6"
 
+# 2026-12-17 正式網址改為 starrygoat.com：舊的 netlify.app 網址永久導到新網址（預覽網址不受影響）
+[[redirects]]
+  from = "https://dazhen-site.netlify.app/*"
+  to = "https://starrygoat.com/:splat"
+  status = 301
+  force = true
+
 [[redirects]]
   from = "/admin"
   to = "/admin/"

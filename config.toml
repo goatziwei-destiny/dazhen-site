@@ -1,4 +1,4 @@
-baseURL = "https://dazhen-site.netlify.app/"
+baseURL = "https://starrygoat.com/"
 languageCode = "zh-Hant"
 # 中文字數與閱讀時間要用這個才算得對
 hasCJKLanguage = true
