@@ -3,10 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
   <title>內容管理後台</title>
-  <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
 </head>
 <body>
+  <!-- 2026 搬到 Cloudflare：登入改用 GitHub 帳號（goatziwei-destiny），不再用 Netlify Identity。
+       登入程式在 functions/api/cms/，網址跟著目前的網站（正式站或 Cloudflare 預覽網址都可以）。 -->
+  <script>window.CMS_MANUAL_INIT = true;</script>
   <script src="https://unpkg.com/decap-cms@^3.0.0/dist/decap-cms.js"></script>
+  <script>
+    CMS.init({ config: { backend: {
+      name: 'github', repo: 'goatziwei-destiny/dazhen-site', branch: 'main',
+      base_url: location.origin, auth_endpoint: 'api/cms/auth'
+    } } });
+  </script>
 </body>
 </html>

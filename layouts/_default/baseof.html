@@ -19,7 +19,6 @@
 <link rel="canonical" href="{{ .Permalink }}">
 {{ with .Site.Params.googleSiteVerification }}<meta name="google-site-verification" content="{{ . }}">{{ end }}
 <link rel="stylesheet" href="/fonts/huninn.css?v=20261125">
-<script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
 <style>
 
 :root{--navy:#1b2845;--navy-2:#21304c;--cream:#f5f3ef;--accent:#6292ab;--warm:#cc8854;--text-light:#c8cdd4;--text-muted:#8a95a5}
@@ -100,13 +99,6 @@ p,li,figcaption,blockquote{text-wrap:pretty}
   <p><span data-ck="footerText">© {{ now.Year }} 大正命理諮詢．保留所有權利</span><span class="ck-sep">　·　</span><a href="/privacy-policy/" style="color:inherit" data-ck="footerPrivacy">隱私權政策</a></p>
 </footer>
 
-<script>
-  if (window.netlifyIdentity) {
-    window.netlifyIdentity.on("init", function(user) {
-      if (!user) { window.netlifyIdentity.on("login", function() { document.location.href = "/admin/"; }); }
-    });
-  }
-</script>
 <script>
 /* 上方選單和頁尾的字：後台「網站：上方選單／頁尾」改的會蓋掉上面的預設；新版後台清空的那一個就不顯示。
    只抓這幾個字（part=chrome），同一次瀏覽記在 sessionStorage，換頁不會閃。 */
