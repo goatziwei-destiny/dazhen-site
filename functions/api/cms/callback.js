@@ -47,6 +47,13 @@ export async function onRequestGet({ request, env }) {
   } catch (e) {
     return page('error', { message: '連不到 GitHub，請稍後再試。' });
   }
-  if (!data || !data.access_token) return page('error', { message: 'GitHub 沒有給登入憑證，請重新登入。' });
+  if (!data || !data.access_token) {
+    // 把 GitHub 回的錯誤代碼一起顯示（例如 incorrect_client_credentials＝金鑰不對；bad_verification_code＝登入碼過期或用過），方便查原因。代碼不含任何機密。
+    const why = data && typeof data.error === 'string' ? data.error.replace(/[^a-z_]/g, '').slice(0, 40) : '';
+    const hint = why === 'incorrect_client_credentials' ? '（後台金鑰不對，要重設 GITHUB_CLIENT_SECRET）'
+      : why === 'bad_verification_code' ? '（登入碼過期或已用過，關掉視窗再登入一次）'
+      : why === 'redirect_uri_mismatch' ? '（回呼網址不符）' : '';
+    return page('error', { message: 'GitHub 沒有給登入憑證，請重新登入。' + (why ? ' 原因：' + why + hint : '') });
+  }
   return page('success', { token: data.access_token, provider: 'github' });
 }
