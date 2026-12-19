@@ -35,13 +35,13 @@ export async function onRequestGet({ request, env }) {
   const cookie = request.headers.get('Cookie') || '';
   const saved = (cookie.match(/(?:^|;\s*)cms_oauth_state=([^;]+)/) || [])[1] || '';
   if (!code || !state || !saved || state !== saved) return page('error', { message: '登入逾時或來源不對，請重新登入。' });
-  if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return page('error', { message: '後台登入還沒設定好。' });
+  if (!(env.GITHUB_CLIENT_ID || '').trim() || !(env.GITHUB_CLIENT_SECRET || '').trim()) return page('error', { message: '後台登入還沒設定好。' });
   let data;
   try {
     const r = await fetch('https://github.com/login/oauth/access_token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': 'dazhen-site-cms' },
-      body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code, redirect_uri: url.origin + '/api/cms/callback' }),
+      body: JSON.stringify({ client_id: (env.GITHUB_CLIENT_ID || '').trim(), client_secret: (env.GITHUB_CLIENT_SECRET || '').trim(), code, redirect_uri: url.origin + '/api/cms/callback' }),
     });
     data = await r.json();
   } catch (e) {
