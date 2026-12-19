@@ -1,6 +1,9 @@
+# 登入方式寫在 static/admin/index.html（GitHub 登入，網址跟著目前網站）；這裡留同樣設定給人看
 backend:
-  name: git-gateway
+  name: github
+  repo: goatziwei-destiny/dazhen-site
   branch: main
+  auth_endpoint: api/cms/auth
 
 media_folder: "static/images/uploads"
 public_folder: "/images/uploads"

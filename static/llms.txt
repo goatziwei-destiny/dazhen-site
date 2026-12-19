@@ -9,12 +9,12 @@
 - 不提供：開運或改運商品、壽命與重大疾病判斷、投資建議。
 
 ## 主要頁面
-- [首頁](https://dazhen-site.netlify.app/)：服務、價格、第一次諮詢怎麼進行、預約規則、常見問題
-- [關於大正](https://dazhen-site.netlify.app/about/)
-- [線上預約](https://dazhen-site.netlify.app/booking/)
-- [命理文章](https://dazhen-site.netlify.app/blog/)：依主題整理的紫微斗數文章
-- [文章主題](https://dazhen-site.netlify.app/topics/)：感情與婚姻、家庭與親子、工作與財運、紫微斗數入門、羊的手札
-- [隱私權政策](https://dazhen-site.netlify.app/privacy-policy/)
+- [首頁](https://starrygoat.com/)：服務、價格、第一次諮詢怎麼進行、預約規則、常見問題
+- [關於大正](https://starrygoat.com/about/)
+- [線上預約](https://starrygoat.com/booking/)
+- [命理文章](https://starrygoat.com/blog/)：依主題整理的紫微斗數文章
+- [文章主題](https://starrygoat.com/topics/)：感情與婚姻、家庭與親子、工作與財運、紫微斗數入門、羊的手札
+- [隱私權政策](https://starrygoat.com/privacy-policy/)
 
 ## 聯絡
 - LINE 官方帳號：https://lin.ee/vlvPoMa

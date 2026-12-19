@@ -15,7 +15,7 @@
 import argparse, collections, html, json, os, re, sys
 from urllib.parse import unquote, urljoin
 
-BASE = 'https://dazhen-site.netlify.app'
+BASE = 'https://starrygoat.com'
 
 
 def load_pages(root):

@@ -1,9 +1,20 @@
 [build]
   publish = "public"
   command = "hugo && node scripts/prerender-home.js"
+  # 2026-12-19 網站已搬到 Cloudflare：Netlify 一律略過建置（不扣點）。
+  # Netlify 上目前那一版（舊網址轉址、LINE Webhook 的 functions）照常運作，不會停。
+  # 以後要改 netlify/functions 裡的 LINE 程式，先刪掉下面這行，Netlify 才會重新部署。
+  ignore = "exit 0"
 
 [build.environment]
   HUGO_VERSION = "0.147.6"
+
+# 2026-12-17 正式網址改為 starrygoat.com：舊的 netlify.app 網址永久導到新網址（預覽網址不受影響）
+[[redirects]]
+  from = "https://dazhen-site.netlify.app/*"
+  to = "https://starrygoat.com/:splat"
+  status = 301
+  force = true
 
 [[redirects]]
   from = "/admin"

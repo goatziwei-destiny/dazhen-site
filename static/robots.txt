@@ -3,4 +3,4 @@ User-agent: *
 Disallow: /admin/
 Disallow: /pay/
 
-Sitemap: https://dazhen-site.netlify.app/sitemap.xml
+Sitemap: https://starrygoat.com/sitemap.xml

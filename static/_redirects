@@ -1,0 +1,13 @@
+# Cloudflare Pages 的轉址規則（2026-12-17 從 netlify.toml 搬過來，內容一樣）
+# 舊 netlify.app 網址導到 starrygoat.com 那條「不搬」，留在 Netlify。
+# /admin → /admin/ 不用寫，Cloudflare 會自動補斜線。
+
+# 顧客好評頁隱藏期間，舊網址導回首頁。
+# ⚠ 頁面公開時（content/testimonials.md 改成 always）要把這一行刪掉，Cloudflare 不會自動失效。
+/testimonials/*  /  302
+
+# 原本的 LINE 轉導頁已刪除；以前確認信裡的舊網址導到 LINE 官方帳號加好友頁
+/line-redirect/*  https://line.me/R/ti/p/%40159cibme  302
+
+# 2026-10-11 文章分類改成「主題」
+/categories/*  /topics/  301

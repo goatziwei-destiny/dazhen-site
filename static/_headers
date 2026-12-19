@@ -1,0 +1,12 @@
+# Cloudflare Pages 的回應標頭（2026-12-17 從 netlify.toml 搬過來，內容一樣）
+
+# 自架字體：允許預約表單（Apps Script）跨網域使用，並長期快取
+/fonts/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=31536000, immutable
+
+# 命運書庫：圖片、音樂檔名含內容雜湊，可以讓手機長期快取
+/library/img/*
+  Cache-Control: public, max-age=31536000, immutable
+/library/*.mp3
+  Cache-Control: public, max-age=31536000, immutable
