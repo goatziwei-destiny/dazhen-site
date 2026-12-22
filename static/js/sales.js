@@ -61,14 +61,24 @@ var CH_V = [
 var syncCH = function () { for (var i = 0; i < 4; i++) { var n = 'svCh' + (i + 1); if (V[n + 'Tab'] != null) CH_V[i].tab = V[n + 'Tab']; if (V[n + 'T'] != null) CH_V[i].title = V[n + 'T']; if (V[n + 'S'] != null) CH_V[i].short = V[n + 'S']; } if (V.svReadyTitle != null) CH_V[4].title = V.svReadyTitle; };
 syncCH();
 var STEPS_V = [['先定盤', '核對幾件過去的事，確認完才計時'], ['聽你說近況', '最想弄清楚的是什麼'], ['一起看盤', '一問一答，互相討論'], ['整理重點', '今天的結論和下一步']];
+/* 2026-12-22 大正：動畫裡的表單照真的預約表單重畫（米色底、金圈 STEP、白卡、深藍按鈕），文字固定不開放後台改 */
+var fmTop = function (t) { return '<div class="fmt">' + t + '</div>'; };
+var fmHead = function (n, t) { return '<div class="fmh">' + (n ? '<i><small>STEP</small>' + n + '</i>' : '') + '<b>' + t + '</b></div>'; };
+var fmGender = function (t) { return '<div class="fl">性別</div><div class="fg"><span>男</span><span data-on="' + (t + .15) + '" data-tap="' + t + '">女</span></div>'; };
+var fmSel = function (t, ph, v) { return '<span class="ff sel" data-fill="' + t.toFixed(2) + '" data-v="' + v + '">' + ph + '</span>'; };
+var fmBirth = function (t) { return '<div class="fl">出生日期</div><div class="fr">' + fmSel(t, '年', '1990年') + fmSel(t + .35, '月', '5月') + fmSel(t + .7, '日', '12日') + '</div><div class="fl">出生時間（請精確到分鐘）</div><div class="fr">' + fmSel(t + 1.2, '時', '08時') + fmSel(t + 1.55, '分', '30分') + '</div>'; };
+/* 月曆用今天往後算，示範日期不會過時：後天起 14 天內可約，示範選第 3 天 */
+function fmCal() {
+ var D = 864e5, now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()), pick = new Date(t0.getTime() + 3 * D + 36e5), y = pick.getFullYear(), m = pick.getMonth(), off = new Date(y, m, 1).getDay(), n = new Date(y, m + 1, 0).getDate(), h = '';
+ for (var k = 0; k < off; k++) h += '<u></u>';
+ for (var d = 1; d <= n; d++) { var gap = Math.round((new Date(y, m, d) - t0) / D), ok = gap >= 2 && gap <= 15 && gap % 5 !== 4, me = d === pick.getDate(); h += '<u class="' + (ok || me ? 'av' : '') + '"' + (me ? ' data-tap="1" data-on="1.15"' : '') + '>' + d + '</u>'; }
+ return { html: '<div class="fmcal"><div class="cm">' + y + ' 年 ' + (m + 1) + ' 月</div><div class="cg"><em>日</em><em>一</em><em>二</em><em>三</em><em>四</em><em>五</em><em>六</em>' + h + '</div></div>', label: (m + 1) + '/' + pick.getDate() + '（' + '日一二三四五六'.charAt(pick.getDay()) + '）' };
+}
 function sceneV(i) {
  if (i == 0) return '<div class="sc"><div class="call"><img src="' + AV + '" alt=""><div class="nm">大正命理諮詢</div><div class="st" data-timer>語音通話中　00:00</div><div class="wave">' + Array.from({ length: 15 }, function (_, k) { return '<b data-wv="' + k + '"></b>'; }).join('') + '</div></div>' +
   '<div class="cds"><div class="cd" data-in="0.5"><i>' + ICON.call + '</i><div><b>60 分鐘一對一</b><span>語音通話，不開鏡頭</span></div></div><div class="cd" data-in="1.3"><i>' + ICON.chart + '</i><div><b>一起看你的命盤</b><span>聽不懂隨時問，一問一答</span></div></div><div class="cd" data-in="2.1"><i>' + ICON.face + '</i><div><b>加看面相</b><span>不另收費</span></div></div></div></div>';
- if (i == 1) return '<div class="sc"><div class="fh">預約表單</div><div class="fb">' +
-  '<div class="lbl">性別</div><div class="seg"><div data-on="0.6">男</div><div>女</div></div>' +
-  '<div class="lbl">西元出生日期</div><div class="fld" data-type="1.0,2.0" data-ok="2.1">1990 年 5 月 12 日</div>' +
-  '<div class="lbl">出生時間</div><div class="fld" data-type="2.3,3.0" data-ok="3.1">早上 8:30</div>' +
-  '<div class="lbl">想問的事（想不清楚也沒關係）</div><div class="fld ta" data-type="3.5,6.0">最近在考慮換工作，想知道方向對不對。</div></div></div>';
+ if (i == 1) return '<div class="sc fm">' + fmTop('線上預約') + '<div class="fmv"><div class="fmp">' + fmHead('', '命盤資料') + '<div class="fmc">' +
+  fmGender(.7) + fmBirth(1.6) + '</div>' + '<div class="fmc"><div class="fl">想問的事（想不清楚也沒關係）</div><div class="ff ta" data-type="4.0,6.6">最近在考慮換工作，想知道方向對不對。</div></div></div></div></div>';
  if (i == 2) return '<div class="sc"><div class="chip" data-in="0.2">⏱ 60 分鐘</div><div class="tl">' + STEPS_V.map(function (s, k) { return '<div class="st4" data-st="' + (0.6 + k * 1.6) + '"><div class="dot">' + (k + 1) + '</div>' + (k < 3 ? '<div class="ln"></div>' : '') + '<b>' + s[0] + '</b><span>' + s[1] + '</span></div>'; }).join('') + '</div></div>';
  if (i == 3) return '<div class="sc"><div class="rf-top" data-in="0.1"><span class="pill">放心預約</span></div>' +
   '<div class="rf-step" data-in="0.5"><div class="dot"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></div><div><b>先定盤</b><span>核對幾件過去的事</span></div></div>' +
@@ -81,7 +91,7 @@ function Stage(root, o) {
  var self = this; this.root = root; this.o = Object.assign({ advance: true, only: null, autostart: true, pw: 300 }, o || {});
  root.style.setProperty('--pw', this.o.pw + 'px'); this.chs = this.o.chs || CH_V; root.innerHTML = phoneHTML(this.o.only, this.o.bare, this.o.scene, this.chs.length);
  this.scenes = $$('.sc', root).map(function (el, k) {
-  return { el: el, ch: self.o.only == null ? k : self.o.only, types: $$('[data-type]', el).map(function (t) { var ab = t.dataset.type.split(','); return { el: t, txt: t.textContent, a: +ab[0], b: +ab[1] }; }), ins: $$('[data-in]', el), oks: $$('[data-ok]', el), ons: $$('[data-on]', el), sts: $$('[data-st]', el), wv: $$('[data-wv]', el), timer: $('[data-timer]', el), pop: $('[data-pop]', el) };
+  return { el: el, ch: self.o.only == null ? k : self.o.only, types: $$('[data-type]', el).map(function (t) { var ab = t.dataset.type.split(','); return { el: t, txt: t.textContent, a: +ab[0], b: +ab[1] }; }), ins: $$('[data-in]', el), oks: $$('[data-ok]', el), ons: $$('[data-on]', el), sts: $$('[data-st]', el), wv: $$('[data-wv]', el), timer: $('[data-timer]', el), pop: $('[data-pop]', el), fills: $$('[data-fill]', el), taps: $$('[data-tap]', el), pan: $('[data-pan]', el) };
  });
  this.cur = -1; this.lt = 0; this.playing = true; this.vis = false; this.listeners = [];
  this.io = new IntersectionObserver(function (e) { var v = e[0].isIntersecting; if (v && !self.vis && self.o.restartOnView && self.cur >= 0) self.go(self.cur); self.vis = v; if (v && self.cur < 0 && self.o.autostart) self.go(self.o.only == null ? 0 : self.o.only); }, { threshold: .35 });
@@ -103,6 +113,14 @@ Stage.prototype.render = function () {
  s.oks.forEach(function (e) { e.classList.toggle('ok', lt >= +e.dataset.ok); }); s.ons.forEach(function (e) { e.classList.toggle('on', lt >= +e.dataset.on); }); s.sts.forEach(function (e) { e.classList.toggle('on', lt >= +e.dataset.st); });
  s.wv.forEach(function (b, k) { b.style.height = 'calc(var(--u) * ' + (10 + 46 * Math.abs(Math.sin(lt * 6 + k * .8) * Math.sin(lt * 2.3 + k * .3))) + ')'; });
  if (s.timer) { var x = Math.floor(Math.max(0, lt) + 754); s.timer.textContent = '語音通話中　' + String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); }
+ /* 2026-12-22 預約表單動畫：下拉選單到時間換成選好的值、手指點一下的水波、畫面往下捲到下一段 */
+ s.fills.forEach(function (e) { var f = lt >= +e.dataset.fill; if (e._f !== f) { e._f = f; if (e._p == null) e._p = e.textContent; e.textContent = f ? e.dataset.v : e._p; e.classList.toggle('has', f); } });
+ s.taps.forEach(function (e) { var t = +e.dataset.tap; e.classList.toggle('tapped', lt >= t && lt < t + .55); });
+ if (s.pan) {
+  var box = s.pan.parentNode, max = Math.max(0, s.pan.scrollHeight - box.clientHeight), y = 0;
+  s.pan.dataset.pan.split(',').forEach(function (p) { var a = p.split(':'), t0 = +a[0]; if (lt < t0) return; var el = a[1] === 'end' ? null : $(a[1], s.pan), to = el ? Math.min(max, el.offsetTop) : max; y += (to - y) * eo((lt - t0) / .8); });
+  s.pan.style.transform = 'translateY(' + (-y) + 'px)';
+ }
  if (s.pop) { var k = eo((lt - .1) / .4); s.pop.style.opacity = k; s.pop.style.transform = 'scale(' + (.6 + .4 * k) + ')'; }
 };
 
@@ -122,11 +140,18 @@ var heroV = function (mob) {
    : '<div class="cta-mini" style="margin-top:20px"><div class="price">' + price() + '<small>' + T('svPriceUnit') + '</small></div>' + ctaBtns() + '</div>') +
   '</div></section>';
 };
+/* 2026-12-22 大正：手機版後半的完整說明跟前面的動畫重複、頁面太長 → 收成一排標題，點開才看內容（電腦版不變） */
+var FOLD_T = { get: 'svGetTitle', call: 'svCallTitle', prep: 'svPrepTitle', how: 'svHowTitle', refund: 'svRefundTitle', rules: 'svRulesTitle' };
+function fold(k) {
+ var h = strip(SV[k]()).replace(/<h2 class="sec-title">[\s\S]*?<\/h2>/, '');
+ if (!on(FOLD_T[k])) return '<div class="foldx">' + h + '</div>';   // 標題清空了就沒有東西可點，直接攤開
+ return '<details class="fold" data-fold="' + k + '"' + (k === 'rules' ? ' id="rules"' : '') + '><summary>' + T(FOLD_T[k]) + '</summary><div class="fin">' + h + '</div></details>';
+}
 function renderVM() {
  var D = function (i) { return '<span class="dts">' + [0, 1, 2, 3].map(function (k) { return '<i class="' + (k === i ? 'on' : '') + '"></i>'; }).join('') + '</span>'; };
  return heroV(true) + [0, 1, 2, 3].map(function (i) { return '<section class="sm" data-ch="' + i + '"><div class="smtop"><span>' + (i + 1) + '／4</span>' + D(i) + '</div>' + T('svCh' + (i + 1) + 'T', 'h2') + T('svCh' + (i + 1) + 'S', 'p').replace('<p ', '<p class="sh" ') + '<div class="mini" data-mini="' + i + '"></div><div class="nxt">繼續往下滑<span style="font-weight:400">下一段：' + esc(CH_V[i + 1].tab) + '</span>' + CHEV + '</div></section>'; }).join('') +
   '<section class="sm" data-ch="4"><div class="smtop"><span>準備好了</span></div>' + T('svReadyTitle', 'h2') + '<p class="sh">' + price() + T('svPricePer') + '</p><div class="mini" data-mini="4"></div><div class="nxt" style="margin-top:12px">想看完整的文字說明，繼續往下' + CHEV + '</div></section><div class="sm-end"></div>' +
-  '<div class="divider">完整說明</div>' + ['get', 'call', 'prep', 'how', 'refund', 'rules', 'cta'].map(function (k) { return SV[k](); }).join('');
+  '<div class="folds" id="folds"><div class="wrap"><div class="divider">想看細節，點開來看</div>' + ['get', 'call', 'prep', 'how', 'refund', 'rules'].map(fold).join('') + '</div></div>' + SV.cta();
 }
 var strip = function (h) { return h.replace(/^<section[^>]*>/, '').replace(/<\/section>$/, '').replace('<div class="wrap">', '').replace(/<\/div>$/, ''); };
 var SS = function (ch, html, noMini) { return '<div class="ssec" data-ch="' + ch + '">' + (noMini ? '' : '<div class="mini" data-mini="' + ch + '"></div>') + html + '</div>'; };
@@ -280,18 +305,24 @@ var mq = matchMedia('(max-width: 900px)'), lastMob = null;
 
 /* ===== 首頁模式：只畫「第一次諮詢怎麼進行」那一段（首頁的程式畫完首頁後呼叫 DZStory.mount）===== */
 /* ===== 首頁模式：「預約流程」四步動畫（2026-11-26 大正：首頁的第一次諮詢拿掉，改成預約流程動畫；字在後台「首頁：預約流程」）===== */
-var CH_P = [{ title: '填寫預約表單', dur: 7 }, { title: '完成匯款', dur: 5 }, { title: '回報末五碼', dur: 5.5 }, { title: '準時上線', dur: 6 }];
+var CH_P = [{ title: '填寫預約表單', dur: 11.2 }, { title: '完成匯款', dur: 6 }, { title: '回報末五碼', dur: 7 }, { title: '準時上線', dur: 6 }];
+/* 2026-12-22 大正：四步照真的畫面重畫。第 1 步先選時段再填資料（跟表單順序一樣）；第 4 步拿掉還沒開放的文字版 */
 function sceneP(i) {
- if (i == 0) return sceneV(1);
- if (i == 1) return '<div class="sc"><div class="fh">轉帳</div><div class="fb"><div class="lbl">轉入</div><div class="fld ok">大正命理諮詢</div>' +
-  '<div class="lbl">金額</div><div class="fld" data-type="0.5,1.4" data-ok="1.5">' + price() + '</div>' +
-  '<div class="chip inl" data-in="1.9">⏱ 預約成立後 24 小時內</div>' +
-  '<div class="okbig" data-in="3.1"><i>✓</i>轉帳完成</div></div></div>';
- if (i == 2) return '<div class="sc"><div class="fh">回報末五碼</div><div class="fb"><div class="lbl">帳號末五碼</div><div class="fld five" data-type="0.4,1.8" data-ok="1.9">81206</div>' +
-  '<div class="pbub" data-in="2.8"><img src="' + AV + '" alt=""><div class="bb"><b>LINE 通知</b>收到你的匯款，預約成功！到時候見。</div></div></div></div>';
+ if (i == 0) {
+  var c = fmCal();
+  return '<div class="sc fm">' + fmTop('線上預約') + '<div class="fmv"><div class="fmp" data-pan="3.1:.k2,7.2:end">' +
+   fmHead(1, '選擇諮詢時段') + c.html + '<div class="fs" data-in="1.4"><small>' + c.label + ' 可預約時段</small><div class="fr"><span class="sl">14:00</span><span class="sl" data-tap="2.2" data-on="2.35">19:30</span><span class="sl">21:00</span></div></div>' +
+   '<div class="k2"></div>' + fmHead(2, '命盤資料') + '<div class="fmc"><div class="fl">姓名</div><div class="ff" data-type="4.0,4.4">小安</div>' + fmGender(4.6) + fmBirth(5.2) + '</div>' +
+   fmHead(3, '聯絡方式與問題') + '<div class="fmc"><div class="fl">想問的事（想不清楚也沒關係）</div><div class="ff ta" data-type="7.9,9.2">最近在考慮換工作，想知道方向對不對。</div></div>' +
+   '<div class="fmc sum"><p><span>諮詢時段</span><b>' + c.label + ' 19:30</b></p><p><span>費用</span><b>' + price() + '</b></p></div><div class="fbtn" data-tap="10">確認預約</div></div></div></div>';
+ }
+ if (i == 1) return '<div class="sc fm">' + fmTop('預約資料已送出') + '<div class="fmv"><div class="fmp"><div class="fok" data-in="0.2">✓</div><div class="fmc pay" data-in="0.6"><div class="fl">匯款金額</div><div class="big">' + price() + '</div><div class="fl">匯款帳號</div><div class="acc">●●●● ●●●● ●●●●</div><div class="fbt2" data-tap="1.9">複製帳號</div></div>' +
+  '<div class="fch" data-in="1.2">請在 24 小時內完成匯款</div><div class="fdone" data-in="3.6"><i>✓</i>轉帳完成</div></div></div></div>';
+ if (i == 2) return '<div class="sc fm">' + fmTop('回報匯款') + '<div class="fmv"><div class="fmp"><div class="fmc" data-in="0.1"><div class="fl">匯款帳號末五碼</div><div class="ff five" data-type="0.6,1.8">81206</div><div class="fbtn" data-tap="2.2">回報匯款</div></div>' +
+  '<div class="fdone" data-in="2.9"><i>✓</i>匯款回報已送出</div><div class="fch" data-in="3.8">大正確認收款後</div><div class="fnt" data-in="4.4"><img src="' + AV + '" alt=""><div><b>大正命理諮詢</b><span>收到你的匯款，預約成功！<br>到時候見。</span></div></div></div></div></div>';
  return '<div class="sc"><div class="call"><img src="' + AV + '" alt=""><div class="nm">大正命理諮詢</div><div class="st" data-timer>語音通話中　00:00</div><div class="wave">' + Array.from({ length: 15 }, function (_, k) { return '<b data-wv="' + k + '"></b>'; }).join('') + '</div></div>' +
   '<div class="cds"><div class="cd" data-in="0.5"><i>' + ICON.msg + '</i><div><b>前一天會收到提醒</b><span>Email 或 LINE</span></div></div><div class="cd" data-in="1.2"><i>' + ICON.call + '</i><div><b>時間到，開始通話</b><span>Google Meet 或 LINE 語音</span></div></div>' +
-  '<div class="cd" data-in="1.9"><i>' + ICON.msg + '</i><div><b>文字版諮詢</b><span>請等待，7–10 個工作天內收件</span></div></div></div></div>';
+  '<div class="cd" data-in="1.9"><i>' + ICON.doc + '</i><div><b>結束後收到諮詢重點</b><span>會員中心隨時可以回看</span></div></div></div></div>';
 }
 if (CFG.mode === 'home') {
  var homeMount = function () {
@@ -301,7 +332,7 @@ if (CFG.mode === 'home') {
   if (mob) {   /* 手機（11/26 大正）：只放一支手機動畫，四步從頭播到尾，不放文字說明卡 */
    el.innerHTML = '<div class="sp sp-home sp-proc"><div class="ptrack"><div class="pstick"><div class="wrap">' + '<h2 class="section-title"><span class="hl">' + T('hpProcTitle') + '</span></h2>' + T('hpProcLead', 'p').replace('<p ', '<p class="lead" ') + '</div>' +
     '<div class="wrap mph"><div class="mphone"></div><div class="mcap"></div></div>' +
-    (on('hpProcBtn') ? '<div class="wrap pgo"><a class="btn btn-brass" href="/services/">' + T('hpProcBtn') + '</a></div>' : '') + '</div>';
+    (on('hpProcBtn') ? '<div class="wrap pgo"><a class="btn btn-brass" href="' + esc(CFG.goBook || '/services/') + '">' + T('hpProcBtn') + '</a></div>' : '') + '</div>';
    var mst = new Stage($('.mphone', el), { pw: 270, advance: true, scene: sceneP, chs: CH_P }); stages.push(mst);
    mst.on(function (ch) { $('.mcap', el).innerHTML = '<b>' + CH_P[ch].title + '</b><div class="pbar pbar2"><div class="pseg">' + CH_P.map(function (_, i) { return '<i class="' + (i <= ch ? 'on' : '') + '"></i>'; }).join('') + '</div><b class="pnum">' + (ch + 1) + '／' + CH_P.length + '</b></div>'; });
    return;
@@ -310,7 +341,7 @@ if (CFG.mode === 'home') {
    '<div class="wrap"><div class="story"><div class="stick" id="stC"><div class="ph"></div><div class="cap2"></div></div><div class="col pcol"><div class="pin">' + (mob ? '' : '<div class="pbar"><span>請捲動滑鼠</span><div class="pseg">' + [0, 1, 2, 3].map(function () { return '<i></i>'; }).join('') + '</div><b class="pnum">1／4</b></div>') +
    [1, 2, 3, 4].map(function (n) { return '<div class="ssec" data-ch="' + (n - 1) + '"><div class="mini" data-mini="' + (n - 1) + '"></div><ol class="steps pstep"><li><div class="sn"><small>STEP</small><b>' + n + '</b></div><div class="bx">' + T('hpStep' + n + 'T', 'b') + T('hpStep' + n + 'D') + '</div></li></ol></div>'; }).join('') +
    '</div></div></div></div></div></div>' +
-   (on('hpProcBtn') ? '<div class="wrap pgo"><a class="btn btn-brass" href="/services/">' + T('hpProcBtn') + '</a></div>' : '') + '</div>';
+   (on('hpProcBtn') ? '<div class="wrap pgo"><a class="btn btn-brass" href="' + esc(CFG.goBook || '/services/') + '">' + T('hpProcBtn') + '</a></div>' : '') + '</div>';
   mountV(mob, el, { scene: sceneP, chs: CH_P, stack: true });
  };
  window.DZStory = {
@@ -329,7 +360,10 @@ if (KIND === 'text') document.documentElement.classList.add('pg');   // 文字�
 function render() {
  stages.forEach(function (s) { s.alive = false; }); stages = [];
  var mob = mq.matches; lastMob = mob;
+ var open = $$('details.fold[open]', app).map(function (d) { return d.dataset.fold; });   // 後台資料晚到要重畫：客人已經點開的不要關回去
  app.innerHTML = KIND === 'text' ? renderT() : (mob ? renderVM() : renderVD());
+ open.forEach(function (k) { var d = $('details.fold[data-fold="' + k + '"]', app); if (d) d.open = true; });
+ if (location.hash === '#rules' && !render.hashDone) { var ru = document.getElementById('rules'); if (ru) { if (ru.tagName === 'DETAILS') ru.open = true; setTimeout(function () { var x = document.getElementById('rules'); if (x) x.scrollIntoView(); }, 60); } }   // 從首頁舊連結 /#rules 過來：打開並捲到預約規則
  if (KIND === 'text') mountT(); else mountV(mob);
  /* 底部浮出欄（11/27 大正）：只放「最快可約時間」＋預約鈕，不放價格；文字版不用約時間，所以不放 */
  sbar.innerHTML = KIND === 'text' ? '' : '<div class="p when"><small>最快可約時間</small><b>' + esc(slotLabel()) + '</b></div>' + BOOK('btn btn-brass', P + 'BookBtn');
@@ -390,7 +424,7 @@ if (DZ_PREVIEW) {
 } else if (CFG.api) {
  /* 讀後台存的文字和價格；有不一樣才重畫 */
  var s = document.createElement('script');
- window._salesCfgCb = function (d) { if (d && typeof d === 'object' && apply(d)) render(); };
+ window._salesCfgCb = function (d) { if (d && typeof d === 'object' && apply(d)) render(); render.hashDone = true; };
  s.src = CFG.api + '?page=siteConfig&callback=_salesCfgCb';
  document.body.appendChild(s);
 }

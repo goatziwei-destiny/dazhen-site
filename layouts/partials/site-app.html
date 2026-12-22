@@ -266,6 +266,8 @@ h1,h2,h3,h4{text-wrap:balance}p,li{text-wrap:pretty}
 /* 底部預約列（手機）：細一點、不做滑入動畫，出現後就固定在原位 */
 @media(max-width:767px){.sticky-cta{transition:none;padding:7px 12px calc(7px + env(safe-area-inset-bottom,0px))}.sticky-cta:not(.show){display:none}.cta-night .btn-gold{padding:9px 16px;font-size:14px}.cta-night .when b{font-size:14px}body{padding-bottom:58px}}
 @media(prefers-reduced-motion:reduce){.btn:hover{transform:none}}
+/* 2026-12-22 手機首頁：底部預約列在的時候，選單變一行、只留一顆金色預約按鈕 */
+@media(max-width:767px){.bar-on .nav .nav-cta,.bar-on .sp-proc .pgo{display:none}.bar-on .nav-inner{flex-wrap:nowrap;height:52px;padding-top:0;padding-bottom:0;gap:14px}.bar-on .nav-links{order:0;width:auto;margin-left:auto;padding:0;gap:16px;-webkit-mask-image:none;mask-image:none}.bar-on [id]{scroll-margin-top:64px}.bar-on .sp-proc{padding-bottom:28px}}
 /* ===== 2026-11-25 風格改版（粉圓字體＋問題卡片＋STEP 虛線時間線＋打勾卡片＋螢光筆底線）（圓潤風格） ===== */
 body{letter-spacing:.02em}
 .hero-paper .hero-desc{font-size:18px}.about-lead{font-size:17.5px}.fit ul,.dd ul{font-size:15.5px}.first-desc{font-size:15.5px;line-height:1.8}.first-title{font-size:17px}
@@ -356,14 +358,14 @@ body{letter-spacing:.02em}
   .cp-ai{border-left-color:#d8d3c8;color:#8b8579}.cp-ai em{color:#a09a8e}
 }
 </style>
-{{ if eq $.page "home" }}<link rel="stylesheet" href="/css/sales.css?v=20261201a">{{ end }}
+{{ if eq $.page "home" }}<link rel="stylesheet" href="/css/sales.css?v=20261222a">{{ end }}
 {{ partial "analytics.html" $.ctx }}
 </head>
 <body>
 <div id="app"></div>
 {{- if eq $.page "home" }}{{- $defs := dict -}}{{- range index site.Data.sales "home" }}{{ $defs = merge $defs (dict (index . 0) (index . 3)) }}{{ end }}
-<script>window.SALES = { mode: "home", kind: "voice", defaults: {{ $defs | jsonify | safeJS }}, fee: 3600, lineUrl: {{ site.Params.lineUrl }}, lineId: {{ site.Params.lineBasicId }}, bookUrl: "/booking/" };</script>
-<script src="/js/sales.js?v=20261211a"></script>{{ end }}
+<script>window.SALES = { mode: "home", kind: "voice", defaults: {{ $defs | jsonify | safeJS }}, fee: 3600, lineUrl: {{ site.Params.lineUrl }}, lineId: {{ site.Params.lineBasicId }}, bookUrl: "/booking/", goBook: {{ partial "book-url.html" $.ctx }} };</script>
+<script src="/js/sales.js?v=20261222a"></script>{{ end }}
 <script src="/booking-bridge.js?v=20261108"></script>
 <script src="/line-qr.js?v=20261011" defer></script>
 <script>
@@ -375,6 +377,7 @@ const LATEST_POSTS = [{{ range $i, $p := first 3 (where site.RegularPages "Secti
 const TESTIMONIALS_URL = {{ with site.GetPage "/testimonials" }}{{ .RelPermalink }}{{ else }}""{{ end }};
 const PAGE = {{ $.page }};   // home＝首頁、services＝預約服務諮詢頁（/services/），兩頁共用這一份程式和文字（2026-11-26）
 const SHOW_TEXT_SERVICE = {{ if site.Params.showTextService }}true{{ else }}false{{ end }};
+const GO_BOOK = {{ partial "book-url.html" $.ctx }};   // 預約按鈕的去處：文字版開放前直接到 /voice/，開放後回到 /services/ 選服務（partials/book-url.html）
 const SITE = {
 
   // ── 基本資訊（SEO、社群分享會用到）──
@@ -672,7 +675,7 @@ function renderSite(S) {
 '<nav class="nav"><div class="container nav-inner">' +
   '<a class="nav-brand" href="/">' + esc(S.brandName||'') + '<i>·</i>命理諮詢</a>' +
   '<div class="nav-links">' + navLinks_(S) + '</div>' +
-  (on_(S.navCta) ? '<a href="/services/" class="nav-cta"' + dk('navCta') + '>' + esc(S.navCta) + '</a>' : '') +
+  (on_(S.navCta) ? '<a href="' + GO_BOOK + '" class="nav-cta"' + dk('navCta') + '>' + esc(S.navCta) + '</a>' : '') +
 '</div></nav>' +
 
 '<main>' +
@@ -763,9 +766,13 @@ function setupStickyCta_() {
   var bar = document.getElementById('stickyCta'), hero = document.querySelector('.hero');
   if (!bar || !hero) return;
   showNextSlot_(); askNextSlot_();
-  document.getElementById('stickyClose').onclick = function () { stickyClosed_ = true; bar.classList.remove('show'); };
+  // 2026-12-22 大正：手機首頁同一個畫面只留一顆金色預約按鈕＝底部這一條，所以一打開就出現；
+  // 選單和流程動畫下面那兩顆在手機先收起來（html.bar-on），客人按 × 關掉這條時再放回來。後台預覽照舊全部顯示，才點得到字
+  var root = document.documentElement;
+  if (!DZ_PREVIEW && !stickyClosed_ && root) root.classList.add('bar-on');
+  document.getElementById('stickyClose').onclick = function () { stickyClosed_ = true; bar.classList.remove('show'); root.classList.remove('bar-on'); };
   // 2026-11-03 大正：手機上預約列跟著捲動一下出現一下消失，會擋視線。改成：捲過開場出現一次之後就固定在底部，不再進進出出（按 × 才收起）
-  var past = function (h) { return h.getBoundingClientRect().bottom < 0; };
+  var past = function (h) { return window.innerWidth < 768 || h.getBoundingClientRect().bottom < 0; };
   var upd = function () { if (!stickyClosed_ && past(hero)) bar.classList.add('show'); };
   // 大正 12/09：電腦版捲到「預約流程」那一段（左邊手機固定、右邊四步疊上來）時，底部預約條會蓋到手機下方的步驟名稱 → 這一段先收起來，捲過去再出現
   var procHide = function () { var b = document.getElementById('stickyCta'), t = document.querySelector('.sp-proc .ptrack'); if (!b) return; var r = t && window.innerWidth > 900 ? t.getBoundingClientRect() : null; b.classList.toggle('off-proc', !!(r && r.top < window.innerHeight && r.bottom > 0)); };
