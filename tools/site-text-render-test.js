@@ -19,6 +19,7 @@ function appScript(src, page) {
   return src.slice(a + 9, b)
     .replace(/const LATEST_POSTS = \[[\s\S]*?\];\n/, 'const LATEST_POSTS = [];\n')
     .replace(/const TESTIMONIALS_URL = [^\n]*\n/, 'const TESTIMONIALS_URL = "/testimonials/";\n')
+    .replace(/(const|let) GO_BOOK = [^;]*;/, 'let GO_BOOK = "/services/";')
     .replace(/const PAGE = [^;]*;/, 'const PAGE = ' + JSON.stringify(page) + ';')
     .replace(/const SHOW_TEXT_SERVICE = [^;]*;/, 'const SHOW_TEXT_SERVICE = true;');
 }
@@ -100,7 +101,7 @@ console.log('3. 新版後台資料（_blank）');
 {
   const w = home(cur, 'services', curSales, { _blank: 1, chTitle: '', chLead: '先看看', chVoiceBtn: '看語音', chTextBtn: '', cmpColAi: '別人家', cmpColAiSub: '', compareRows: '甲｜乙｜丙｜丁', textServiceLabel: '文字版', textServicePrice: 'NT$990', ctaLineBtn: '', ctaTitle: '還在猶豫' });
   ok(!q(w, '#choose h1') && q(w, '.ch-lead').textContent === '先看看', '服務頁標題清空不顯示、說明用後台的字');
-  const go = qa(w, '.ch-go').map((a) => a.textContent);
+  const go = qa(w, '.ch-go, .pull-c .btn').map((a) => a.textContent);
   ok(go.length === 1 && go[0] === '看語音', '語音卡按鈕用後台的字、文字版按鈕清空不顯示');
   ok(qa(w, '.cp-head b').map((b) => b.textContent).pop() === '別人家' && !q(w, '.cp-head .cp-ai small'), '比較表欄名用後台的字，小字清空不顯示');
   ok(!q(w, '.cta .btns'), '最下面 LINE 按鈕清空不顯示');

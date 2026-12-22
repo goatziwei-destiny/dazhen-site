@@ -56,6 +56,7 @@ p,li,figcaption,blockquote{text-wrap:pretty}
 {{ block "head" . }}{{ end }}
 {{ partial "polish.html" . }}
 {{ partial "analytics.html" . }}
+{{ partial "preview-bar.html" . }}
 </head>
 <body>
 <nav class="site-nav">
@@ -67,7 +68,7 @@ p,li,figcaption,blockquote{text-wrap:pretty}
       <a href="/member/" data-ck="navMember">會員中心</a>
       {{ with site.GetPage "/testimonials" }}{{ with .RelPermalink }}<a href="{{ . }}" data-ck="navReviews">顧客好評</a>{{ end }}{{ end }}
     </div>
-    <a href="/services/" class="site-nav-cta" data-ck="navCta">立即預約服務諮詢</a>
+    <a href="{{ partial "book-url.html" . }}" class="site-nav-cta" data-ck="navCta">立即預約服務諮詢</a>
   </div>
 </nav>
 

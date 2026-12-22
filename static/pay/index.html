@@ -47,6 +47,14 @@ button:disabled{opacity:.55;cursor:default}
 .loading{text-align:center;color:var(--muted);padding:26px 0}
 .loading small{display:block;font-size:12.5px}
 .hide{display:none!important}
+/* 付款方式（統一金流，大正 12/22：下拉選單、寫出有哪些方式）：後端回 payOnline 才會出現；分支預覽用 ?demo=1 看 */
+.pm{margin:0 0 4px}.pm label{font-size:16px;margin:0 0 4px}.pm-can{font-size:14px;color:var(--muted);margin:0 0 10px;line-height:1.7}
+.pm-can span{white-space:nowrap}
+.sel{position:relative}.sel::after{content:"";position:absolute;right:18px;top:50%;width:9px;height:9px;margin-top:-7px;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg);pointer-events:none}
+.sel select{width:100%;font:inherit;font-size:17px;font-weight:700;color:var(--ink);background:#fff;border:1.5px solid var(--ink);border-radius:12px;padding:13px 44px 13px 14px;appearance:none;-webkit-appearance:none;cursor:pointer}
+.sel select:focus-visible{outline:3px solid rgba(204,136,84,.45);outline-offset:2px}
+.gold{background:#c99a3f;color:#1b2845}
+.demo{background:#8f3a4a;color:#fff;border-radius:12px;padding:10px 14px;font-size:13.5px;margin:0 0 14px}
 /* 文字排版規則：避頭尾（標點不在行首）、中文詞語不拆開、中英數字自動留間距、標題與短說明平均斷行、段落避免句尾孤字 */
 html{line-break:strict;word-break:auto-phrase;text-autospace:normal;overflow-wrap:break-word}
 h1,h2,h3,h4,.title,.section-title .title,.svc-pick-title,.m-name,.qr-text,.sp-status>b,.sub,.section-desc,.m-desc,.sp-hint,.bk-after-title,#tSuccessBody,#tHeading,#tSubheading{text-wrap:balance}
@@ -62,10 +70,16 @@ p,li,small,.note,.pay-bank,.method-note,.notice-box{text-wrap:pretty}
   <div class="card warn hide" id="fatal"></div>
 
   <div class="card hide" id="main">
-    <h1>回報匯款</h1>
-    <p class="sub">匯款完成後，在這裡填帳號末五碼，大正就會收到通知並確認。</p>
+    <h1 id="ttl">回報匯款</h1>
+    <p class="sub" id="subT">匯款完成後，在這裡填帳號末五碼，大正就會收到通知並確認。</p>
     <div class="sum" id="sum"></div>
     <div class="info hide" id="stateNote"></div>
+    <form id="payBox" class="hide" method="post" action="/api/pay/start">
+      <div class="pm"><label for="pm">選擇付款方式</label><p class="pm-can" id="pmCan"></p><div class="sel"><select id="pm" name="m"></select></div></div>
+      <input type="hidden" name="o" id="payO"><input type="hidden" name="t" id="payT">
+      <button class="gold" id="btnPay" type="submit"></button>
+      <p class="note" id="payNote"></p>
+    </form>
     <details id="bankBox" open><summary>看匯款資訊</summary><div class="bank" id="bank"></div><button type="button" class="copyacct hide" id="copyAcct">複製帳號</button></details>
     <div id="formBox">
       <label for="last5">匯款帳號末五碼</label>
@@ -129,6 +143,43 @@ p,li,small,.note,.pay-bank,.method-note,.notice-box{text-wrap:pretty}
     else if (info.isLineVoice) note = '你選的是 LINE 語音通話，時間到了大正會用官方 LINE 撥給你，請記得加入官方 LINE 並傳送訂單編號。';
     $('stateNote').textContent = note; show('stateNote', !!note);
     show('formBox', !(info.cancelled || info.paid));
+    if ((info.payOnline || []).length && !info.cancelled && !info.paid) payChoice();
+    else if ((info.payOnline || []).length) { $('ttl').textContent = '付款'; show('subT', false); show('payBox', false); show('bankBox', false); }
+  }
+
+
+  // ── 線上付款（統一金流）── 後端回 payOnline（可用的方式）才會出現；沒開之前正式網址完全照原本的「回報匯款」
+  var DEMO = qs.get('demo') === '1' && /(^|\.)dazhen-site\.pages\.dev$/.test(location.hostname) && location.hostname !== 'dazhen-site.pages.dev';
+  var METHODS = { credit: '信用卡（國內、國外）', apple: 'Apple Pay', google: 'Google Pay', samsung: 'Samsung Pay', line: 'LINE Pay', bank: '匯款（ATM、網路銀行）' };
+  function payChoice() {
+    var list = (info.payOnline || []).filter(function (k) { return METHODS[k]; });
+    $('ttl').textContent = '付款'; $('subT').innerHTML = '付款完成後，<span style="white-space:nowrap">會收到預約成功通知。</span>'; document.title = '付款｜大正命理諮詢';
+    show('payBox', true); show('bankBox', false); show('formBox', false); $('payO').value = O; $('payT').value = T;
+    $('pmCan').innerHTML = '可以用：' + list.map(function (k) { return '<span>' + METHODS[k].replace(/（.*/, '') + '</span>'; }).join('、');
+    $('pm').innerHTML = list.map(function (k) { return '<option value="' + k + '">' + METHODS[k] + '</option>'; }).join('');
+    function sync() {
+      var bank = $('pm').value === 'bank'; $('btnPay').disabled = false;
+      $('btnPay').textContent = (bank ? '取得匯款帳號 ' : '前往付款 ') + money(info.amount);
+      $('payNote').textContent = bank ? '這組帳號只給這張訂單用，匯款後系統會自動確認，不用回報末五碼。' : '會前往統一金流的安全付款頁，卡號不會經過我們的網站。';
+    }
+    $('pm').onchange = sync; sync();
+    $('payBox').onsubmit = function (e) {
+      if (DEMO) { e.preventDefault(); $('payNote').textContent = '（預覽）正式版按下去會前往統一金流付款頁。這裡不會收錢。'; return; }
+      $('btnPay').textContent = '前往付款頁…'; setTimeout(function () { $('btnPay').disabled = true; }, 0);
+    };
+    addEventListener('pageshow', function (e) { if (e.persisted) sync(); });   // 從付款頁按上一頁回來：按鈕要能再按
+  }
+  // 付完款回到這一頁：結果以統一金流的通知為準，等它進來（通常幾秒），最多問 5 次
+  async function waitPaid() {
+    var n = 0; $('stateNote').textContent = '正在確認付款結果，請稍候…'; show('stateNote', true); show('payBox', false);
+    while (!info.paid && n++ < 5) { await new Promise(function (r) { setTimeout(r, 3000); }); try { var x = await jsonp({ action: 'info', o: O, t: T }); if (x && x.ok) info = x; } catch (e) {} }
+    render(); if (info.paid) return paidOk();
+    $('stateNote').textContent = '還沒收到付款結果。刷卡的話請等幾分鐘，會用 Email 通知你；匯款的話，照剛才拿到的帳號在期限內匯款就可以了。沒有付款成功，可以在下面重新選擇。'; show('stateNote', true);
+  }
+  function paidOk() {
+    show('main', false); show('done', true); $('done').querySelector('h1').textContent = '✓ 付款完成';
+    $('doneText').textContent = info.isText ? '請靜待 ' + (info.replyText || '7-10 個工作天') + '，寫好會用 Email 通知你。' : '預約成功通知已經寄到你的 Email，請留意信箱。';
+    var ex = $('doneExtra'); ex.innerHTML = ''; ex.appendChild(info.lineBound ? closeScreen() : lineScreen()); window.scrollTo(0, 0);
   }
 
   function readLast5() {
@@ -198,11 +249,17 @@ p,li,small,.note,.pay-bank,.method-note,.notice-box{text-wrap:pretty}
   $('last5').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btnGo').click(); });
 
   (async function init() {
+    if (DEMO) {
+      var d = document.createElement('div'); d.className = 'demo'; d.textContent = '預覽版：只看畫面，不會真的收錢'; document.querySelector('.wrap').insertBefore(d, $('loading'));
+      O = 'GR00000000-00'; info = { ok: true, amount: 3600, payOnline: ['credit', 'apple', 'google', 'samsung', 'bank'], slot: '1 月 5 日（二）20:00', deadline: '12 月 23 日 22:00' }; render(); return;
+    }
     if (!/^GRW?\d{8}-\d{2}$/.test(O) || !T) { fatal('這個連結不完整，請回到預約確認信，重新點一次「點擊回報」按鈕。'); return; }
     try {
       info = await jsonp({ action: 'info', o: O, t: T });
       if (!info || !info.ok) { fatal((info && info.message) || '讀取訂單失敗，請稍後再試。'); return; }
+      if (qs.get('back') === '1' && (info.payOnline || []).length && !info.cancelled) { show('loading', false); show('main', true); render(); if (info.paid) paidOk(); else await waitPaid(); return; }
       render();
+      if (qs.get('err') === '1' && !info.paid && !info.cancelled) { $('stateNote').textContent = '剛才沒有成功打開付款頁，請再試一次；還是不行的話請直接聯絡大正。'; show('stateNote', true); }
     } catch (e) { fatal('連線失敗，請檢查網路後重新整理頁面。'); }
   })();
 })();
