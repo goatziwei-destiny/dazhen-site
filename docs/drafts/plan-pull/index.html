@@ -19,8 +19,8 @@ h1 span{background:linear-gradient(transparent 66%,#ecd3a4 66%)}
 .p{position:absolute;top:0;bottom:0}
 .pv{inset:0;background:var(--green);color:#f7f1e3}
 .pt{left:0;width:calc(100% - var(--sp));background:#f6eedb;box-shadow:-10px 0 22px -8px rgba(10,25,30,.5);will-change:transform}
-.spn{position:absolute;left:0;top:0;bottom:0;width:var(--sp);display:grid;justify-items:center;align-content:start;padding-top:30px;cursor:grab}
-.spn b{writing-mode:vertical-rl;font-size:23px;font-weight:400;letter-spacing:.2em}
+.spn{position:absolute;left:0;top:0;bottom:0;width:var(--sp);display:grid;justify-items:center;place-content:center;cursor:grab}
+.spn b{writing-mode:vertical-rl;font-size:23px;font-weight:400;letter-spacing:.2em;margin-bottom:-.2em}
 .pv .spn{background:var(--deep);color:var(--pale)}.pt .spn{background:#e4ca92}
 .ct{position:absolute;left:var(--sp);top:0;bottom:0;width:calc(var(--w) - var(--sp)*2);padding:0 46px;display:grid;grid-template-columns:1fr 1fr;gap:44px;align-items:center}
 h2{font-size:26px;line-height:1.4}
@@ -46,7 +46,7 @@ h2{font-size:26px;line-height:1.4}
  h2{font-size:21px}.pr{font-size:36px}.un{font-size:15px}.ls{margin-top:20px}.ls li{padding:10px 0 10px 26px;font-size:15px}.ls li:before{top:14px;left:2px;width:12px;height:6px}
  .top{display:contents}
  .ct{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;padding:24px 18px}.ct .go{order:3;margin-top:auto}
- .spn{padding-top:26px}.spn b{font-size:19px}
+ .spn b{font-size:19px}
  .hoof{width:88px;margin-left:-44px;top:372px}.hoof svg{width:88px;height:179px}
  .face{width:58px;margin-left:-29px;top:404px}.face img{width:58px;height:58px}
  .hint{padding:0 84px 0 122px;bottom:44px;font-size:15px}
@@ -56,9 +56,9 @@ h2{font-size:26px;line-height:1.4}
 <section class="sec"><h1><span>預約服務諮詢</span></h1><p class="lead">兩種方式，拉開來看看。</p>
 <div class="st" id="st" data-h="hoof">
  <div class="door" id="door">
-  <div class="p pv"><div class="spn"><b>用說的</b></div><div class="ct"><div class="top"><div><h2>一對一語音諮詢</h2><p class="pr">NT$3,600</p><p class="un">每次 60 分鐘</p></div><button class="go" data-g="語音">看詳細方案</button></div>
+  <div class="p pv"><div class="spn"><b>語音諮詢</b></div><div class="ct"><div class="top"><div><h2>一對一語音諮詢</h2><p class="pr">NT$3,600</p><p class="un">每次 60 分鐘</p></div><button class="go" data-g="語音">看詳細方案</button></div>
    <ul class="ls"><li>時間內不限題數</li><li>可加看面相，不另收費</li><li>先定盤，對上才開始計時</li></ul></div></div>
-  <div class="p pt" id="pt"><div class="spn"><b>用寫的</b></div><div class="ct"><div class="top"><div><h2>紫微斗數文字諮詢</h2><p class="pr">NT$990</p><p class="un">2 個問題，每題 3000 字內</p></div><button class="go" data-g="文字">看詳細方案</button></div>
+  <div class="p pt" id="pt"><div class="spn"><b>文字版諮詢</b></div><div class="ct"><div class="top"><div><h2>文字版諮詢</h2><p class="pr">NT$990</p><p class="un">2 個問題，每題 3000 字內</p></div><button class="go" data-g="文字">看詳細方案</button></div>
    <ul class="ls"><li>不用約時間、不用講電話</li><li>確認收款後 7–10 個工作天</li><li>寫好用 LINE 和 Email 通知你</li></ul></div></div>
  </div>
  <p class="hint" id="hint">拉過來，看文字版</p>
