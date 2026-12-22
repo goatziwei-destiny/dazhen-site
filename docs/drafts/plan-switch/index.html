@@ -9,6 +9,8 @@ html,body{margin:0}
 body{background:var(--paper);color:var(--ink);font-family:'Dazhen Round','PingFang TC','Microsoft JhengHei',sans-serif;line-height:1.7;overflow-x:clip}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
 :focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.cta,.port,.lab u,.sw button,.ctl button{transition:scale .16s ease-out,opacity .3s,box-shadow .3s,background .2s}
+.cta:active,.port:active,.lab:active u,.sw button:active,.ctl button:active{scale:.96}
 h1,h2,p,ol,dl,dd{margin:0;padding:0}ol{list-style:none}
 /* 版本選擇列：只有預覽才有 */
 .ver{position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid #ddd;display:flex;justify-content:center;gap:4px;padding:6px}
