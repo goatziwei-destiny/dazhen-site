@@ -856,8 +856,6 @@ function mergeSiteConfig_(data) {
       return url ? Object.assign({}, s, { url: url }) : s;
     });
 
-    // 分支預覽專用：先看新的字，後台還沒改（大正 12/22；後台改好後這一行就可以刪）。正式網址不會套用
-    if (PV_TEXT && !DZ_PREVIEW) ['serviceLabel', 'serviceRows', 'textServicePriceUnit', 'textServiceRows'].forEach(function (k) { merged[k] = SITE[k]; });
     merged._blank = blank;
     return merged;
 }
