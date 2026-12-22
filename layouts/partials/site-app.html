@@ -641,7 +641,8 @@ function faqBlock_(S) {
 }
 // 比較表：後台 compareRows 一行一列，用「｜」分成：項目｜一對一語音｜文字版｜AI 算命。文字版沒開放時那一欄不顯示
 function compareBlock_(S, withText) {
-  var rows = lines_(S.compareRows).map(function (l) { return l.split(/[｜|]/).map(function (x) { return x.trim(); }); }).filter(function (r) { return r.length >= 4 && r[0]; });
+  // 「7–10 個」「2 個問題」「500+ 張」這種數字＋單位不要從中間斷行
+  var rows = lines_(String(S.compareRows || '').replace(/(\d)\s*–\s*(\d)/g, '$1\u2060–\u2060$2').replace(/(\d\+?) (?=[張個]|分鐘)/g, '$1\u00a0')).map(function (l) { return l.split(/[｜|]/).map(function (x) { return x.trim(); }); }).filter(function (r) { return r.length >= 4 && r[0]; });
   if (!rows.length) return '';
   var cols = [{ i: 1, name: S.cmpColVoice || '', nk: 'cmpColVoice', sub: S.servicePrice || '', me: true }];
   if (withText) cols.push({ i: 2, name: S.cmpColText || '', nk: 'cmpColText', sub: S.textServicePrice || '', me: true });
