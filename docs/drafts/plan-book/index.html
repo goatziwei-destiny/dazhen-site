@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>方案翻書預覽</title>
+<link rel="stylesheet" href="font.css">
+<style>
+:root{--ink:#1b2845;--sub:#5d6270;--green:#234149;--green2:#1a3238;--gold:#c89b45;--goldt:#8a6420;--cream:#fbf8f1;--red:#a8372f;--line:#e2ddd0;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--ink);font-family:'Dazhen Round','PingFang TC','Microsoft JhengHei',sans-serif;line-height:1.7;overflow-x:clip}
+button{font:inherit;color:inherit}
+.wrap{max-width:1060px;margin:0 auto;padding:44px 16px 72px}
+h1{font-size:clamp(26px,4.6vw,36px);line-height:1.4;margin:0 0 4px;text-align:center}
+h1 span{background:linear-gradient(transparent 66%,#ecd3a4 66%)}
+.lead{text-align:center;margin:0 0 30px;color:var(--sub)}
+
+/* 書籤 */
+.tabs{display:flex;gap:8px;padding:0 26px;height:58px;align-items:flex-end;position:relative;z-index:0}
+.tab{border:0;cursor:pointer;color:#fff;background:var(--c);height:44px;padding:0 18px;border-radius:9px 9px 0 0;font-size:16px;letter-spacing:.04em;transition:height .35s cubic-bezier(.3,1.5,.5,1);box-shadow:inset 0 -9px 9px -8px rgba(0,0,0,.35);white-space:nowrap}
+.tab[aria-selected=true]{height:57px}
+.tab:hover{height:51px}.tab[aria-selected=true]:hover{height:57px}
+.tab:focus-visible,.go:focus-visible,.curl:focus-visible,.pick:focus-visible,.more:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.t0{--c:#93691f}.t1{--c:var(--red)}.t2{--c:#33456e}
+
+/* 書 */
+.book{position:relative;z-index:1;background:var(--green);border-radius:12px;padding:11px;box-shadow:0 26px 44px -26px rgba(20,40,45,.7),inset 0 0 0 1px var(--green2),inset 0 0 0 5px var(--green),inset 0 0 0 6px rgba(200,155,69,.75)}
+.stage{position:relative;perspective:3200px;display:grid}
+.pg{background:#faf9f6 url(img/paper2.webp) center/cover;padding:26px 24px;position:relative;min-width:0}
+.spread{display:grid;grid-area:1/1}
+.sizer{visibility:hidden;pointer-events:none}
+.leaf{position:absolute;top:0;bottom:0;transform-style:preserve-3d;z-index:5;will-change:transform}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;display:grid}
+.face.back{transform:rotateY(180deg)}
+.face:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(30,40,50,.32),transparent 55%);opacity:var(--sh,0);pointer-events:none}
+.cover{background:radial-gradient(circle at 40% 30%,#2f5660,var(--green) 60%,var(--green2));display:grid;place-content:center;justify-items:center;text-align:center;color:#ecd3a4;gap:14px;box-shadow:inset 0 0 0 10px var(--green),inset 0 0 0 11px rgba(200,155,69,.7)}
+.cover img{width:min(250px,60%);filter:brightness(1.5) saturate(1.1)}
+.cover b{font-size:26px;font-weight:400;letter-spacing:.12em}
+
+/* 內頁 */
+.name{font-size:26px;line-height:1.35;margin:0}
+.price{font-size:36px;line-height:1.2;margin:4px 0 0}.price small{font-size:16px;color:var(--sub);margin-left:4px}
+.for{margin:8px 0 0;color:var(--goldt)}
+.scene{margin:16px 0 0;border-radius:14px;background:#eef1ee;padding:16px;height:270px;position:relative;overflow:hidden}
+.t{font-size:18px;margin:0 0 8px;display:flex;align-items:center;gap:8px;font-weight:700}
+.t:after{content:"";flex:1;height:1px;background:var(--line)}
+.steps{list-style:none;margin:0 0 18px;padding:0;position:relative}
+.steps li{position:relative;padding:0 0 11px 24px}
+.steps li:before{content:"";position:absolute;left:3px;top:9px;width:9px;height:9px;border-radius:50%;background:var(--gold)}
+.steps li:not(:last-child):after{content:"";position:absolute;left:7px;top:22px;bottom:-5px;border-left:1.5px dashed #d6c396}
+.steps b{display:block;line-height:1.5}.steps span{display:block;color:var(--sub);font-size:15px;line-height:1.6}
+.facts{margin:0 0 18px;display:grid;gap:8px}
+.facts div{display:grid;grid-template-columns:4.6em 1fr;gap:8px;font-size:15px;line-height:1.6}
+.facts dt{color:var(--goldt)}.facts dd{margin:0}
+.go{display:block;text-align:center;background:var(--gold);color:var(--ink);border:0;border-radius:10px;padding:13px;font-size:17px;font-weight:700;width:100%;cursor:pointer}
+.go:hover{background:#d5a952}
+.more{display:block;margin:4px auto 0;background:none;border:0;padding:10px;color:var(--ink);text-decoration:underline;text-underline-offset:4px;cursor:pointer;font-size:15px}
+.curl{position:absolute;right:0;bottom:0;border:0;cursor:pointer;background:none;padding:14px 50px 10px 14px;font-size:15px;color:var(--sub)}
+.curl:before{content:"";position:absolute;right:0;bottom:0;width:40px;height:40px;background:linear-gradient(135deg,#fff 0,#e6e0d2 48%,rgba(30,40,50,.25) 50%,var(--green) 52%);box-shadow:-3px -3px 6px -3px rgba(30,40,50,.35);border-top-left-radius:8px;transition:width .3s,height .3s}
+.curl:hover:before{width:50px;height:50px}
+.r{padding-bottom:64px}
+
+/* 語音場景 */
+.call{display:flex;align-items:center;gap:10px}.call img{width:46px;height:46px;border-radius:50%;background:#fff}
+.call .n{line-height:1.35;font-size:15px}.call small{display:block;color:var(--sub);font-size:13px}
+.wave{margin-left:auto;display:flex;gap:3px;height:28px;align-items:center}
+.wave i{width:4px;height:100%;border-radius:2px;background:var(--gold);transform:scaleY(.2);animation:wv 1s ease-in-out infinite alternate}
+.wave i:nth-child(2){animation-delay:-.7s}.wave i:nth-child(3){animation-delay:-.3s}.wave i:nth-child(4){animation-delay:-.9s}.wave i:nth-child(5){animation-delay:-.5s}
+@keyframes wv{to{transform:scaleY(1)}}
+.bub{max-width:82%;width:fit-content;border-radius:14px;padding:7px 13px;font-size:15px;line-height:1.55;margin-top:10px}
+.bub.me{margin-left:auto;background:var(--green);color:#fff;border-bottom-right-radius:4px}
+.bub.he{background:#fff;border-bottom-left-radius:4px}
+/* 文字場景 */
+.note{background:#fff;border-radius:8px;padding:12px 14px;height:100%;font-size:15px;line-height:1.7;position:relative}
+.note .q{color:var(--red)}.note .a{margin-top:4px}
+.ln{display:block;height:7px;border-radius:4px;background:#d5dcda;margin-top:12px;transform-origin:left}
+.seal{position:absolute;right:12px;bottom:10px;width:74px;transform:rotate(-9deg)}
+/* 場景動畫：翻到那頁才播 */
+.play .an{animation:up .5s both;animation-delay:var(--d)}
+.play .ln{animation:wr .7s both ease-out;animation-delay:var(--d)}
+.play .seal{animation:st .45s both cubic-bezier(.3,1.4,.6,1);animation-delay:var(--d)}
+.hold .an,.hold .ln,.hold .seal{opacity:0}
+@keyframes up{from{opacity:0;transform:translateY(12px)}}
+@keyframes wr{from{transform:scaleX(0)}}
+@keyframes st{from{opacity:0;transform:rotate(-24deg) scale(1.9)}}
+
+/* 怎麼選 */
+.picks{display:grid;gap:9px;margin-top:14px}
+.pick{display:flex;align-items:center;gap:10px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:10px;padding:0 0 0 14px;min-height:50px;cursor:pointer;overflow:hidden;line-height:1.5}
+.pick em{font-style:normal;margin-left:auto;align-self:stretch;display:grid;place-items:center;width:62px;flex:none;color:#fff;background:var(--c);font-size:15px;transition:width .25s}
+.pick:hover em{width:74px}
+.cmp{width:100%;border-collapse:collapse;font-size:15px;line-height:1.55;table-layout:fixed}
+.cmp th,.cmp td{padding:10px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.cmp col:first-child{width:5.2em}.cmp thead th{font-size:16px}
+.cmp tbody th{font-weight:400;white-space:nowrap;padding-left:0;color:var(--goldt)}
+.pv{max-width:640px;margin:22px auto 0;text-align:center;color:var(--sub);font-size:15px}
+
+@media(min-width:820px){
+ .spread{grid-template-columns:1fr 1fr}
+ .pg{padding:34px 38px}
+ .l{box-shadow:inset -34px 0 34px -34px rgba(40,50,60,.38)}.r{box-shadow:inset 34px 0 34px -34px rgba(40,50,60,.38);padding-bottom:64px}
+ .tabs{padding:0 40px}.l{display:flex;flex-direction:column}.scene{margin-top:22px;height:auto;min-height:300px;flex:1}.bub{margin-top:16px;font-size:16px}.picks{gap:12px;margin-top:18px}.pick{min-height:54px}.name{font-size:30px}.price{font-size:42px}
+ .cover{grid-column:1/-1}
+}
+@media(max-width:819px){
+ .wrap{padding:34px 10px 56px}.tabs{padding:0 16px;gap:6px}.tab{padding:0 15px}
+ .l{padding-bottom:4px;background-position:top}.pg{padding-left:18px;padding-right:18px}.l{padding-top:22px}
+ .r{padding-top:20px}
+ .cover{align-content:start;padding-top:170px}
+}
+@media(prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important}}
+</style></head><body>
+<div class="wrap">
+ <h1><span>預約服務諮詢</span></h1>
+ <p class="lead">點書籤，翻開看看哪一種適合你。</p>
+ <div id="bk">
+  <div class="tabs" role="tablist" aria-label="諮詢方式">
+   <button class="tab t0" role="tab" aria-controls="stage">語音</button>
+   <button class="tab t1" role="tab" aria-controls="stage">文字</button>
+   <button class="tab t2" role="tab" aria-controls="stage">怎麼選</button>
+  </div>
+  <div class="book"><div class="stage" id="stage" role="tabpanel"></div></div>
+ </div>
+ <p class="pv" id="pv">這是預覽，按預約不會真的送出。</p>
+</div>
+
+<template id="p0"><div class="spread">
+ <div class="pg l">
+  <h2 class="name">一對一語音諮詢</h2>
+  <p class="price">NT$3,600<small>／60 分鐘</small></p>
+  <p class="for">適合想一次問清楚、來回討論的人</p>
+  <div class="scene" aria-hidden="true">
+   <div class="call"><img src="img/avatar-goat.webp" alt=""><div class="n">大正<small>語音通話，不開鏡頭</small></div><div class="wave"><i></i><i></i><i></i><i></i><i></i></div></div>
+   <div class="bub me an" style="--d:.4s">想換工作，又怕選錯。</div>
+   <div class="bub he an" style="--d:1.5s">先看命盤，再一件一件聊。</div>
+   <div class="bub me an" style="--d:2.7s">那感情也可以問嗎？</div>
+   <div class="bub he an" style="--d:3.8s">可以，時間內不限題數。</div>
+  </div>
+ </div>
+ <div class="pg r">
+  <h3 class="t">60 分鐘這樣聊</h3>
+  <ol class="steps">
+   <li><b>命盤先對準，才往下談</b><span>先核對幾件過去的事，確認後才開始計時</span></li>
+   <li><b>聽你說近況</b><span>不用準備很完整，想到什麼就說</span></li>
+   <li><b>一起看盤，一問一答</b><span>你最想問的事、目前大限、今年流年、本命盤</span></li>
+   <li><b>整理重點和下一步</b><span>諮詢後寫成文字，會員中心可以回看</span></li>
+  </ol>
+  <dl class="facts">
+   <div><dt>怎麼通話</dt><dd>Google Meet 或 LINE 語音，選一種</dd></div>
+   <div><dt>要準備</dt><dd>性別、西元生日、出生時間、想問的事</dd></div>
+   <div><dt>看面相</dt><dd>可以加看，不另收費</dd></div>
+   <div><dt>退費</dt><dd>無法定盤，或開始前 24 小時取消，全額退</dd></div>
+  </dl>
+  <button class="go">預約一對一語音諮詢</button>
+  <button class="curl" data-go="1">翻到文字版</button>
+ </div></div></template>
+
+<template id="p1"><div class="spread">
+ <div class="pg l">
+  <h2 class="name">紫微斗數文字諮詢</h2>
+  <p class="price">NT$990<small>／2 個問題</small></p>
+  <p class="for">適合預算有限、不喜歡講電話的人</p>
+  <div class="scene" aria-hidden="true"><div class="note">
+   <div class="q an" style="--d:.4s">問：我適合換工作嗎？</div>
+   <div class="a an" style="--d:1.3s">大正回覆</div>
+   <i class="ln" style="--d:1.7s;width:94%"></i><i class="ln" style="--d:2.2s;width:86%"></i><i class="ln" style="--d:2.7s;width:91%"></i><i class="ln" style="--d:3.2s;width:60%"></i><i class="ln" style="--d:3.6s;width:52%"></i>
+   <img class="seal" src="img/seal-goat.webp" alt="" style="--d:4.3s">
+  </div></div>
+ </div>
+ <div class="pg r">
+  <h3 class="t">從提問到收到回覆</h3>
+  <ol class="steps">
+   <li><b>寫下 2 個問題</b><span>每題 3000 字內，不用約時間</span></li>
+   <li><b>24 小時內完成匯款</b><span>在網頁或 LINE 回報末五碼</span></li>
+   <li><b>我看盤，一題一題寫</b><span>確認收款後 7–10 個工作天</span></li>
+   <li><b>LINE 和 Email 通知你</b><span>手機點開就能讀，也能下載 PDF</span></li>
+  </ol>
+  <dl class="facts">
+   <div><dt>要準備</dt><dd>性別、西元生日、確定的出生時間</dd></div>
+   <div><dt>不同的是</dt><dd>文字版不核對過去發生的事</dd></div>
+   <div><dt>回看</dt><dd>會員中心保存 3 年</dd></div>
+   <div><dt>退費</dt><dd>付款 7 天內我還沒開始寫，或超過 10 個工作天沒寄出，可申請全額退</dd></div>
+  </dl>
+  <button class="go">預約文字諮詢</button>
+  <button class="curl" data-go="2">還在猶豫？翻下一頁</button>
+ </div></div></template>
+
+<template id="p2"><div class="spread">
+ <div class="pg l">
+  <h2 class="name">哪一句比較像你？</h2>
+  <p class="for">點一下，直接翻到那一頁</p>
+  <div class="picks">
+   <button class="pick t0" data-go="0">想邊聽邊問，當下弄懂<em>語音</em></button>
+   <button class="pick t1" data-go="1">講電話會緊張<em>文字</em></button>
+   <button class="pick t0" data-go="0">想問的事很多<em>語音</em></button>
+   <button class="pick t1" data-go="1">只有一兩件事想問<em>文字</em></button>
+   <button class="pick t0" data-go="0">想先確認命盤對得上<em>語音</em></button>
+   <button class="pick t1" data-go="1">時間很難喬<em>文字</em></button>
+  </div>
+ </div>
+ <div class="pg r">
+  <h3 class="t">放在一起看</h3>
+  <table class="cmp"><colgroup><col><col><col></colgroup>
+   <thead><tr><td></td><th scope="col">語音</th><th scope="col">文字</th></tr></thead><tbody>
+   <tr><th scope="row">費用</th><td>NT$3,600</td><td>NT$990</td></tr>
+   <tr><th scope="row">誰看盤</th><td>大正本人</td><td>大正本人</td></tr>
+   <tr><th scope="row">能問多少</th><td>60 分鐘內不限題數</td><td>2 題，每題 3000 字內</td></tr>
+   <tr><th scope="row">多久拿到</th><td>約好的時段當天</td><td>7–10 個工作天</td></tr>
+   <tr><th scope="row">核對過去</th><td>會，對上才計時</td><td>不核對</td></tr>
+   <tr><th scope="row">事後回看</th><td>諮詢重點</td><td>完整回覆</td></tr>
+  </tbody></table>
+  <button class="curl" data-go="0">翻回語音</button>
+ </div></div></template>
+
+<script>
+(function(){
+ var stage=document.getElementById('stage'),tabs=[].slice.call(document.querySelectorAll('.tab')),book=document.getElementById('bk');
+ var cur=-1,busy=false,want=null,mq=matchMedia('(min-width:820px)'),calm=matchMedia('(prefers-reduced-motion:reduce)');
+ function page(i){return document.getElementById('p'+i).content.firstElementChild.cloneNode(true)}
+ // 三頁疊著量高度，書本大小就不會跟著內容跳
+ for(var i=0;i<3;i++){var s=page(i);s.classList.add('sizer');s.setAttribute('aria-hidden','true');s.inert=true;stage.appendChild(s)}
+ function show(sp){var o=stage.querySelector('.live');if(o)o.remove();sp.classList.add('live');stage.appendChild(sp);return sp}
+ function play(sp){sp.classList.remove('hold');sp.classList.add('play')}
+ function mark(i){tabs.forEach(function(t,k){t.setAttribute('aria-selected',k===i);t.tabIndex=k===i?0:-1})}
+ function face(el,back){var f=document.createElement('div');f.className='face'+(back?' back':'');f.appendChild(el);return f}
+ function turn(leaf,from,to,ms,done){
+  var faces=leaf.querySelectorAll('.face'),t0=null;
+  function ease(x){return x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2}
+  function step(t){if(t0===null)t0=t;var x=Math.min(1,(t-t0)/ms),e=ease(x),a=from+(to-from)*e;
+   leaf.style.transform='rotateY('+a+'deg) skewY('+(Math.sin(e*Math.PI)*-1.6*(to<from?1:-1))+'deg)';
+   var sh=Math.sin(e*Math.PI);faces.forEach(function(f){f.style.setProperty('--sh',sh)});
+   if(x<1)requestAnimationFrame(step);else done()}
+  leaf.style.transform='rotateY('+from+'deg)';requestAnimationFrame(step)}
+ function end(leaf,sp,i){leaf.remove();play(sp);busy=false;if(want!==null){var w=want;want=null;go(w)}}
+ function go(i,cover){
+  if(busy){want=i;return} if(i===cur)return;
+  var old=stage.querySelector('.live'),fwd=cover||i>cur,sp=page(i),wide=mq.matches;
+  cur=i;mark(i);
+  if(calm.matches||(!old&&!cover)){show(sp);play(sp);return}
+  busy=true;sp.classList.add('hold');
+  var leaf=document.createElement('div');leaf.className='leaf';
+  if(cover){ // 開書：封面往左掀
+   show(sp);var c=document.createElement('div');c.className='cover';c.innerHTML='<img src="img/emblem2.webp" alt=""><b>兩種諮詢方式</b>';
+   var b=document.createElement('div');b.className='pg';
+   leaf.style.cssText='left:0;right:0;transform-origin:left';leaf.append(face(c),face(b,1));stage.appendChild(leaf);
+   setTimeout(function(){turn(leaf,0,-115,1100,function(){end(leaf,sp,i)});leaf.animate([{opacity:1},{opacity:1,offset:.7},{opacity:0}],{duration:1100,fill:'forwards'})},650);return}
+  if(wide){ // 攤開兩頁：只翻一張紙，正面是舊頁、背面是新頁
+   var oL=old.querySelector('.l'),oR=old.querySelector('.r'),mix=document.createElement('div'),n=sp.cloneNode(true);
+   mix.className='spread';n.querySelectorAll('.pg').forEach(function(p){p.classList.add('hold')});
+   if(fwd){mix.append(oL.cloneNode(true),n.querySelector('.r'));leaf.append(face(oR.cloneNode(true)),face(n.querySelector('.l'),1));leaf.style.cssText='left:50%;right:0;transform-origin:left'}
+   else{mix.append(n.querySelector('.l'),oR.cloneNode(true));leaf.append(face(oL.cloneNode(true)),face(n.querySelector('.r'),1));leaf.style.cssText='left:0;right:50%;transform-origin:right'}
+   show(mix);stage.appendChild(leaf);
+   turn(leaf,0,fwd?-180:180,850,function(){show(sp);end(leaf,sp,i)});
+  }else{ // 手機一頁：往前翻是掀走舊頁，往回翻是蓋回來
+   var blank=document.createElement('div');blank.className='pg';leaf.style.cssText='left:0;right:0;transform-origin:left';
+   if(fwd){old.remove();old.classList.remove('live','play');leaf.append(face(old),face(blank,1));show(sp);stage.appendChild(leaf);
+    leaf.animate([{opacity:1},{opacity:1,offset:.6},{opacity:0}],{duration:800,fill:'forwards'});turn(leaf,0,-125,800,function(){end(leaf,sp,i)})}
+   else{var k=sp.cloneNode(true);leaf.append(face(k),face(blank,1));stage.appendChild(leaf);
+    leaf.animate([{opacity:0},{opacity:1,offset:.4},{opacity:1}],{duration:800,fill:'forwards'});turn(leaf,-125,0,800,function(){show(sp);end(leaf,sp,i)})}
+  }
+  var top=book.getBoundingClientRect().top;if(top<-40)scrollTo({top:scrollY+top-12,behavior:'smooth'});
+ }
+ tabs.forEach(function(t,i){t.onclick=function(){go(i)};t.onkeydown=function(e){var d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(d){e.preventDefault();var n=(i+d+3)%3;go(n);tabs[n].focus()}}});
+ stage.addEventListener('click',function(e){var b=e.target.closest('[data-go]');if(b)return go(+b.dataset.go);
+  if(e.target.closest('.go')){document.getElementById('pv').textContent='上線後，這裡會直接打開預約表單。';e.target.textContent='會打開預約表單（預覽）'}});
+ var x0,y0;stage.addEventListener('touchstart',function(e){x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});
+ stage.addEventListener('touchend',function(e){var dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*2){var n=cur+(dx<0?1:-1);if(n>=0&&n<3)go(n)}},{passive:true});
+ go(0,!calm.matches);
+})();
+</script></body></html>
