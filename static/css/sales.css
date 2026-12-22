@@ -421,3 +421,9 @@
  .sp .pane .nxt{margin:0;font-size:14px;justify-content:center}.sp .pane .nxt .chev{width:18px;height:20px}
 }
 @media(max-width:900px) and (pointer:coarse){html:has(.pinT){scroll-snap-type:y proximity}}   /* 只有觸控才自動對齊；滑鼠滾輪一格很小，對齊會被拉回原位 */
+/* 2026-12-22 大正：並排的方塊字數不一樣時，字少的那格上下置中，不要下面空一塊 */
+.sp .steps .bx{display:flex;flex-direction:column;justify-content:center;padding:17px 18px}
+.sp .steps .bx span{display:block;line-height:1.7;text-wrap:pretty}
+.sp .hsteps .bx span{text-wrap:balance}
+.sp .refund .card{display:flex;flex-direction:column;justify-content:center;padding:22px 24px}
+.sp .refund .card p{margin-bottom:0;text-wrap:pretty}
