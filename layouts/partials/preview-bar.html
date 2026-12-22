@@ -1,0 +1,15 @@
+{{- /* 只在分支預覽網址（*.dazhen-site.pages.dev）出現：最上面一條「預覽版」，附拉門和介紹頁的捷徑，才不會跟正式網站搞混（2026-12-22）。
+  另外把各頁寫死連到 /voice/ 的預約按鈕改成 /services/，照文字版開放後的路線走。正式網址完全不執行。 */ -}}
+<script>
+(function () {
+  if (!/\.dazhen-site\.pages\.dev$/.test(location.hostname) || window.parent !== window) return;
+  document.addEventListener('DOMContentLoaded', function () {
+    [].forEach.call(document.querySelectorAll('a[href="/voice/"]'), function (a) { if (/預約/.test(a.textContent)) a.setAttribute('href', '/services/'); });
+    var b = document.createElement('div'), p = location.pathname;
+    b.style.cssText = 'background:#8f3a4a;color:#fff;font-size:15px;line-height:1.5;padding:8px 12px;text-align:center;display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:center';
+    var h = '<span>' + (p === '/booking/' ? '預覽版：下面是正式表單，請不要按送出' : '預覽版，不是正式網站') + '</span>';
+    [['/services/', '看拉門'], ['/voice/', '語音介紹'], ['/text/', '文字版介紹']].forEach(function (l) { if (l[0] !== p) h += '<a href="' + l[0] + '" style="color:#fff;text-decoration:underline;text-underline-offset:3px;padding:2px 4px">' + l[1] + '</a>'; });
+    b.innerHTML = h; document.body.insertBefore(b, document.body.firstChild);
+  });
+})();
+</script>
