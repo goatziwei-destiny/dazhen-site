@@ -157,7 +157,7 @@ p,li,small,.note,.pay-bank,.method-note,.notice-box{text-wrap:pretty}
     ['bank', '匯款', 'ATM 或網路銀行轉帳']
   ];
   function payChoice() {
-    $('ttl').textContent = '付款'; $('subT').textContent = '選一種方式付款，付款成功就會收到預約成功通知。';
+    $('ttl').textContent = '付款'; $('subT').innerHTML = '付款完成後，<span style="white-space:nowrap">會收到預約成功通知。</span>';
     document.title = '付款｜大正命理諮詢';
     show('payBox', true); show('bankBox', false); show('formBox', false);
     if ($('pm').querySelector('label')) return;
