@@ -359,6 +359,7 @@ body{letter-spacing:.02em}
 }
 </style>
 {{ if eq $.page "home" }}<link rel="stylesheet" href="/css/sales.css?v=20261222a">{{ end }}
+{{ if eq $.page "services" }}<link rel="stylesheet" href="/css/pull.css?v=20261222a"><script src="/js/pull.js?v=20261222a"></script>{{ end }}
 {{ partial "analytics.html" $.ctx }}
 </head>
 <body>
@@ -377,7 +378,7 @@ const LATEST_POSTS = [{{ range $i, $p := first 3 (where site.RegularPages "Secti
 const TESTIMONIALS_URL = {{ with site.GetPage "/testimonials" }}{{ .RelPermalink }}{{ else }}""{{ end }};
 const PAGE = {{ $.page }};   // home＝首頁、services＝預約服務諮詢頁（/services/），兩頁共用這一份程式和文字（2026-11-26）
 const SHOW_TEXT_SERVICE = {{ if site.Params.showTextService }}true{{ else }}false{{ end }};
-const GO_BOOK = {{ partial "book-url.html" $.ctx }};   // 預約按鈕的去處：文字版開放前直接到 /voice/，開放後回到 /services/ 選服務（partials/book-url.html）
+let GO_BOOK = {{ partial "book-url.html" $.ctx }};   // 預約按鈕的去處：文字版開放前直接到 /voice/，開放後回到 /services/ 選服務（partials/book-url.html）
 const SITE = {
 
   // ── 基本資訊（SEO、社群分享會用到）──
@@ -459,6 +460,10 @@ const SITE = {
   chLead: "點一下，先看這個服務怎麼進行，看完就能直接預約。",
   chVoiceBtn: "點擊看詳細方案",
   chTextBtn: "點擊看詳細方案",
+  chTabVoice: "語音諮詢",
+  chTabText: "文字版諮詢",
+  chPullText: "拉過來，看文字版",
+  chPullVoice: "推回去，看語音諮詢",
   cmpColVoice: "一對一語音諮詢",
   cmpColText: "文字版諮詢",
   cmpColAi: "AI 算命網站",
@@ -577,13 +582,16 @@ if (typeof document !== 'undefined' && document.addEventListener) document.addEv
 
 
 // ── 預約服務諮詢（2026-11-26 大正：取代「諮詢服務」，放在常見問題下面；選精簡款 C，每張卡三行重點；點卡片先到 /voice/、/text/ 動畫介紹頁，那裡的預約按鈕才進表單；下面一張比較表）──
-// 三行重點在後台「設定 → 網站 → 預約服務諮詢」改（serviceRows／textServiceRows，一行一項）。Netlify 預覽網址上文字版卡片先顯示，正式網站照 showTextService
+// 三行重點在後台「設定 → 網站 → 預約服務諮詢」改（serviceRows／textServiceRows，一行一項）。只有一個服務時是一張卡片；文字版開放後改成「拉門」（12/22 大正，css/pull.css、js/pull.js）。
+// 文字版沒開放前，只有分支預覽網址和後台預覽看得到拉門
 // 舊連結的錨點搬家了（11/26 首頁改版）：#choose／#service → /services/（#faq 首頁又有了），#rules／#first-time → /voice/
 (function () { try { if (PAGE !== 'home') return; var h = location.hash; var m = { '#choose': '/services/', '#service': '/services/', '#rules': '/voice/#rules', '#first-time': '/voice/' }; if (m[h]) location.replace(m[h]); } catch (e) {} })();
-var PV_TEXT = (function () { try { return /^deploy-preview-/.test(location.hostname); } catch (e) { return false; } })();
+var PV_TEXT = DZ_PREVIEW || (function () { try { return /^deploy-preview-|\.dazhen-site\.pages\.dev$/.test(location.hostname); } catch (e) { return false; } })();
+if (PV_TEXT && !DZ_PREVIEW && GO_BOOK === '/voice/') { GO_BOOK = '/services/'; if (window.SALES) window.SALES.goBook = GO_BOOK; }   // 分支預覽：照文字版開放後的路線走
 function chooseBlock_(S) {
   var list = [{ label: S.serviceLabel, lk: 'serviceLabel', price: S.servicePrice, pk: 'servicePrice', unit: S.servicePriceUnit, uk: 'servicePriceUnit', rows: lines_(S.serviceRows), rk: 'serviceRows', go: '/voice/', btn: S.chVoiceBtn, bk: 'chVoiceBtn' }];
   if (SHOW_TEXT_SERVICE || PV_TEXT) list.push({ label: S.textServiceLabel, lk: 'textServiceLabel', price: S.textServicePrice, pk: 'textServicePrice', unit: S.textServicePriceUnit, uk: 'textServicePriceUnit', rows: lines_(S.textServiceRows), rk: 'textServiceRows', go: '/text/', btn: S.chTextBtn, bk: 'chTextBtn', pv: !SHOW_TEXT_SERVICE });
+  if (list.length > 1) return pullBlock_(S, list);
   return '<section id="choose" class="sec section-light choose"><div class="container">' +
     (on_(S.chTitle) ? '<h1 class="section-title"' + dk('chTitle') + '><span class="hl">' + tx(S.chTitle) + '</span></h1>' : '') +   /* 這頁唯一的 H1（SEO）；樣式沿用 section-title，畫面不變 */
     (on_(S.chLead) ? '<p class="ch-lead"' + dk('chLead') + '>' + tx(S.chLead) + '</p>' : '') +
@@ -595,6 +603,26 @@ function chooseBlock_(S) {
         (c.rows.length ? '<ul class="ch-rows"' + dk(c.rk) + '>' + c.rows.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>' : '') +
         (on_(c.btn) ? '<a class="btn btn-primary ch-go" href="' + c.go + '"' + dk(c.bk) + '>' + tx(c.btn) + '</a>' : '') + '</div>';
     }).join('') + '</div>' + compareBlock_(S, list.length > 1) + '</div></section>';
+}
+// 拉門：左邊語音、右邊文字版；羊蹄抓著門邊拉。下面接原本的比較表
+function pullBlock_(S, list) {
+  function side(c, cls, tab, tk) {
+    return '<div class="pull-p ' + cls + '"><div class="pull-tab">' + (on_(tab) ? '<b' + dk(tk) + '>' + esc(tab) + '</b>' : '') + '</div><div class="pull-c"><div class="pull-top"><div>' +
+      (on_(c.label) ? '<h2' + dk(c.lk) + '>' + tx(c.label) + '</h2>' : '') +
+      (on_(c.price) ? '<p class="pull-pr"' + dk(c.pk) + '>' + tx(c.price) + '</p>' : '') +
+      (on_(c.unit) ? '<p class="pull-un"' + dk(c.uk) + '>' + tx(c.unit) + '</p>' : '') + '</div>' +
+      (on_(c.btn) ? '<a class="btn btn-primary" draggable="false" href="' + c.go + '"' + dk(c.bk) + '>' + tx(c.btn) + '</a>' : '') + '</div>' +
+      (c.rows.length ? '<ul class="pull-ls"' + dk(c.rk) + '>' + c.rows.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>' : '') + '</div></div>';
+  }
+  var cmp = compareBlock_(S, true);
+  return '<section id="choose" class="sec section-light choose pull-sec"><div class="container">' +
+    (on_(S.chTitle) ? '<h1 class="section-title"' + dk('chTitle') + '><span class="hl">' + tx(S.chTitle) + '</span></h1>' : '') +
+    (on_(S.chLead) ? '<p class="ch-lead"' + dk('chLead') + '>' + tx(S.chLead) + '</p>' : '') +
+    (list[1].pv ? '<span class="ch-pv pull-badge">預覽：文字版開放後才會出現</span>' : '') +
+    '<div class="pull"><div class="pull-door">' + side(list[0], 'pull-v', S.chTabVoice, 'chTabVoice') + side(list[1], 'pull-t', S.chTabText, 'chTabText') + '</div>' +
+    '<p class="pull-hint" data-pull="' + esc(S.chPullText || '') + '" data-back="' + esc(S.chPullVoice || '') + '"></p>' +
+    '<button type="button" class="pull-h" role="switch" aria-checked="false" aria-label="' + esc(S.chTabText || '文字版諮詢') + '"><img src="/images/pull-hoof.webp" alt="" width="393" height="1059" draggable="false"></button>' +
+    '</div></div></section>' + (cmp ? '<section class="sec section-white pull-after"><div class="container">' + cmp + '</div></section>' : '');
 }
 // 常見問題：只放首頁（後台「常見問題」；12/01 /services/ 拿掉）
 function faqBlock_(S) {
@@ -735,8 +763,9 @@ faqBlock_(S) +
   footerLine_(S) +
 '</div></footer>' +
 
-(PAGE === 'services' || !on_(S.stickyBtn) ? '' : '<div class="sticky-cta cta-night" id="stickyCta"><div class="when" id="ctaWhen">' + whenHtml_(S.stickyWait) + '</div><a href="/voice/" class="btn btn-gold"' + dk('stickyBtn') + '>' + esc(S.stickyBtn) + '</a><button type="button" class="x" id="stickyClose" aria-label="關閉預約列">×</button></div>');
+(PAGE === 'services' || !on_(S.stickyBtn) ? '' : '<div class="sticky-cta cta-night" id="stickyCta"><div class="when" id="ctaWhen">' + whenHtml_(S.stickyWait) + '</div><a href="' + GO_BOOK + '" class="btn btn-gold"' + dk('stickyBtn') + '>' + esc(S.stickyBtn) + '</a><button type="button" class="x" id="stickyClose" aria-label="關閉預約列">×</button></div>');
   if (PAGE !== 'services') setupStickyCta_();
+  if (typeof window !== 'undefined' && window.DZPull) window.DZPull.mount();   // 拉門（pull.js）
   if (typeof window !== 'undefined' && window.DZStory) window.DZStory.mount();   // 首頁「預約流程」的動畫（sales.js）
 }
 
@@ -861,6 +890,7 @@ if (DZ_PREVIEW) {
       var t = document.querySelector('[data-k="' + m.lit.replace(/[^\w]/g, '') + '"]');
       if (t) {
         var fq = t.closest('.faq-item'); if (fq && !fq.classList.contains('open')) { fq.classList.add('open'); var qb = fq.querySelector('.faq-q'); if (qb) qb.setAttribute('aria-expanded', 'true'); }   // 常見問題的答案平常收著，要先展開才看得到
+        if (window.DZPull && t.closest('.pull-p')) window.DZPull.show(!!t.closest('.pull-t'));   // 拉門：把要看的那一邊拉出來
         t.classList.add('dz-lit'); if (m.scroll) t.scrollIntoView({ block: 'center' });
       }
     }
