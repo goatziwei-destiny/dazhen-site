@@ -350,16 +350,17 @@ body{letter-spacing:.02em}
 .cp-head .cp-c small{display:block;font-size:14px;color:#e3c38f;font-weight:700;margin-top:2px}
 .cp-head .cp-ai{background:#3a4560;color:#cfd4de}.cp-head .cp-ai small{color:#cfd4de;font-weight:400}
 @media(max-width:760px){
-  .cp-head{display:none}
-  .cp-row,.cp-n2 .cp-row{grid-template-columns:1fr;padding:14px 16px 12px}
-  .cp-k{background:none;padding:0 0 6px;font-size:16px}
-  .cp-c{padding:6px 0 6px 12px;border-left:3px solid var(--brass);margin:4px 0;font-size:15px;background:none;text-align:left;display:block}
-  .cp-c em{display:block;font-style:normal;font-size:13px;font-weight:700;color:var(--clay)}
-  .cp-ai{border-left-color:#d8d3c8;color:#8b8579}.cp-ai em{color:#a09a8e}
+  /* 手機（大正 12/22）：三欄並排，項目名稱獨立一條；原本三種方式往下排要滑三個螢幕，幾乎沒人看得到 */
+  .cp{margin-top:32px}.cp-title{text-align:center}
+  .cp-tbl{margin:0 -6px;border-radius:16px}
+  .cp-row{grid-template-columns:repeat(3,minmax(0,1fr));border-top:0}.cp-n2 .cp-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cp-k{grid-column:1/-1;padding:6px 10px;font-size:14px;justify-content:center;background:#f6f1e6}
+  .cp-c{padding:10px 6px;font-size:14px;line-height:1.55;border-left:1px solid var(--line)}.cp-k + .cp-c{border-left:0}
+  .cp-head .cp-k{display:none}.cp-head .cp-c{padding:11px 4px 9px;border-color:rgba(255,255,255,.16)}.cp-head .cp-c b{font-size:14px;line-height:1.4}.cp-head .cp-c small{font-size:13px}
 }
 </style>
 {{ if eq $.page "home" }}<link rel="stylesheet" href="/css/sales.css?v=20261222e">{{ end }}
-{{ if eq $.page "services" }}<link rel="stylesheet" href="/css/pull.css?v=20261222e"><script src="/js/pull.js?v=20261222e"></script>{{ end }}
+{{ if eq $.page "services" }}<link rel="stylesheet" href="/css/pull.css?v=20261222g"><script src="/js/pull.js?v=20261222g"></script>{{ end }}
 {{ partial "analytics.html" $.ctx }}
 {{ partial "preview-bar.html" $.ctx }}
 </head>
@@ -465,6 +466,7 @@ const SITE = {
   chTabText: "文字版諮詢",
   chPullText: "拉過來，看文字版",
   chPullVoice: "推回去，看語音諮詢",
+  chCmpBtn: "三種方式差在哪裡",
   cmpColVoice: "一對一語音諮詢",
   cmpColText: "文字版諮詢",
   cmpColAi: "AI 算命網站",
@@ -619,11 +621,12 @@ function pullBlock_(S, list) {
   return '<section id="choose" class="sec section-light choose pull-sec"><div class="container">' +
     (on_(S.chTitle) ? '<h1 class="section-title"' + dk('chTitle') + '><span class="hl">' + tx(S.chTitle) + '</span></h1>' : '') +
     (on_(S.chLead) ? '<p class="ch-lead"' + dk('chLead') + '>' + tx(S.chLead) + '</p>' : '') +
+    (cmp && on_(S.chCmpBtn) ? '<a class="cmp-jump" href="#compare"' + dk('chCmpBtn') + '>' + esc(S.chCmpBtn) + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a>' : '') +
     (list[1].pv ? '<span class="ch-pv pull-badge">預覽：文字版開放後才會出現</span>' : '') +
     '<div class="pull"><div class="pull-door">' + side(list[0], 'pull-v', S.chTabVoice, 'chTabVoice') + side(list[1], 'pull-t', S.chTabText, 'chTabText') + '</div>' +
     '<p class="pull-hint" data-pull="' + esc(S.chPullText || '') + '" data-back="' + esc(S.chPullVoice || '') + '"></p>' +
     '<button type="button" class="pull-h" role="switch" aria-checked="false" aria-label="' + esc(S.chTabText || '文字版諮詢') + '"><img src="/images/pull-hoof.webp" alt="" width="393" height="1059" draggable="false"></button>' +
-    '</div></div></section>' + (cmp ? '<section class="sec section-white pull-after"><div class="container">' + cmp + '</div></section>' : '');
+    '</div></div></section>' + (cmp ? '<section id="compare" class="sec section-white pull-after"><div class="container">' + cmp + '</div></section>' : '');
 }
 // 常見問題：只放首頁（後台「常見問題」；12/01 /services/ 拿掉）
 function faqBlock_(S) {

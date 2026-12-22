@@ -1,8 +1,14 @@
 /* 「預約服務諮詢」頁的拉門（2026-12-22 大正選定：羊蹄拉門邊，語音諮詢｜文字版諮詢）。只有兩個服務都開放時才出現，邏輯在 /js/pull.js */
 .pull-sec{padding-bottom:0;overflow:hidden;overflow:clip}
 .pull-sec .section-title,.pull-sec .ch-lead{text-align:center}
-.pull{--sp:80px;--foot:166px;--rise:104px;position:relative;max-width:900px;margin:30px auto 0;padding-bottom:var(--foot)}
-.pull-door{position:relative;min-height:420px;border-radius:16px;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;box-shadow:0 0 0 1px rgba(27,40,69,.12)}
+.pull-sec{padding-top:44px}.pull-sec .ch-lead{margin-bottom:6px;text-wrap:balance}
+/* 比較表在拉門下面，第一眼看不到：標題下放一個直達連結（大正 12/22） */
+.cmp-jump{display:flex;align-items:center;justify-content:center;gap:6px;width:fit-content;margin:0 auto;padding:8px 6px;min-height:44px;color:var(--navy);font-size:16px;font-weight:700;text-decoration:underline;text-decoration-color:var(--brass);text-decoration-thickness:2px;text-underline-offset:6px}
+.cmp-jump svg{width:18px;height:18px;fill:none;stroke:var(--brass);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.cmp-jump:focus-visible{outline:3px solid var(--brass);outline-offset:3px;border-radius:8px}
+#compare{scroll-margin-top:14px}
+.pull{--sp:80px;--foot:166px;--rise:104px;position:relative;max-width:900px;margin:18px auto 0;padding-bottom:var(--foot)}
+.pull-door{position:relative;min-height:350px;border-radius:16px;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;box-shadow:0 0 0 1px rgba(27,40,69,.12)}
 .pull-p{position:absolute;top:0;bottom:0}
 .pull-v{left:0;right:0;background:#234149;color:#f7f1e3}
 .pull-t{left:0;width:calc(100% - var(--sp));background:#f6eedb;color:var(--navy);box-shadow:-10px 0 22px -8px rgba(10,25,30,.5);will-change:transform}
@@ -25,9 +31,10 @@
 .pull-hint{position:absolute;left:0;right:0;bottom:92px;margin:0;color:var(--body);font-size:16px;line-height:1.6;text-align:right;padding:0 74px 0 0}
 .pull-hint.is-t{text-align:left;padding:0 0 0 210px}
 .pull-badge{display:block;width:fit-content;margin:0 auto}
-.pull-after{border-top:1px solid var(--line);padding-top:56px}
+.pull-after{border-top:1px solid var(--line);padding-top:40px}
 @media(max-width:760px){
-  .pull{--sp:38px;--foot:134px;--rise:78px;margin:22px -6px 0}
+  .pull-sec{padding-top:26px}#compare{scroll-margin-top:64px}
+  .pull{--sp:38px;--foot:134px;--rise:78px;margin:12px -6px 0}
   .pull-door{min-height:436px}
   .pull-tab b{font-size:19px}
   .pull-c{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;padding:26px 16px 24px}
