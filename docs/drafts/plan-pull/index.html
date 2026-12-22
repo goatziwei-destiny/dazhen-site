@@ -41,16 +41,17 @@ h2{font-size:26px;line-height:1.4}
 .nx{max-width:900px;margin:0 auto;padding:34px 16px 60px;text-align:center;color:#6a6f7c}
 .nx div{border:1.5px dashed #c9ccd4;border-radius:12px;padding:26px 16px}
 @media(max-width:719px){
- :root{--sp:44px}.sec{padding:32px 12px 0}.st{margin-top:22px;padding-bottom:104px}
+ :root{--sp:38px}.sec{padding:32px 12px 0}.st{margin-top:22px;padding-bottom:104px}
  .door{height:436px}
- h2{font-size:21px}.pr{font-size:36px}.un{font-size:15px}.ls{margin-top:20px}.ls li{padding:10px 0 10px 26px;font-size:15px}.ls li:before{top:14px;left:2px;width:12px;height:6px}
+ h2{font-size:21px}.pr{font-size:36px}.un{font-size:15px}.ls{margin:20px 0 0 auto;width:max-content;max-width:100%}.ls li{padding:10px 0 10px 26px;font-size:15px}.ls li:before{top:14px;left:2px;width:12px;height:6px}
  .top{display:contents}
- .ct{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;padding:24px 18px}.ct .go{order:3;margin-top:auto}
+ .ct{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;padding:26px 16px 24px}.top>div{text-align:center}.ct .go{order:3;margin-top:auto}
  .spn b{font-size:19px}
- .hoof{width:88px;margin-left:-44px;top:372px}.hoof svg{width:88px;height:179px}
+ .hoof{width:80px;margin-left:-40px;top:376px}.hoof svg{width:80px;height:163px}
  .face{width:58px;margin-left:-29px;top:404px}.face img{width:58px;height:58px}
- .hint{padding:0 84px 0 122px;bottom:44px;font-size:15px}
+ .hint{padding:0 78px 0 112px;bottom:44px;font-size:15px}
 }
+@media(max-width:359px){.ls li{font-size:14px;padding-left:21px}}
 </style></head><body>
 <div class="ver">手把：<button data-hd="hoof" aria-pressed="true">羊蹄</button><button data-hd="face" aria-pressed="false">大頭貼</button></div>
 <section class="sec"><h1><span>預約服務諮詢</span></h1><p class="lead">兩種方式，拉開來看看。</p>
@@ -87,7 +88,7 @@ var W=0,S=0,A=0,B=0,x=0,v=0,target=0,open=false,raf=0,last=0,calm=matchMedia('(p
 function size(){W=door.clientWidth;S=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sp'));A=W-S;B=S;st.style.setProperty('--w',W+'px');x=target=open?B:A;v=0;put()}
 // x＝門邊的位置；門板跟手把都跟著它走，羊手會順著拉的方向歪一點
 function put(){pt.style.transform='translateX('+x+'px)';hs.forEach(function(h){h.style.transform='translateX('+(x+S/2)+'px)'});svg.style.transform='rotate('+Math.max(-13,Math.min(13,v*.011))+'deg)'}
-function state(o){open=o;hs.forEach(function(h){h.setAttribute('aria-checked',o);h.setAttribute('aria-label',o?'換回語音諮詢':'換成文字諮詢')});pv.inert=o;tc.inert=!o;hint.textContent=o?'推回去，看語音版':'拉過來，看文字版';hint.style.textAlign=o?'left':'right'}
+function state(o){open=o;hs.forEach(function(h){h.setAttribute('aria-checked',o);h.setAttribute('aria-label',o?'換回語音諮詢':'換成文字諮詢')});pv.inert=o;tc.inert=!o;hint.textContent=o?'推回去，看語音版':'拉過來，看文字版';hint.style.textAlign=o?'left':'right';hint.style.paddingLeft=o?'':'0'}
 function run(t){var d=Math.min(.032,(t-last)/1000||.016);last=t;for(var i=0;i<4;i++){v+=((target-x)*190-v*25)*d/4;x+=v*d/4}
  if(Math.abs(target-x)<.4&&Math.abs(v)<4){x=target;v=0;raf=0;put();return}put();raf=requestAnimationFrame(run)}
 function go(o){touched=true;state(o);target=o?B:A;if(calm){x=target;v=0;put();return}if(!raf){last=performance.now();raf=requestAnimationFrame(run)}}
