@@ -149,8 +149,9 @@ function fold(k) {
 }
 function renderVM() {
  var D = function (i) { return '<span class="dts">' + [0, 1, 2, 3].map(function (k) { return '<i class="' + (k === i ? 'on' : '') + '"></i>'; }).join('') + '</span>'; };
- return heroV(true) + [0, 1, 2, 3].map(function (i) { return '<section class="sm" data-ch="' + i + '"><div class="smtop"><span>' + (i + 1) + '／4</span>' + D(i) + '</div>' + T('svCh' + (i + 1) + 'T', 'h2') + T('svCh' + (i + 1) + 'S', 'p').replace('<p ', '<p class="sh" ') + '<div class="mini" data-mini="' + i + '"></div><div class="nxt">繼續往下滑<span style="font-weight:400">下一段：' + esc(CH_V[i + 1].tab) + '</span>' + CHEV + '</div></section>'; }).join('') +
-  '<section class="sm" data-ch="4"><div class="smtop"><span>準備好了</span></div>' + T('svReadyTitle', 'h2') + '<p class="sh">' + price() + T('svPricePer') + '</p><div class="mini" data-mini="4"></div><div class="nxt" style="margin-top:12px">想看完整的文字說明，繼續往下' + CHEV + '</div></section><div class="sm-end"></div>' +
+ var panes = [0, 1, 2, 3].map(function (i) { return '<div class="sm pane" data-ch="' + i + '"><div class="phead"><div class="smtop"><span>' + (i + 1) + '／4</span>' + D(i) + '</div>' + T('svCh' + (i + 1) + 'T', 'h2') + T('svCh' + (i + 1) + 'S', 'p').replace('<p ', '<p class="sh" ') + '</div><div class="nxt">繼續往下滑，下一段：' + esc(CH_V[i + 1].tab) + CHEV + '</div></div>'; });
+ panes.push('<div class="sm pane" data-ch="4"><div class="phead"><div class="smtop"><span>準備好了</span></div>' + T('svReadyTitle', 'h2') + '<p class="sh">' + price() + T('svPricePer') + '</p></div><div class="nxt">想看完整的文字說明，繼續往下' + CHEV + '</div></div>');
+ return heroV(true) + pinHTML('pinvoice', '<div class="mini"></div>', panes) + '<div class="sm-end"></div>' +
   '<div class="folds" id="folds"><div class="wrap"><div class="divider">想看細節，點開來看</div>' + ['get', 'call', 'prep', 'how', 'refund', 'rules'].map(fold).join('') + '</div></div>' + SV.cta();
 }
 var strip = function (h) { return h.replace(/^<section[^>]*>/, '').replace(/<\/section>$/, '').replace('<div class="wrap">', '').replace(/<\/div>$/, ''); };
@@ -165,6 +166,43 @@ function renderVD() {
  return heroV(false) + storyHTML(true) + ['rules', 'cta'].map(function (k) { return SV[k](); }).join('');
 }
 var stages = [];
+/* ===== 釘住的介紹（2026-12-22 大正：動畫不動，文字跟著滾輪換）=====
+   文字版（所有寬度）和語音頁手機版共用；語音頁電腦版本來就是手機釘在左邊、文字往上捲，不變。
+   .pinT 是撐高度的外層，.pinV 釘在導覽列下面，.pane 是疊在一起的文字（一次只顯示一段），.pinP 是同一支手機。 */
+function pinHTML(cls, phone, panes) {
+ return '<section class="pinT ' + cls + '">' + panes.map(function () { return '<i class="psnap"></i>'; }).join('') + '<div class="pinV"><div class="pinX"><div class="pinP">' + phone + '</div><div class="pinS">' + panes.join('') + '</div></div></div></section>';
+}
+/* o.ratio＝手機的寬÷高；o.max＝手機最高幾 px；o.size(w,h) 套用大小；o.go(i) 換到第 i 段；o.leave() 離開畫面 */
+function mountPin(o) {
+ var tr = $('.pinT'); if (!tr) return;
+ var v = $('.pinV', tr), ph = $('.pinP', tr), pn = $$('.pane', tr), sn = $$('.psnap', tr), seg = 0, nh = 0, cur = -1, raf = 0, W = 0, dead = false;
+ var fit = function () {
+  var nv = document.querySelector('.site-nav') || document.querySelector('.nav'); nh = nv ? Math.round(nv.getBoundingClientRect().height) : 0;
+  tr.style.setProperty('--nh', nh + 'px'); W = innerWidth;
+  var H = v.clientHeight, ex = o.extra ? o.extra() : 0, top = 0, bot = 0;
+  if (mq.matches) {   // 手機：文字在上、手機在中間、「往下滑」在最下面 → 手機用剩下的高度
+   pn.forEach(function (e) { var hd = $('.phead', e), nx = $('.nxt', e); top = Math.max(top, hd ? hd.offsetHeight : 0); bot = Math.max(bot, nx ? nx.offsetHeight : 0); });
+   top += 26; bot += 18;
+  } else { top = bot = 28; }
+  tr.style.setProperty('--ptop', top + 'px');
+  var h = Math.max(240, Math.min(o.max(), H - top - bot - ex)), w = h * o.ratio, mw = Math.min(innerWidth - 40, 360); if (w > mw) { w = mw; h = w / o.ratio; }
+  o.size(w, h);
+  seg = Math.round(Math.max(240, H * (mq.matches ? .62 : .55))); tr.style.height = (H + seg * (pn.length - 1) + Math.round(seg * .45)) + 'px';
+  sn.forEach(function (e, i) { e.style.top = seg * i + 'px'; });
+ };
+ var pick = function () {
+  raf = 0; if (dead || !tr.isConnected) return; var b = tr.getBoundingClientRect(), y = nh - b.top, i = Math.max(0, Math.min(pn.length - 1, Math.round(y / seg)));
+  var shown = b.top < innerHeight * .55 && b.bottom > innerHeight * .4;
+  pn.forEach(function (e, k) { var a = k === i; e.classList.toggle('on', a); e.inert = !a; });
+  if (!shown) { if (cur >= 0) { cur = -1; o.leave(); } return; }
+  if (cur !== i) { cur = i; o.go(i); }
+ };
+ var onS = function () { if (!raf) raf = requestAnimationFrame(pick); }, onR = function () { if (innerWidth !== W || !mq.matches) fit(); onS(); };   // 手機捲動時網址列收放只會改高度，不重算才不會跳
+ fit(); pick(); addEventListener('scroll', onS, { passive: true }); addEventListener('resize', onR);
+ if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (!dead) { fit(); onS(); } });
+ mountPin.show = function (e) { var i = pn.indexOf(e); if (i >= 0) scrollTo(0, tr.getBoundingClientRect().top + scrollY - nh + seg * i); };
+ stages.push({ set alive(x) { if (!x) { dead = true; removeEventListener('scroll', onS); removeEventListener('resize', onR); } } });
+}
 /* 掛上動畫：scope＝畫面上的那一塊；sm＝銷售頁手機版（一段一個畫面），否則是邊捲邊播的段落 */
 function mountV(mob, scope, so) {
  scope = scope || document; so = so || {}; var chs = so.chs || CH_V;
@@ -208,7 +246,11 @@ function mountV(mob, scope, so) {
   addEventListener('scroll', onS, { passive: true }); addEventListener('resize', onS);
   stages.push({ set alive(v) { if (!v) { removeEventListener('scroll', onS); removeEventListener('resize', onS); } } }); pick();
  } else {
-  $$('.sm .mini, .ssec .mini', scope).forEach(function (m) { stages.push(new Stage(m, Object.assign({ pw: 290, bare: true, advance: false, only: +m.dataset.mini, restartOnView: true }, so))); });
+  if ($('.pinvoice', scope)) {   /* 語音頁手機版：同一支手機釘住，五段輪流播 */
+   var mi = $('.pinvoice .mini', scope), ps = new Stage(mi, Object.assign({ pw: 290, bare: true, advance: false, autostart: false }, so)); stages.push(ps);
+   mountPin({ ratio: .6, max: function () { return 484; }, size: function (w) { mi.style.setProperty('--pw', w + 'px'); }, go: function (i) { ps.go(i); }, leave: function () {} });
+  }
+  $$('.ssec .mini', scope).forEach(function (m) { stages.push(new Stage(m, Object.assign({ pw: 290, bare: true, advance: false, only: +m.dataset.mini, restartOnView: true }, so))); });
   if (so.stack) {   /* 手機：每一步滑進畫面時往上浮到定位，之後就停在那裡 */
    var ms = $$('.ssec', scope), rr = 0, upd = function () { rr = 0; ms.forEach(function (e) { if (e.getBoundingClientRect().top < innerHeight * .88) e.classList.add('in'); }); };
    var onM = function () { if (!rr) rr = requestAnimationFrame(upd); };
@@ -259,7 +301,8 @@ function mountScene(box) {
  if (RM) { play(); T2.forEach(clearTimeout); $$('.fade', rp).forEach(function (e) { e.classList.add('in'); }); return { play: function () {}, reset: function () {}, dur: 0 }; }
  return { play: play, reset: reset, dur: { A: 14500, B: 10500, C: 7000 }[k] };
 }
-var TP = function (n, k) { var q = 'txPg' + n; return '<section class="tp" data-pg="' + k + '"><div class="tpin"><div class="tx"><div class="step">' + n + '／3</div>' + T(q + 'T', 'h2') + T(q + 'D', 'p') + (on(q + 'N') ? '<div class="nxt">' + CHEV.replace('class="chev"', 'class="chev" style="width:20px;height:22px"') + T(q + 'N') + '</div>' : '') + '</div><div class="tcol"><div class="tfw"><div class="tfs" data-sc="' + k + '"></div></div><div class="tpg"><div class="tpb"><i></i></div><span>動畫播放中…</span></div></div></div></section>'; };
+var TP = function (n, k) { var q = 'txPg' + n; return '<div class="tp pane" data-pg="' + k + '"><div class="tx phead"><div class="step">' + n + '／3<span class="dts">' + [1, 2, 3].map(function (j) { return '<i class="' + (j === n ? 'on' : '') + '"></i>'; }).join('') + '</span></div>' + T(q + 'T', 'h2') + T(q + 'D', 'p') + '</div>' + (on(q + 'N') ? '<div class="nxt">' + CHEV.replace('class="chev"', 'class="chev" style="width:20px;height:22px"') + T(q + 'N') + '</div>' : '') + '</div>'; };
+var TPHONE = function () { return '<div class="tfw">' + ['A', 'B', 'C'].map(function (k) { return '<div class="tfs" data-sc="' + k + '"></div>'; }).join('') + '</div><div class="tpg"><div class="tpb"><i></i></div></div>'; };
 var ST = {
  how: function () { return '<section class="sec"><div class="wrap">' + title('txHowTitle') + lead('txHowLead') + steps('txStep') + '</div></section>'; },
  /* 2026-11-26 大正：金框取代「到會員中心回看」標題；LINE 會員那張卡重複拿掉；「預約前先知道」整段拿掉（付款期限併進 STEP 1，保存 3 年在這裡） */
@@ -272,19 +315,19 @@ function renderT() {
   '<div class="pr"><b>' + price() + '</b><small data-k="txPriceUnit">' + br(V.txPriceUnit) + '</small>' + (V.txPriceTag ? '<em data-k="txPriceTag">' + br(V.txPriceTag) + '</em>' : '') + '</div><h1>' + T('txTitle') + '<span class="hl">' + T('txTitleHl') + '</span></h1>' +
   '<div class="cta-mini">' + ctaBtns() + '</div>' +
   '<div class="feat">' + card('nocal', 'txFeat1T', 'txFeat1D', 'star') + card('nophone', 'txFeat2T', 'txFeat2D') + card('line', 'txFeat3T', 'txFeat3D') + '</div></div></section>' +
-  TP(1, 'A') + TP(2, 'B') + TP(3, 'C') + '<div class="sm-end"></div>' +
+  pinHTML('pintext', TPHONE(), [TP(1, 'A'), TP(2, 'B'), TP(3, 'C')]) + '<div class="sm-end"></div>' +
   ['how', 'notes', 'refund', 'cta'].map(function (k) { return ST[k](); }).join('');
 }
 function mountT() {
- var ms = new Map(), tm = new Map();
- $$('.tfs[data-sc]').forEach(function (b) { ms.set(b.closest('.tp'), mountScene(b)); });
- var bar = function (el, on) {
-  var pg = $('.tpg', el), i = $('i', pg), sp = $('span', pg), m = ms.get(el); clearTimeout(tm.get(el)); pg.classList.remove('done'); i.style.transition = 'none'; i.style.width = '0'; void i.offsetWidth; sp.textContent = '動畫播放中…';
-  if (on) { i.style.transition = 'width ' + m.dur + 'ms linear'; i.style.width = '100%'; tm.set(el, setTimeout(function () { pg.classList.add('done'); sp.textContent = el.dataset.pg === 'C' ? '看完了，往下滑看完整說明 ↓' : '看完了，往下滑 ↓'; }, m.dur + 300)); }
- };
- var io = new IntersectionObserver(function (es) { es.forEach(function (e) { var m = ms.get(e.target); if (!m) return; if (e.isIntersecting && e.intersectionRatio >= .55) { if (!e.target._on) { e.target._on = 1; m.play(); bar(e.target, 1); } } else if (e.intersectionRatio < .15) { if (e.target._on) { e.target._on = 0; m.reset(); bar(e.target, 0); } } }); }, { threshold: [0, .15, .55, .8] });
- ms.forEach(function (m, el) { io.observe(el); });
- stages.push({ set alive(v) { if (!v) io.disconnect(); } });
+ var bx = $$('.tfs[data-sc]'), ms = bx.map(mountScene), fw = $('.tfw'), i = $('.tpg i'), now = -1;
+ var stop = function () { if (now >= 0) { ms[now].reset(); bx[now].classList.remove('on'); } now = -1; i.style.transition = 'none'; i.style.width = '0'; };
+ mountPin({
+  ratio: .5132, max: function () { return mq.matches ? 520 : 620; }, extra: function () { return 20; },
+  size: function (w, h) { fw.style.height = h + 'px'; fw.style.width = w + 'px'; },
+  go: function (n) { stop(); now = n; bx[n].classList.add('on'); ms[n].play(); void i.offsetWidth; i.style.transition = 'width ' + ms[n].dur + 'ms linear'; i.style.width = '100%'; },
+  leave: stop
+ });
+ if (now < 0) bx[0].classList.add('on');
 }
 
 /* ================= 畫頁面 ================= */
@@ -412,7 +455,7 @@ if (DZ_PREVIEW) {
   if (typeof m.lit === 'string') {
    $$('.dz-lit').forEach(function (x) { x.classList.remove('dz-lit'); });
    var t = $('[data-k="' + m.lit.replace(/[^\w]/g, '') + '"]');
-   if (t) { var dt = t.closest('details'); if (dt) dt.open = true; t.classList.add('dz-lit'); if (m.scroll) t.scrollIntoView({ block: 'center' }); }
+   if (t) { var dt = t.closest('details'); if (dt) dt.open = true; t.classList.add('dz-lit'); var pe = t.closest('.pane'); if (pe && mountPin.show) mountPin.show(pe); else if (m.scroll) t.scrollIntoView({ block: 'center' }); }
   }
  });
  document.addEventListener('click', function (e) {
