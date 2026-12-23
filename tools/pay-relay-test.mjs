@@ -22,6 +22,7 @@ for (const [m, k] of [['credit', 'Credit'], ['apple', 'ApplePay'], ['google', 'G
 }
 { const u = new URL(sent[0][0]), b = sent[0][1].body; assert.equal(u.searchParams.get('sig'), crypto.createHmac('sha256', env.PAY_RELAY_SECRET).update(u.searchParams.get('ts') + '.' + b).digest('hex')); assert.equal(JSON.parse(b).sandbox, true); }
 assert.match(await (await post('start', form({ o: ID, t: T, m: 'credit' }), {}, { ...env, PAYUNI_MODE: 'live' })).text(), /action="https:\/\/api\.payuni\.com\.tw\/api\/upp"/);
+for (const [b, want] of [['822', '822'], ['013', '013'], ['004', '004'], ['999', '013']]) assert.equal(open(/name="EncryptInfo" value="([^"]+)"/.exec(await (await post('start', form({ o: ID, t: T, m: 'bank', b }))).text())[1]).AtmBankType, want);   // 客人選的銀行；亂填的用國泰世華
 gasReply = { ok: false }; let r = await post('start', form({ o: ID, t: T, m: 'credit' })); assert.equal(r.status, 303); assert.match(r.headers.get('Location'), /^https:\/\/starrygoat\.com\/pay\/\?.*err=1/);
 r = await post('start', form({ o: ID, t: T, m: 'credit' }), {}, {}); assert.equal(r.status, 303);   // 還沒設金鑰
 r = await post('start', form({ o: 'x', t: T, m: 'zzz' })); assert.equal(r.status, 303);
