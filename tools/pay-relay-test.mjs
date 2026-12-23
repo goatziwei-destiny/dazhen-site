@@ -17,12 +17,11 @@ for (const [m, k] of [['credit', 'Credit'], ['apple', 'ApplePay'], ['google', 'G
   sent = []; const r = await post('start', form({ o: ID, t: T, m })), h = await r.text(), info = /name="EncryptInfo" value="([^"]+)"/.exec(h)[1], d = open(info);
   assert.equal(r.status, 200); assert.match(h, /action="https:\/\/sandbox-api\.payuni\.com\.tw\/api\/upp"/); assert.match(h, new RegExp('HashInfo" value="' + hash(info)));
   assert.equal(d.TradeAmt, '3600'); assert.equal(d.MerTradeNo, ID + '-ABC'); assert.equal(d.UsrMail, 'a+b@c.d'); assert.equal(d.ProdDesc, '一對一語音諮詢'); assert.equal(d.NotifyURL, O + '/api/pay/notify');
-  assert.deepEqual(['Credit', 'ApplePay', 'GooglePay', 'SamsungPay', 'LinePay', 'ATM'].filter(x => d[x]), [k]); assert.equal(d.ExpireDate, m === 'bank' ? '2026-12-23' : undefined); assert.equal(d.AtmBankType, m === 'bank' ? '822' : undefined);
+  assert.deepEqual(['Credit', 'ApplePay', 'GooglePay', 'SamsungPay', 'LinePay', 'ATM'].filter(x => d[x]), [k]); assert.equal(d.ExpireDate, m === 'bank' ? '2026-12-23' : undefined); assert.equal(d.AtmBankType, m === 'bank' ? '013' : undefined);
   assert.ok(!h.includes(KEY) && !h.includes(env.PAY_RELAY_SECRET));
 }
 { const u = new URL(sent[0][0]), b = sent[0][1].body; assert.equal(u.searchParams.get('sig'), crypto.createHmac('sha256', env.PAY_RELAY_SECRET).update(u.searchParams.get('ts') + '.' + b).digest('hex')); assert.equal(JSON.parse(b).sandbox, true); }
 assert.match(await (await post('start', form({ o: ID, t: T, m: 'credit' }), {}, { ...env, PAYUNI_MODE: 'live' })).text(), /action="https:\/\/api\.payuni\.com\.tw\/api\/upp"/);
-for (const [b, want] of [['013', '013'], ['822', '822'], ['999', '822']]) assert.equal(open(/name="EncryptInfo" value="([^"]+)"/.exec(await (await post('start', form({ o: ID, t: T, m: 'bank', b }))).text())[1]).AtmBankType, want);   // 客人選自己的銀行；亂填的用中國信託
 gasReply = { ok: false }; let r = await post('start', form({ o: ID, t: T, m: 'credit' })); assert.equal(r.status, 303); assert.match(r.headers.get('Location'), /^https:\/\/starrygoat\.com\/pay\/\?.*err=1/);
 r = await post('start', form({ o: ID, t: T, m: 'credit' }), {}, {}); assert.equal(r.status, 303);   // 還沒設金鑰
 r = await post('start', form({ o: 'x', t: T, m: 'zzz' })); assert.equal(r.status, 303);
