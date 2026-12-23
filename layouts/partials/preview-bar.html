@@ -5,7 +5,7 @@
   if (!/\.dazhen-site\.pages\.dev$/.test(location.hostname) || window.parent !== window) return;
   document.addEventListener('DOMContentLoaded', function () {
     var b = document.createElement('div'), p = location.pathname + (/[?&]text=1(&|$)/.test(location.search) ? '?text=1' : '');
-    b.style.cssText = 'background:#8f3a4a;color:#fff;font-size:15px;line-height:1.5;padding:8px 12px;text-align:center;display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:center';
+    b.style.cssText = 'background:#8f3a4a;color:#fff;font-family:system-ui,sans-serif;font-size:15px;line-height:1.5;padding:8px 12px;text-align:center;display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:center';
     var h = '<span>' + (location.pathname === '/booking/' ? '預覽版：下面是正式表單，請不要按送出' : '預覽版，不是正式網站') + '</span>';
     [['/services/', '服務頁'], ['/services/?text=1', '看拉門（文字版開放後）'], ['/voice/', '語音介紹'], ['/text/', '文字版介紹']].forEach(function (l) { if (l[0] !== p) h += '<a href="' + l[0] + '" style="color:#fff;text-decoration:underline;text-underline-offset:3px;padding:2px 4px">' + l[1] + '</a>'; });
     b.innerHTML = h; document.body.insertBefore(b, document.body.firstChild);
