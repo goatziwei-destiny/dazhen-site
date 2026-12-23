@@ -45,8 +45,8 @@
   }
   // Google 搜尋趨勢的圖：不同網域的小框，只在你按下去時才載入
   function trends(q) {
-    var ks = C.norm(q) === C.norm('正緣') ? [q] : [q, '正緣'], req = { comparisonItem: ks.map(function (k) { return { keyword: k, geo: 'TW', time: 'today 12-m' }; }), category: 0, property: '' };
-    return { embed: 'https://trends.google.com/trends/embed/explore/TIMESERIES?req=' + encodeURIComponent(JSON.stringify(req)) + '&tz=-480&hl=zh-TW', page: 'https://trends.google.com/trends/explore?geo=TW&hl=zh-TW&q=' + ks.map(encodeURIComponent).join(',') };
+    var ks = C.norm(q) === C.norm('夫妻宮') ? [q] : [q, '夫妻宮'], req = { comparisonItem: ks.map(function (k) { return { keyword: k, geo: 'TW', time: 'today 1-m' }; }), category: 0, property: '' };
+    return { embed: 'https://trends.google.com/trends/embed/explore/TIMESERIES?req=' + encodeURIComponent(JSON.stringify(req)) + '&tz=-480&hl=zh-TW', page: 'https://trends.google.com/trends/explore?date=today%201-m&geo=TW&hl=zh-TW&q=' + ks.map(encodeURIComponent).join(',') };
   }
   function heatTag(x) { return x ? h('span', { className: 'wd-tag ' + ({ hot: 'hot', warm: 'should' }[x.level] || '') }, x.text) : null; }
   function heatChart(q) {
@@ -54,7 +54,7 @@
     d.addEventListener('toggle', function () {
       if (!d.open || d.childNodes.length > 1) return;
       d.appendChild(h('div', null, h('iframe', { className: 'wd-chart', src: t.embed, title: q + ' 的搜尋熱度', sandbox: 'allow-scripts allow-same-origin allow-popups', referrerpolicy: 'no-referrer' }),
-        h('p', { className: 'wd-sub' }, '和「正緣」比：線在上面就是比較多人搜。貼近 0 代表很少人搜。圖沒出來就', h('a', { href: t.page, target: '_blank', rel: 'noopener noreferrer' }, '到 Google 看'), '。')));
+        h('p', { className: 'wd-sub' }, '最近 30 天，和「夫妻宮」比：線在上面就是比夫妻宮多人搜，貼近 0 代表很少人搜。圖沒出來就', h('a', { href: t.page, target: '_blank', rel: 'noopener noreferrer' }, '到 Google 看'), '。')));
     }); return d;
   }
   function more(rows, n) {   // 先給前幾個，要看再按

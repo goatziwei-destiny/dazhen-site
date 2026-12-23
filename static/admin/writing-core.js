@@ -85,8 +85,8 @@
       add('must', 'hidden', !/<!--|display\s*:\s*none|visibility\s*:\s*hidden/i.test(body), 'Google', '沒有隱藏文字', '內文有看不見的文字或註解，請拿掉');
       // 用詞與界線
       add('must', 'caiku', !/財庫/.test(body + a.description), '規範', '沒有用「財庫」', '用了「財庫」，你的寫法是用田宅宮講存錢');
-      var w = ['注定', '一定會', '開運', '改運'].filter(function (x) { return text.indexOf(x) >= 0; });
-      add('should', 'words', !w.length, '規範', '沒有太絕對的字', '出現「' + w.join('」「') + '」，如果是引用或否定句可以留著');
+      var tw = text.replace(/不一定會/g, ''), wn = 0, w = ['注定', '一定會', '開運', '改運'].filter(function (x) { var n = tw.split(x).length - 1; wn += n; return n; });
+      add('should', 'words', !w.length, '規範', '沒有太絕對的字', '有 ' + wn + ' 處用了「' + w.join('」「') + '」，語氣太滿');
       if (/自殺|憂鬱/.test(text) || (text.match(/懷孕|生育|疾病|生病|手術|離婚協議|監護權|官司|法律|股票|投資|貸款/g) || []).length >= 3) add('should', 'ymyl', /醫師|醫生|婦產科|身心科|諮商|律師|理財顧問|專業人員|專業的|找專業|1925|1995/.test(text + JSON.stringify(a.faq)), '規範', '談到健康、法律或金錢，有提醒找專業', '談到健康、法律或金錢，請加一句提醒讀者找專業人員');
     }
     // 個資：草稿放在公開的 GitHub，這一項一定要擋
@@ -106,6 +106,43 @@
     add('should', 'tags', a.tags.length >= 3 && a.tags.length <= 6, '規範', '標籤有 ' + a.tags.length + ' 個', '標籤 ' + a.tags.length + ' 個，建議 3～6 個');
     return out;
   }
+  // 每一項怎麼改，用一句話說
+  var HOW = {"title": "一句話說出讀者的問題，並放進關鍵字。",
+    "slug": "用幾個英文單字，中間用 - 連起來。",
+    "topic": "在「發布資料」選一個最接近的分類。",
+    "description": "寫 2～3 句：先回答標題的問題，再說這篇會講什麼。",
+    "title-unique": "換一個角度，或加上年份、對象。",
+    "title-len": "拿掉形容詞和重複的字，留下關鍵字。",
+    "title-hype": "拿掉誇大的字，直接說這篇在講什麼。",
+    "description-len": "太短就補上這篇的答案，太長就只留重點。",
+    "keyword": "填客人會在 Google 打的字，通常 2～8 個字。",
+    "kw-title": "把關鍵字寫進標題，讀起來通順就好。",
+    "kw-open": "在第一段自然地寫到一次。",
+    "kw-h2": "挑一個大標題，把關鍵字寫進去。讀起來不順就不用。",
+    "stuffing": "標題和開頭的留著，其他幾處改成「它」「這個宮位」，或直接省略。",
+    "h1": "把它改成「大標題」。",
+    "h2": "太少：挑一段的開頭加「大標題」。太多：把相近的兩段合在一起。",
+    "skip": "把選到的標題改成「小標題」。",
+    "one-line": "把選到的這句接到上一段或下一段。想特別強調的，留一兩句沒關係。",
+    "long": "在中間的句號後面按 Enter，拆成兩段。",
+    "inner": "把游標放在提到相關題目的地方，再到「可以連的文章」按「插入」。",
+    "old-url": "選住這個連結，按「連結」，重貼 /blog/ 開頭的網址。",
+    "anchor": "把選到的字改成那篇在講什麼，例如「夫妻宮怎麼看」。",
+    "dead": "換成還在網站上的文章，或把這個連結刪掉。",
+    "alt": "用一句話寫出圖片在畫什麼。這一項要到後台改。",
+    "hidden": "把看不見的那段文字刪掉。",
+    "caiku": "改成「田宅宮」，或直接說「存不存得住錢」。",
+    "words": "改成「比較容易」「傾向」「可以試著」。如果是在引用別人的話，就留著。",
+    "ymyl": "在這一段後面加一句，例如「身體不舒服請先看醫師」。",
+    "pii": "整段刪掉，或改成「一位客人」。",
+    "hole": "換成你的內容。用不到就整段刪掉。",
+    "cover": "放一張橫的圖，分享出去才會有圖。",
+    "cover-alt": "用一句話寫出圖片在畫什麼。",
+    "faq": "放客人真的問過你的問題，每題回答 2～4 句。",
+    "faq-full": "把空著的問題或回答補上，用不到就刪掉那題。",
+    "faq-dup": "把內文裡的那一題刪掉，留常見問題那份。",
+    "tags": "用頓號隔開，寫這篇講到的主題。",
+    "body": "從稿紙開始寫，或把寫好的文章貼上來。"};
   // 程式判斷不了、要你自己回答的
   var ASK = [
     ['這篇有什麼是別人沒寫的？例如你在諮詢裡看到的事。', 'Google、Threads'],
@@ -212,13 +249,30 @@
       s.items.forEach(function (i) {
         if (i.post || !i.keyword || seen[norm(i.keyword)]) return; seen[norm(i.keyword)] = 1;
         var ts = terms(i.keyword), n = words.filter(function (w) { return hasAll(w, ts); }).length, left = s.items.length - s.done, few = (g.topics.filter(function (t) { return t.slug === s.topic; })[0] || {}).count;
-        var why = [], ht = heat(i.keyword, kw), rc = recent(i.keyword, kw), days = i.due ? Math.ceil((new Date(i.due) - now) / 864e5) : NaN, soon = days >= 0 && days <= 90;
-        if (soon) why.push('有時間性，最好在 ' + i.due + ' 前上線'); if (rc) why.push('最近 90 天常被搜'); else if (ht && ht.level !== 'cold') why.push('「' + ht.word + '」' + (ht.level === 'hot' ? '很多人搜' : '有人在搜')); else if (n) why.push('Google 有 ' + n + ' 個相關的搜尋建議'); if (few <= 2) why.push('「' + (TOPIC[s.topic] || '') + '」主題目前只有 ' + few + ' 篇'); if (left <= 2) why.push('寫完系列就只差 ' + (left - 1) + ' 篇');
+        var why = [], ht = heat(i.keyword, kw), h3 = hot(i.keyword, kw), rc = h3 ? null : recent(i.keyword, kw), days = i.due ? Math.ceil((new Date(i.due) - now) / 864e5) : NaN, soon = days >= 0 && days <= 90;
+        if (soon) why.push('有時間性，最好在 ' + i.due + ' 前上線'); if (h3) { if (h3.better) why.push('大家常搜「' + h3.better.w + '」（近 30 天第 ' + h3.better.rank + ' 名）'); else if (h3.rank) why.push('近 30 天第 ' + h3.rank + ' 名' + (h3.up ? '，還在變多' : '')); } else if (rc) why.push('最近 90 天常被搜'); else if (ht && ht.level !== 'cold') why.push('「' + ht.word + '」' + (ht.level === 'hot' ? '很多人搜' : '有人在搜')); else if (n) why.push('Google 有 ' + n + ' 個相關的搜尋建議'); if (few <= 2) why.push('「' + (TOPIC[s.topic] || '') + '」主題目前只有 ' + few + ' 篇'); if (left <= 2) why.push('寫完系列就只差 ' + (left - 1) + ' 篇');
         var c = covered(i.keyword, index); if (c) why.push('〈' + c.post.title + '〉' + (c.how === '寫過' ? '已經寫到，先確認角度不同' : '簡短提過'));
-        out.push({ title: i.title, keyword: i.keyword, series: s.name, topic: s.topic, why: why, heat: ht, v: Math.min(n, 6) + (rc ? 6 : ht ? { hot: 5, warm: 3, cold: 0 }[ht.level] : 0) + (soon ? 14 : 0) + (few <= 2 ? 4 : 0) + (left <= 2 ? 2 : 0) - (c ? (c.how === '寫過' ? 4 : 1) : 0) });
+        out.push({ title: i.title, keyword: i.keyword, series: s.name, topic: s.topic, why: why, heat: ht, v: Math.min(n, 6) + (h3 ? { hot: 9, warm: 4, cold: 0 }[(h3.better || h3).level] : rc ? 6 : ht ? { hot: 5, warm: 3, cold: 0 }[ht.level] : 0) + (soon ? 14 : 0) + (few <= 2 ? 4 : 0) + (left <= 2 ? 2 : 0) - (c ? (c.how === '寫過' ? 4 : 1) : 0) });
       });
     });
     return out.sort(function (a, b) { return b.v - a.v; });
+  }
+  /* ── 近 30 天排行 ── keywords.json 的 hot30，第 1 名＝100。每個字都寫明對應哪個題目，不用猜 */
+  function hotRows(kw) { var R = kw && kw.hot30, n = 0; return R ? arr(R.words).map(function (x) { return Object.assign({}, x, { rank: x.hide ? 0 : ++n, level: x.v >= 40 ? 'hot' : x.v >= 10 ? 'warm' : 'cold' }); }) : []; }
+  function hot(word, kw) {   // 這個字的名次；大家更常打別的說法時，放在 better
+    var k = norm(String(word || '').replace(/紫微斗數/g, '')) || norm(word), rows = hotRows(kw), y = (k.match(/^20\d\d/) || [])[0]; if (!k || !rows.length) return null;
+    var me = rows.filter(function (x) { return norm(x.w) === k; })[0], up = rows.filter(function (x) { return x.rank && x !== me && (norm(x.to) === norm(word) || (y && norm(x.w) === y + '運勢')) && x.v > (me ? me.v : 0) * 1.5; })[0];
+    return me || up ? Object.assign({ w: word, rank: 0, level: '' }, me, { better: up || null }) : null;
+  }
+  // 排行＋你寫了沒：live 已上線、draft 有草稿、new 還沒寫
+  function hotList(index, kw) {
+    var items = [].concat.apply([], series(index).map(function (s) { return s.items; }));
+    return hotRows(kw).filter(function (x) { return x.rank; }).map(function (x) {
+      var it = x.to ? items.filter(function (i) { return norm(i.keyword) === norm(x.to); })[0] : null, slug = x.slug || (it && it.post && it.post.slug), p = slug ? index.posts.filter(function (q) { return q.slug === slug && !q.how; })[0] : null;
+      if (!p && !x.slug) p = index.posts.filter(function (q) { return !q.how && x.to && norm(q.keyword) === norm(x.to); })[0];
+      var d = p ? null : index.posts.filter(function (q) { return q.how && x.to && norm(q.keyword) === norm(x.to); })[0];
+      return Object.assign(x, { state: p ? 'live' : d ? 'draft' : 'new', post: p || null, name: p ? p.title : it ? it.title : x.w + '怎麼看', keyword: x.to || x.w });
+    });
   }
   /* ── 近期 ── 近 90 天常一起被搜的字（找排盤工具的字不算），還有快到的時節 */
   function recent(word, kw) { var R = kw && kw.recent; if (!R || !word) return null; var n = norm(word); return arr(R.words).filter(function (x) { return !x.tool && (norm(x.w) === n || norm(x.w.replace(/紫微斗數/g, '')) === n || norm(x.w) === norm('紫微斗數' + word)); })[0] || null; }
@@ -292,5 +346,5 @@
       .concat(ov.length ? ['', '我已經寫過這些，角度要不同，內文可以連過去：'].concat(ov.map(function (o) { return '- [' + o.title + '](' + o.url + ')'; })) : [], li.length ? ['', '內文請自然連到其中 1～2 篇：'].concat(li.map(function (l) { return '- [' + l.title + '](' + l.url + ')'; })) : [],
         ['', '最後請用 Markdown 給我：標題（32 字以內）、摘要（80～120 字）、內文、2～5 題常見問題。']).join('\n');
   }
-  return { TOPIC: TOPIC, ASK: ASK, check: check, overlap: overlap, linkIdeas: linkIdeas, series: series, seriesOf: seriesOf, gaps: gaps, covered: covered, next: next, newUrl: newUrl, heat: heat, shorter: shorter, brief: brief, recent: recent, season: season, seriesIssues: seriesIssues, suggestSlug: suggestSlug, guessSub: guessSub, parseImport: parseImport, covered: covered, normalize: normalize, norm: norm, terms: terms };
+  return { TOPIC: TOPIC, ASK: ASK, HOW: HOW, check: check, hot: hot, hotList: hotList, overlap: overlap, linkIdeas: linkIdeas, series: series, seriesOf: seriesOf, gaps: gaps, covered: covered, next: next, newUrl: newUrl, heat: heat, shorter: shorter, brief: brief, recent: recent, season: season, seriesIssues: seriesIssues, suggestSlug: suggestSlug, guessSub: guessSub, parseImport: parseImport, covered: covered, normalize: normalize, norm: norm, terms: terms };
 });

@@ -50,7 +50,7 @@
   function empty() { bodyEl.classList.toggle('empty', !bodyEl.textContent.trim() && !bodyEl.querySelector('img,li,h2,h3,h4,blockquote')); }
   function grow() { var t = $('title'); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
   function open(d, focus) {
-    cur = d; plan = null; writing = has(d); if (has(d) && !(isLive(d) && !d.dirty)) DB.docs[d.id] = d; DB.cur = d.id; $('title').value = d.title; $('keyword').value = d.keyword; $('description').value = d.description; $('slug').value = d.slug; $('tags').value = d.tags.join('、'); $('imageAlt').value = d.imageAlt; $('sub').value = d.sub; $('cover').value = ''; $('slug').readOnly = !!(d.remote && d.remote.isNew === false); $('updbox').hidden = !$('slug').readOnly; $('upd').checked = !!d.upd;
+    if (d !== cur) fix = null; cur = d; plan = null; writing = has(d); if (has(d) && !(isLive(d) && !d.dirty)) DB.docs[d.id] = d; DB.cur = d.id; $('title').value = d.title; $('keyword').value = d.keyword; $('description').value = d.description; $('slug').value = d.slug; $('tags').value = d.tags.join('、'); $('imageAlt').value = d.imageAlt; $('sub').value = d.sub; $('cover').value = ''; $('slug').readOnly = !!(d.remote && d.remote.isNew === false); $('updbox').hidden = !$('slug').readOnly; $('upd').checked = !!d.upd;
     setBody(d.body); faq(); cover(); grow(); auto(); persist(); draw(); status(); document.body.classList.remove('left', 'right'); dock(); document.querySelector('main').scrollTop = 0; if (focus) $(focus).focus();
   }
   var isLive = function (d) { return !!(d.remote && d.remote.live && !d.remote.pr); };
@@ -123,31 +123,84 @@
   function start() {
     var box = $('start'), on = !writing && !has(cur) && !!index; box.hidden = !on; $('write').hidden = $('meta').hidden = on; if (!on) return; if (plan) { box.replaceChildren.apply(box, planView().filter(Boolean)); return; }
     var old = $('idea'), val = old ? old.value : '', foc = old && document.activeElement === old, inp = h('input', { id: 'idea', maxlength: '40', autocomplete: 'off', placeholder: '例如：2027 感情運' }), f = h('form', { className: 'idea' }, h('label', { for: 'idea' }, '想寫什麼？'), h('div', { className: 'two1' }, inp, h('button', { type: 'submit', className: 'go' }, '給我標題和架構'))); inp.value = val; f.addEventListener('submit', function (e) { e.preventDefault(); if (inp.value.trim()) pick(inp.value.trim(), ''); else inp.focus(); });
-    var next = C.next(all(), kw, today()).slice(0, 4), ys = P.yearIdeas(all(), today()).filter(function (y) { return !next.some(function (n) { return C.norm(n.keyword) === C.norm(y); }); });
-    box.replaceChildren(f, h('h2', null, '現在適合寫的'), h('ul', null, next.map(function (x) { return h('li', { className: 'r' }, C.recent(x.keyword, kw) ? h('span', { className: 'wd-tag hot' }, '近期熱門') : null, h('div', null, h('b', null, x.title), h('div', { className: 'sub' }, x.why.filter(function (w) { return !/簡短提過/.test(w); }).slice(0, 2).join('；') || x.series + '系列')), h('button', { type: 'button', onClick: function () { pick(x.title, x.keyword); } }, '寫這篇')); })),
+    var N = C.next(all(), kw, today()), one = N[0], HL = C.hotList(all(), kw), top6 = HL.slice(0, 6), next = N.slice(1).filter(function (x) { return !top6.some(function (t) { return C.norm(t.keyword) === C.norm(x.keyword); }); }).slice(0, 4), ys = P.yearIdeas(all(), today()).filter(function (y) { return !N.slice(0, 1).concat(next).some(function (n) { return C.norm(n.keyword) === C.norm(y); }); });
+    box.replaceChildren(f, one ? h('section', { className: 'first' }, h('h2', null, '現在先寫這一篇'), h('div', { className: 'r' }, h('div', null, h('b', { className: 'big' }, one.title), h('p', null, one.why.filter(function (w) { return !/簡短提過/.test(w); }).slice(0, 2).join('；') + '。')), h('button', { type: 'button', className: 'go', onClick: function () { pick(one.title, one.keyword); } }, '寫這篇'))) : '', hotTop(HL), h('h2', null, '現在適合寫的'), h('ul', null, next.map(function (x) { return h('li', { className: 'r' }, h('div', null, h('b', null, x.title), h('div', { className: 'sub' }, x.why.filter(function (w) { return !/簡短提過/.test(w); }).slice(0, 2).join('；') || x.series + '系列')), h('button', { type: 'button', onClick: function () { pick(x.title, x.keyword); } }, '寫這篇')); })),
       ys.length ? h('p', { className: 'chips' }, h('span', { className: 'sub' }, '每年要換新的：'), ys.map(function (y) { return h('button', { type: 'button', onClick: function () { pick(y, y); } }, y); })) : '', gscBox(),
       h('p', { className: 'chips' }, h('button', { type: 'button', onClick: function () { writing = true; draw(); $('title').focus(); } }, '直接開一張空白稿紙'), h('button', { type: 'button', onClick: importBox }, '匯入寫好的文章')));
     if (foc) inp.focus();
   }
 
+  // 近 30 天排行：每一列都說你寫了沒、下一步按什麼
+  function hotTop(HL) {
+    var R = kw && kw.hot30; if (!R || !HL.length) return ''; var md = function (d) { return +d.slice(5, 7) + '/' + +d.slice(8); }, old = (new Date(today()) - new Date(R.date)) / 864e5 > 35;
+    var rows = HL.map(function (x) {
+      var say1 = x.state === 'live' ? '寫過了：〈' + x.name + '〉。拉出來檢查，看有沒有要補的。' : x.state === 'draft' ? '有草稿，把它寫完。' : '還沒寫，可以寫〈' + (x.title || x.name) + '〉。', b = h('span', { className: 'heat' }, h('i')); b.firstChild.style.width = Math.max(3, x.v) + '%';
+      return h('li', { className: 'r rank' }, h('span', { className: 'no' }, String(x.rank)), h('div', null, h('b', null, x.w), x.up ? h('span', { className: 'wd-tag should' }, '變多') : null, b, h('div', { className: 'sub' }, say1)), x.state === 'live' ? edit(x.post.slug) : h('button', { type: 'button', 'aria-label': (x.state === 'draft' ? '繼續寫：' : '寫這篇：') + x.name, onClick: function () { pick(x.name, x.keyword); } }, x.state === 'draft' ? '繼續寫' : '寫這篇'));
+    });
+    var chart = h('details', null, h('summary', null, '看 Google 現在的圖（前 5 名）')); chart.addEventListener('toggle', function () { if (!chart.open || chart.childNodes.length > 1) return; var q = { comparisonItem: HL.slice(0, 5).map(function (x) { return { keyword: x.w, geo: 'TW', time: 'today 1-m' }; }), category: 0, property: '' }; chart.appendChild(h('iframe', { className: 'wd-chart', title: '前 5 名最近 30 天的搜尋熱度', sandbox: 'allow-scripts allow-same-origin allow-popups', referrerpolicy: 'no-referrer', src: 'https://trends.google.com/trends/embed/explore/TIMESERIES?req=' + encodeURIComponent(JSON.stringify(q)) + '&tz=-480&hl=zh-TW' })); });
+    return h('section', null, h('h2', null, '最近 30 天，大家最常搜什麼'), h('p', { className: 'sub' }, '台灣的 Google 搜尋，' + md(R.from) + '～' + md(R.to) + '，從多排到少。線越長越多人搜。'), old ? h('p', { style: { color: 'var(--must)' } }, '這份排行是 ' + R.date + ' 整理的，已經舊了。跟 Claude 說「更新熱門排行」，或先看下面的即時圖。') : null, V.more(rows, 6), chart);
+  }
+  // 一句話說這個字紅不紅、要不要換個說法
+  function heatRow(k) {
+    var x = C.hot(k, kw), rc = C.recent(k, kw), ht = C.heat(k, kw), sh = C.shorter(k, kw), q = '「' + k + '」', b = x && x.better, t;
+    if (x && x.level) { t = h('span', { className: 'wd-tag ' + ({ hot: 'hot', warm: 'should' }[x.level] || '') }, { hot: '很多人搜', warm: '有人搜', cold: '很少人搜' }[x.level]); return h('div', { className: 'r' }, t, h('div', null, x.rank ? '「' + x.w + '」最近 30 天排第 ' + x.rank + ' 名' + (x.up ? '，還在變多。' : '。') : '最近 30 天，' + { hot: '很多人', warm: '有一些人', cold: '很少人' }[x.level] + '搜「' + x.w + '」。', b ? tip(b) : null)); }
+    if (b) return h('div', { className: 'r' }, h('span', { className: 'wd-tag should' }, '換個字'), h('div', null, q + '還沒量過。', tip(b)));
+    return h('div', { className: 'r' }, rc ? h('span', { className: 'wd-tag hot' }, '近期熱門') : V.heatTag(ht) || h('span', { className: 'wd-tag' }, '熱度'), h('div', null, rc ? q + '最近 90 天常被搜。' : ht ? q + { hot: '很多人搜。', warm: '有人在搜。', cold: '很少人搜，寫了也好，但別期待太多點擊。' }[ht.level] : q + '還沒量過，打開下面的圖就知道。', sh && !rc ? h('div', { className: 'sub' }, '單打「' + sh.word + '」的人多很多，標題可以把這個字寫清楚。') : null));
+    function tip(b) { return h('div', null, '大家更常打「', h('b', null, b.w), '」（第 ' + b.rank + ' 名），標題用這個字，比較容易被找到。'); }
+  }
+  var hotTag = function (k) { var x = C.hot(k, kw); return x && x.level ? h('span', { className: 'wd-tag ' + ({ hot: 'hot', warm: 'should' }[x.level] || '') }, x.rank && x.level === 'hot' ? '第 ' + x.rank + ' 名' : { hot: '很多人搜', warm: '有人搜', cold: '很少人搜' }[x.level]) : C.recent(k, kw) ? h('span', { className: 'wd-tag hot' }, '近期熱門') : V.heatTag(C.heat(k, kw)); };
+
   /* ── 右邊 ── */
   var FIELD = { title: 'title', 'title-unique': 'title', 'title-len': 'title', 'title-hype': 'title', 'kw-title': 'title', keyword: 'keyword', slug: 'slug', topic: 'sub', description: 'description', 'description-len': 'description', cover: 'cover', 'cover-alt': 'imageAlt', faq: 'addfaq', 'faq-full': 'addfaq', 'faq-dup': 'addfaq', tags: 'tags' };
+  /* 帶你到要改的地方：一處一處選起來，下面的小條寫怎麼改 */
+  var fix = null, RX = { hole: /【[^】]*(補|待)[^】]*】/g, caiku: /財庫/g, words: /注定|不?一定會|開運|改運/g, pii: /09\d{2}[-\s]?\d{3}[-\s]?\d{3}|[\w.+-]+@[\w-]+\.[\w.]+/g };
+  function spots(id) {
+    var el = function (sel, ok) { return [].filter.call(bodyEl.querySelectorAll(sel), ok || function () { return true; }).map(function (n) { var r = document.createRange(); if (n.tagName === 'IMG') r.selectNode(n); else r.selectNodeContents(n); return r; }); }, tx = function (n) { return n.textContent.replace(/\s+/g, ' ').trim(); }, n = function (x) { return Array.from(tx(x)).length; }, top = '#body>p,#body>div', href = function (a) { return a.getAttribute('href') || ''; };
+    var rx = id === 'stuffing' && cur.keyword.trim() ? new RegExp(cur.keyword.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g') : RX[id], out = [], w, t, m;
+    if (rx) { if (rawMode) { rx.lastIndex = 0; while ((m = rx.exec(rawEl.value))) if (m[0] !== '不一定會') out.push([m.index, m.index + m[0].length]); return out; } w = document.createTreeWalker(bodyEl, 4); while ((t = w.nextNode())) { rx.lastIndex = 0; while ((m = rx.exec(t.nodeValue))) if (m[0] !== '不一定會') { var r = document.createRange(); r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length); out.push(r); } } return out; }
+    if (rawMode) return [];
+    if (id === 'one-line') return el(top, function (p) { return tx(p) && !p.querySelector('img') && (tx(p).match(/[。！？]/g) || []).length <= 1 && n(p) < 60; });
+    if (id === 'long') return el(top, function (p) { return n(p) > 220; });
+    if (id === 'ymyl') return el(top, function (p) { return /自殺|憂鬱|懷孕|生育|疾病|生病|手術|離婚協議|監護權|官司|法律|股票|投資|貸款/.test(tx(p)); }).slice(0, 1);
+    if (id === 'kw-open') return el(top, tx).slice(0, 1);
+    if (id === 'h2' || id === 'kw-h2') return el('h2');
+    if (id === 'skip') { var last = 1; return el('h2,h3,h4,h5,h6', function (x) { var l = +x.tagName[1], bad = l > last + 1; last = l; return bad; }); }
+    if (id === 'old-url') return el('a', function (a) { return /dazhen-site\.(netlify\.app|pages\.dev)/.test(href(a)); });
+    if (id === 'anchor') return el('a', function (a) { return /^(點這裡|按這裡|這裡|這篇|這篇文章|瞭解更多|了解更多|瞭解詳情|了解詳情|連結|網站|看更多)?$/.test(tx(a)); });
+    if (id === 'dead') return el('a', function (a) { var s = (href(a).match(/^(?:https?:\/\/(?:www\.)?starrygoat\.com)?\/blog\/([^/#?]+)/) || [])[1]; try { s = s && decodeURIComponent(s); } catch (e) { /* 照原樣比 */ } return s && index && !bySlug(s); });
+    if (id === 'alt') return el('img', function (i) { return !(i.getAttribute('alt') || '').trim(); });
+    if (id === 'faq-dup') return el('h2,h3,h4,p,li', function (x) { return cur.faq.some(function (f) { return f.q.trim() && C.norm(tx(x)) === C.norm(f.q); }); });
+    return [];
+  }
+  function queue() { var L = C.check(art(cur), all()).filter(function (x) { return !x.ok; }); return L.filter(function (x) { return x.level === 'must'; }).concat(L.filter(function (x) { return x.level === 'should'; })); }
   function goto(id) {
-    if ($('res').open) $('res').close(); document.body.classList.remove('right'); dock(); var f = FIELD[id] || 'body', el = $(f); if (f !== 'body' && $('meta').contains(el)) $('meta').open = true; if (f === 'body' && rawMode) el = rawEl;
-    el.scrollIntoView({ block: f === 'body' ? 'start' : 'center' }); el.focus({ preventScroll: true });
-    var pat = { hole: /【[^】]*(補|待)[^】]*】/, caiku: /財庫/, words: /注定|一定會|開運|改運/, pii: /09\d{2}[-\s]?\d{3}[-\s]?\d{3}|[\w.+-]+@[\w-]+\.[\w.]+/ }[id]; if (!pat || rawMode) return;
-    var w = document.createTreeWalker(bodyEl, 4), n, m; while ((n = w.nextNode())) if ((m = n.nodeValue.match(pat))) { var r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); var s = getSelection(); s.removeAllRanges(); s.addRange(r); n.parentElement.scrollIntoView({ block: 'center' }); break; }
+    if ($('res').open) $('res').close(); document.body.classList.remove('right'); dock(); fix = { id: id, i: 0, n: 0 }; show();
+    if (id === 'inner') { keep.link = true; right(); if (window.innerWidth <= 860) return; }
+  }
+  function show() {   // 選起第 i 處；沒有特定位置就到那一格
+    var s = spots(fix.id), f = FIELD[fix.id] || 'body', el = $(f), at; fix.n = s.length; if (fix.i >= s.length) fix.i = 0; at = s[fix.i];
+    if (!at && /^(hole|pii)$/.test(fix.id)) { f = 'description'; el = $(f); }
+    if (at && !rawMode) { bodyEl.focus({ preventScroll: true }); var g = getSelection(), n = at.startContainer; g.removeAllRanges(); g.addRange(at); (n.nodeType === 1 ? n : n.parentElement).scrollIntoView({ block: 'center' }); }
+    else if (at) { rawEl.focus(); rawEl.setSelectionRange(at[0], at[1]); }
+    else { if (f !== 'body' && $('meta').contains(el)) $('meta').open = true; if (f === 'body' && rawMode) el = rawEl; el.scrollIntoView({ block: f === 'body' ? 'start' : 'center' }); el.focus({ preventScroll: true }); }
+    bar();
+  }
+  function bar() {
+    var B = $('fixbar'); if (!fix || !has(cur)) { fix = null; B.hidden = true; return; } var Q = queue(), me = Q.filter(function (x) { return x.id === fix.id; })[0], at = Q.indexOf(me), n = spots(fix.id).length, nx = me ? Q[at + 1] : Q[0], btn = function (t, fn, c) { return h('button', { type: 'button', className: c || '', onClick: fn }, t); };
+    if (fix.id === 'body' && !cur.body.trim()) me = { text: '還沒有內文', id: 'body' };
+    B.hidden = false; B.replaceChildren(h('div', { role: 'status' }, h('b', null, me ? me.text : '這一項改好了'), me && n > 1 ? h('span', { className: 'sub' }, '　第 ' + (Math.min(fix.i, n - 1) + 1) + '／' + n + ' 處') : '', h('div', null, me ? C.HOW[me.id] || '' : nx ? '還有 ' + Q.length + ' 項可以看。' : '全部都改好了。')), h('div', { className: 'row' },
+      me && (n > 1 || (n && n < fix.n)) ? btn('下一處', function () { var now = spots(fix.id).length; if (now >= fix.n) fix.i++; show(); }, 'go') : '', nx ? btn(me && me.level === 'should' ? '這項跳過' : '下一項', function () { goto(nx.id); }, me && (n > 1 || (n && n < fix.n)) ? '' : 'go') : '', btn('回到檢查結果', function () { fix = null; bar(); review(); }), btn('關閉', function () { fix = null; bar(); })));
   }
   var keep = {}, fold = function (id, title, kids, on) { var d = h('details', { open: id in keep ? keep[id] : !!on }, h('summary', null, title), h('div', null, kids)); d.firstChild.addEventListener('click', function () { keep[id] = !d.open; }); return d; };
   /* ── 發布前檢查 ── */
   function review() {
     if (!has(cur)) { say('先打開或寫一篇文章，再按檢查。', true); return; } var a = art(cur), ix = all(), list = C.check(a, ix), pickL = function (l) { return list.filter(function (x) { return !x.ok && x.level === l; }); }, must = pickL('must'), should = pickL('should'), dup = ix ? C.overlap(a, ix).filter(function (o) { return o.level === 'high'; }) : [];
     if (!cur.body.trim()) must.unshift({ id: 'body', text: '還沒有內文', src: '規範' });
-    var row = function (x) { return h('li', { className: 'r' }, h('div', null, x.text, ' ', h('span', { className: 'sub' }, x.src)), h('button', { type: 'button', 'aria-label': '去改：' + x.text, onClick: function () { goto(x.id); } }, '去改')); };
+    var row = function (x) { var n = spots(x.id).length; return h('li', { className: 'r' }, h('div', null, h('b', null, x.text), h('div', null, C.HOW[x.id] || '')), h('button', { type: 'button', 'aria-label': '去改：' + x.text, onClick: function () { goto(x.id); } }, n > 1 ? '去改（' + n + ' 處）' : '去改')); };
     $('resh').textContent = must.length ? '還有 ' + must.length + ' 項要先改' : '可以發布了';
-    $('resb').replaceChildren.apply($('resb'), [h('p', null, must.length ? '下面這幾項改完，再按一次檢查。' : '必要的 SEO 和寫作規則都符合。存成草稿後，到後台發布。'),
+    $('resb').replaceChildren.apply($('resb'), [h('p', null, must.length ? '先改下面這' + (must.length > 1 ? '幾' : '一') + '項，改完才適合發布。按「去改」會帶你到那個位置，並選起來。' : '必要的 SEO 和寫作規則都符合。存成草稿後，到後台發布。'),
       must.length ? h('ul', null, must.map(row)) : null, dup.length ? h('ul', null, dup.slice(0, 2).map(function (o) { return h('li', { className: 'r' }, h('span', { className: 'wd-tag must' }, '重複'), h('div', null, '和〈' + o.title + '〉回答同一題', h('div', { className: 'sub' }, o.why))); })) : null,
-      should.length ? h('details', { open: !must.length }, h('summary', null, '改了會更好 ' + should.length + ' 項'), h('ul', null, should.map(row))) : null,
+      should.length ? h('details', { open: !must.length }, h('summary', null, '改了會更好 ' + should.length + ' 項（不改也能發布）'), h('p', { className: 'sub' }, '挑你覺得有道理的改就好，不用全部做完。'), h('ul', null, should.map(row))) : null,
       h('details', { open: !must.length }, h('summary', null, '電腦看不出來，要你自己確認'), h('ul', null, C.ASK.map(function (q) { return h('li', { className: 'r' }, h('div', null, q[0])); }))),
       h('p', { className: 'sub' }, '一共檢查 ' + list.length + ' 項，' + list.filter(function (x) { return x.ok; }).length + ' 項符合。符合規則能讓 Google 看懂，不保證排名。')].filter(Boolean));
     $('ressave').className = must.length ? '' : 'go'; $('resx').textContent = must.length ? '回去改' : '關閉'; $('res').showModal(); $('res').scrollTop = 0;
@@ -179,7 +232,7 @@
 
   /* ── 寫新的一篇：先給標題和架構 ── */
   function showPlan(q, k) {
-    if (!String(q || k || '').trim()) return; open(blank()); plan = P.plan(q || k, k, today()); plan.pick = 0; if (q && k && C.norm(q) !== C.norm(plan.query === q ? plan.titles[0] : '') && Array.from(q).length >= 8 && !/怎麼看$|是什麼$/.test(q)) plan.titles.unshift(q); plan.sug = null; draw(); document.querySelector('main').scrollTop = 0; document.body.classList.remove('left', 'right'); dock();
+    if (!String(q || k || '').trim()) return; open(blank()); plan = P.plan(q || k, k, today()); plan.pick = 0; if (q && k && C.norm(q) !== C.norm(plan.query === q ? plan.titles[0] : '') && Array.from(q).length >= 8 && !/怎麼看$|是什麼$/.test(q)) plan.titles.unshift(q); var hb = (C.hot(plan.keyword, kw) || {}).better; if (hb) { var yr = (plan.keyword.match(/^20\d\d/) || [])[0], rest = plan.keyword.replace(/^20\d\d\s*/, ''); plan.best = hb.title && C.norm(hb.to) === C.norm(plan.keyword) ? hb.title : yr ? hb.w + '：' + rest + '先看哪裡' : ''; if (plan.best) plan.titles = [plan.best].concat(plan.titles.filter(function (t) { return t !== plan.best; }).slice(0, 3)); } plan.sug = null; draw(); document.querySelector('main').scrollTop = 0; document.body.classList.remove('left', 'right'); dock();
     var me = plan; V.ask(plan.keyword.replace(/20\d\d\s*/, '')).catch(function () { return []; }).then(function (ws) { me.sug = P.useful(ws, me.keyword); if (plan === me) start(); });
   }
   function useDoc(self) {
@@ -187,11 +240,11 @@
     if (self) { d.skel = Doc.toMd(html(P.skeleton(p))); d.body = d.skel; d.faq = p.faq.map(function (q) { return { q: q, a: '' }; }); } open(d); return d;
   }
   function planView() {
-    var p = plan, ix = all(), ov = ix ? C.overlap({ title: p.titles[p.pick], seo: { keyword: p.keyword } }, ix).filter(function (o) { return o.level !== 'low'; }).slice(0, 2) : [], rc = C.recent(p.keyword, kw), ht = C.heat(p.keyword, kw);
-    return [h('div', { className: 'row' }, h('button', { type: 'button', onClick: function () { plan = null; draw(); $('idea').focus(); } }, '換一個題目')), h('h2', { className: 'big' }, '「' + p.keyword + '」可以這樣寫'),
-      h('div', { className: 'r', style: { borderTop: '0' } }, rc ? h('span', { className: 'wd-tag hot' }, '近期熱門') : V.heatTag(ht) || h('span', { className: 'wd-tag' }, '熱度'), h('div', null, rc ? '最近 90 天常被搜。' : ht ? { hot: '很多人搜。', warm: '有人在搜。', cold: '很少人搜，寫了也好，但別期待太多點擊。' }[ht.level] : '還沒量過，打開圖就知道。')), heatNode(p.keyword),
+    var p = plan, ix = all(), ov = ix ? C.overlap({ title: p.titles[p.pick], seo: { keyword: p.keyword } }, ix).filter(function (o) { return o.level !== 'low'; }).slice(0, 2) : []
+    ; return [h('div', { className: 'row' }, h('button', { type: 'button', onClick: function () { plan = null; draw(); $('idea').focus(); } }, '換一個題目')), h('h2', { className: 'big' }, '「' + p.keyword + '」可以這樣寫'),
+      heatRow(p.keyword), heatNode(p.keyword),
       ov.length ? h('ul', null, ov.map(function (o) { return h('li', { className: 'r' }, h('span', { className: 'wd-tag ' + (o.level === 'high' ? 'must' : 'should') }, o.level === 'high' ? '重複' : '有點像'), h('div', null, ref(o, ix.posts), h('div', { className: 'sub' }, o.level === 'high' ? '已經有這篇了，直接改這篇比較好。' : '角度不同再另開一篇。')), edit(o.slug)); })) : null,
-      h('fieldset', null, h('legend', null, '標題選一個'), p.titles.map(function (t, i) { var r = h('input', { type: 'radio', name: 'pt', value: String(i) }); r.checked = i === p.pick; r.addEventListener('change', function () { p.pick = i; }); return h('label', { className: 'ck' }, r, ' ' + t); })),
+      h('fieldset', null, h('legend', null, '標題選一個'), p.titles.map(function (t, i) { var r = h('input', { type: 'radio', name: 'pt', value: String(i) }); r.checked = i === p.pick; r.addEventListener('change', function () { p.pick = i; }); return h('label', { className: 'ck' }, r, h('span', null, t, t === p.best ? h('span', { className: 'sub' }, '（建議，用了比較多人搜的字）') : null)); })),
       h('h2', null, '內文照這個順序'), h('ol', { className: 'heads' }, p.sections.map(function (s) { return h('li', null, h('b', null, s.h), h('span', { className: 'sub' }, s.n)); })),
       p.notes.length ? h('div', null, p.notes.map(function (n) { return h('p', { className: 'sub' }, n); })) : null,
       h('h2', null, '大家也會搜'), p.sug === null ? h('p', { className: 'sub' }, '查詢中…') : p.sug.length ? h('p', null, p.sug.join('、'), h('span', { className: 'sub' }, '。挑兩三個，寫成小標題或常見問題。')) : h('p', { className: 'sub' }, 'Google 沒有給建議。'),
@@ -200,8 +253,7 @@
   function hotBox(open) {
     var R = kw && kw.recent, se = C.season(today()), rows = R ? R.words.filter(function (x) { return !x.tool; }).filter(function (x, i, a) { return a.findIndex(function (y) { return C.norm(y.w.replace(/紫微斗數/g, '')) === C.norm(x.w.replace(/紫微斗數/g, '')); }) === i; }).map(function (x) { var c = C.covered(x.w, all()); return { w: x.w.replace(/^紫微斗數 (?=流年)/, ''), c: c }; }).slice(0, 7) : [];
     var chart = h('details', null, h('summary', null, '看 Google 現在的排行')); chart.addEventListener('toggle', function () { if (!chart.open || chart.childNodes.length > 1) return; var q = { comparisonItem: [{ keyword: '紫微斗數', geo: 'TW', time: 'today 3-m' }], category: 0, property: '' }; chart.appendChild(h('iframe', { className: 'wd-chart', title: '近 90 天和紫微斗數一起被搜的字', sandbox: 'allow-scripts allow-same-origin allow-popups', referrerpolicy: 'no-referrer', src: 'https://trends.google.com/trends/embed/explore/RELATED_QUERIES?req=' + encodeURIComponent(JSON.stringify(q)) + '&tz=-480&hl=zh-TW' })); });
-    return [fold('hot', '最近大家在搜', [h('ul', null, rows.map(function (x) { return h('li', { className: 'r' }, h('div', null, h('b', null, x.w), h('div', { className: 'sub' }, how(x.c) || '還沒寫')), x.c && x.c.how === '寫過' ? null : h('button', { type: 'button', onClick: function () { start2(x.w); } }, '寫這個')); })), chart, R ? h('p', { className: 'sub' }, '近 90 天和「紫微斗數」一起被搜的字，' + R.date + ' 整理。') : null], open),
-      se.length ? fold('season', '快到的日子', h('ul', null, se.map(function (d) { return h('li', { className: 'r' }, h('div', null, h('b', null, d.name), '，還有 ' + d.days + ' 天', h('div', { className: 'sub' }, '適合寫：' + d.about + '。最好提早幾週上線，Google 才來得及找到。'))); })), open) : null];
+    return [se.length ? fold('season', '快到的日子', h('ul', null, se.map(function (d) { return h('li', { className: 'r' }, h('div', null, h('b', null, d.name), '，還有 ' + d.days + ' 天', h('div', { className: 'sub' }, '適合寫：' + d.about + '。最好提早幾週上線，Google 才來得及找到。'))); })), open) : null, fold('hot', '和「紫微斗數」一起搜的字', [h('ul', null, rows.map(function (x) { return h('li', { className: 'r' }, h('div', null, h('b', null, x.w), h('div', { className: 'sub' }, how(x.c) || '還沒寫')), x.c && x.c.how === '寫過' ? null : h('button', { type: 'button', onClick: function () { start2(x.w); } }, '寫這個')); })), chart, R ? h('p', { className: 'sub' }, '近 90 天和「紫微斗數」一起被搜的字，' + R.date + ' 整理。') : null])];
   }
   function start2(w) { if (!index) return pick('', w); var i = [].concat.apply([], C.series(live()).map(function (s) { return s.items; })).filter(function (x) { return !x.post && x.keyword && C.terms(x.keyword).join() === C.terms(w).join(); })[0]; pick(i ? i.title : '', i ? i.keyword : w); }
   function right() {
@@ -212,8 +264,8 @@
       n = must.length; var row = function (x) { return h('li', { className: 'r' }, h('div', null, x.text, ' ', h('span', { className: 'sub' }, x.src)), x.ok ? null : h('button', { type: 'button', 'aria-label': '去補：' + x.text, onClick: function () { goto(x.id); } }, '去補')); };
       var ov = ix ? C.overlap(a, ix).filter(function (o) { return o.level !== 'low'; }).slice(0, 3) : [];
       out.push(h('section', null, h('p', { className: 'sum', role: 'status' }, idea ? '先看題目' : must.length ? '還有 ' + must.length + ' 項要修' : '該有的都有了'), h('p', { className: 'sub' }, idea ? '寫了內文，就會自動檢查整篇。' : '邊寫會自動更新。'), must.length ? h('ul', null, must.map(row)) : null));
-      var T = [], ht = C.heat(cur.keyword, kw), rc = C.recent(cur.keyword, kw), sh = C.shorter(cur.keyword, kw);
-      if (cur.keyword.trim()) T.push(h('div', { className: 'r' }, rc ? h('span', { className: 'wd-tag hot' }, '近期熱門') : V.heatTag(ht) || h('span', { className: 'wd-tag' }, '熱度'), h('div', null, rc ? '「' + cur.keyword.trim() + '」最近 90 天常被搜。' : ht ? '「' + cur.keyword.trim() + '」' + { hot: '很多人搜。', warm: '有人在搜。', cold: '很少人搜。' }[ht.level] : '「' + cur.keyword.trim() + '」還沒量過，打開下面的圖就知道。', sh && !rc ? h('div', { className: 'sub' }, '單打「' + sh.word + '」的人多很多，標題可以把這個字寫清楚。') : null)), heatNode(cur.keyword.trim()));
+      var T = [];
+      if (cur.keyword.trim()) T.push(heatRow(cur.keyword.trim()), heatNode(cur.keyword.trim()));
       if (!ix) T.push(h('p', { className: 'sub' }, '文章清單讀不到，先不能比對重複。')); else if (ov.length) T.push(h('ul', null, ov.map(function (o) { return h('li', { className: 'r' }, h('span', { className: 'wd-tag ' + (o.level === 'high' ? 'must' : 'should') }, o.level === 'high' ? '重複' : '有點像'), h('div', null, ref(o, ix.posts), h('div', { className: 'sub' }, o.why)), edit(o.slug)); })), h('p', { className: 'sub' }, '回答同一個問題的話，補進那篇通常比另開一篇好。')); else if (cur.title.trim() || cur.keyword.trim()) T.push(h('div', { className: 'r' }, h('span', { className: 'wd-tag ok' }, '沒重複'), h('div', null, '和已上線的文章、草稿都不一樣。')));
       out.push(fold('topic', '題目', T, true));
       if (index && cur.slug && bySlug(cur.slug) && gsc.adv) { var g1 = gsc.adv.rows.filter(function (x) { return x.slug === cur.slug; })[0]; if (g1) out.push(fold('gsc', 'Google 成效' + (gsc.demo ? '（示範）' : ''), [h('p', null, g1.text + '。'), g1.how.length ? h('ul', null, g1.how.map(function (x) { return h('li', { className: 'r' }, x); })) : null, g1.i ? h('p', { className: 'sub' }, '4 週出現 ' + g1.i + ' 次、點擊 ' + g1.c + ' 次、平均第 ' + Math.round(g1.p) + ' 名。') : null], true)); }
@@ -224,8 +276,8 @@
       out = out.concat(hotBox(false));
       if (has(cur) && !(isLive(cur) && !cur.dirty)) out.push(h('p', { style: { marginTop: '18px' } }, h('button', { type: 'button', onClick: remove }, isLive(cur) ? '放棄這次的修改' : cur.remote ? '從這台電腦移除' : '刪掉這份稿')));
     }
-    box.replaceChildren.apply(box, out.filter(Boolean)); box.scrollTop = at; $('dockr').textContent = !on ? '最近熱門' : n ? '提醒（要修 ' + n + '）' : '提醒';
-    $('kwheat').replaceChildren.apply($('kwheat'), cur.keyword.trim() ? [C.recent(cur.keyword, kw) ? h('span', { className: 'wd-tag hot' }, '近期熱門') : V.heatTag(C.heat(cur.keyword, kw))].filter(Boolean) : []);
+    box.replaceChildren.apply(box, out.filter(Boolean)); box.scrollTop = at; $('dockr').textContent = !on ? '快到的日子' : n ? '提醒（要修 ' + n + '）' : '提醒';
+    $('kwheat').replaceChildren.apply($('kwheat'), cur.keyword.trim() ? [hotTag(cur.keyword.trim())].filter(Boolean) : []);
   }
   var charts = {}; function heatNode(k) { return charts[k] || (charts = {}, charts[k] = V.heatChart(k)); }   // 重畫時留著同一張圖，不重新載入
   function remove() { if (!confirm(isLive(cur) ? '只會丟掉這次的修改，網站上的文章不變。要放棄嗎？' : cur.remote ? '只會從這台電腦移除，後台那份草稿還在。要移除嗎？' : '這份稿只在這台電腦，刪掉就找不回來。要刪嗎？')) return; delete DB.docs[cur.id]; open(blank()); }
@@ -239,15 +291,15 @@
   }
   function html(md) { var d = document.createElement('div'); d.appendChild(Doc.toDom(md)); return d; }
   function putLink(l) { var md = '[' + l.title.replace(/([\[\]])/g, '\\$1') + '](' + l.url + ')'; if (rawMode) { rawEl.setRangeText(md, rawEl.selectionStart, rawEl.selectionEnd, 'end'); return changed(); } caret(); document.execCommand('insertHTML', false, html(md).firstChild.innerHTML); changed(); document.body.classList.remove('right'); dock(); }
-  function draw() { left(); start(); grow(); right(); $('count').textContent = cur.body ? Array.from(cur.body.replace(/\]\([^)]*\)/g, '').replace(/[\s#*>\[\]\-]/g, '')).length.toLocaleString() + ' 字' : ''; }
+  function draw() { left(); start(); grow(); right(); bar(); $('count').textContent = cur.body ? Array.from(cur.body.replace(/\]\([^)]*\)/g, '').replace(/[\s#*>\[\]\-]/g, '')).length.toLocaleString() + ' 字' : ''; }
 
   /* ── 查詢 ── */
   function drafted(k) { var n = C.norm(k); return !!n && (Object.keys(DB.docs).some(function (x) { return C.norm(DB.docs[x].keyword) === n; }) || remote.some(function (x) { return x.doc && C.norm(x.doc.keyword) === n; })); }
   function find() {
     var q = $('q').value.trim(), box = $('found'); if (!q) { box.hidden = true; return; } box.hidden = false;
     var ts = C.terms(q), posts = index ? index.posts.filter(function (p) { var t = C.norm([p.title, p.keyword].concat(p.headings || []).join(' ')); return ts.every(function (x) { return t.indexOf(x) >= 0; }); }).slice(0, 4) : [], todo = index ? [].concat.apply([], C.series(live()).map(function (s) { return s.items.filter(function (i) { return !i.post && ts.every(function (x) { return C.norm(i.title + i.keyword).indexOf(x) >= 0; }); }).map(function (i) { return Object.assign({ s: s.name }, i); }); })).slice(0, 3) : [];
-    var t = C.heat(q, kw), rc = C.recent(q, kw), c = index ? C.covered(q, all()) : null, more = h('div', null, h('button', { type: 'button', onClick: function () { sug(q, more); } }, '看大家接著搜什麼'));
-    box.replaceChildren.apply(box, [h('div', { className: 'r', style: { borderTop: '0' } }, rc ? h('span', { className: 'wd-tag hot' }, '近期熱門') : V.heatTag(t), h('div', null, h('b', null, q), h('div', { className: 'sub' }, how(c) || '還沒寫過')), h('button', { type: 'button', onClick: function () { start2(q); } }, '寫這個')),
+    var c = index ? C.covered(q, all()) : null, more = h('div', null, h('button', { type: 'button', onClick: function () { sug(q, more); } }, '看大家接著搜什麼'));
+    box.replaceChildren.apply(box, [h('div', { className: 'r', style: { borderTop: '0' } }, hotTag(q), h('div', null, h('b', null, q), h('div', { className: 'sub' }, how(c) || '還沒寫過')), h('button', { type: 'button', onClick: function () { start2(q); } }, '寫這個')),
       posts.length ? h('ul', null, posts.map(function (p) { return h('li', { className: 'r' }, h('span', { className: 'wd-tag' }, '已上線'), h('div', null, h('a', { href: p.url, target: '_blank', rel: 'noopener' }, p.title)), edit(p.slug)); })) : null, todo.length ? h('ul', null, todo.map(function (i) { return h('li', { className: 'r' }, h('span', { className: 'wd-tag' }, drafted(i.keyword) ? '草稿' : '還沒寫'), h('div', null, i.title, h('div', { className: 'sub' }, i.s + '系列')), h('button', { type: 'button', onClick: function () { pick(i.title, i.keyword); } }, '寫這篇')); })) : null, V.heatChart(q), more].filter(Boolean));
   }
   function how(c) { return !c ? '' : c.post.how ? '有草稿了' : c.how === '寫過' ? '寫過了' : '其他文章提過'; }
