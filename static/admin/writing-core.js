@@ -1,0 +1,350 @@
+/*
+ * 寫作工作台的判斷規則（2026-12-23）。後台編輯畫面和 /admin/desk/ 共用這一份；測試：tools/writing-desk-test.js
+ * 每條規則都標出處：
+ *   Google＝Google 搜尋中心官方文件；規範＝docs/writing-guide.md；教練＝SEO Coach；Threads＝大正指定參考的貼文
+ * Google 明說字數、標題數量、標題順序沒有標準答案，所以這類一律標「規範」，不說成 Google 規定，也不打總分。
+ */
+(function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(); else root.WritingCore = make(); })(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var TOPIC = { love: '感情與婚姻', family: '家庭與親子', career: '工作與財運', basics: '紫微斗數入門', notes: '羊的手札' };
+  var len = function (s) { return Array.from(String(s || '')).length; };
+  var arr = function (v) { return v == null || v === '' ? [] : Array.isArray(v) ? v : [v]; };
+  var norm = function (s) { return String(s || '').toLowerCase().replace(/[\s\u3000「」『』《》〈〉（）()【】,，。．.、：:；;！!？?｜|／/·\-—…~～"'“”‘’#*_>\[\]]/g, ''); };
+  var plain = function (md) { return String(md || '').replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]+>/g, ' ').replace(/[*_`>#]/g, ''); };
+  // 每篇命理文都會有的字，單獨出現不算「同一個題目」
+  var COMMON = /紫微斗數|命理|算命|命盤|怎麼看|怎麼樣|是什麼|意思|代表什麼|代表|什麼|有用嗎|有哪些|介紹|入門|可以|如何|為什麼|一定/g;
+  function terms(k) {   // 「紫微斗數 官祿宮」→［官祿宮］；全是通用字就退回整個詞
+    var ps = String(k || '').split(/[\s　、，,／/與和]+/).map(function (x) { return norm(x).replace(COMMON, ''); }).filter(function (x) { return x.length > 1; });
+    return ps.length ? ps : (norm(k) ? [norm(k)] : []);
+  }
+  var hasAll = function (text, ts) { var t = norm(text); return ts.length > 0 && ts.every(function (x) { return t.indexOf(x) >= 0; }); };
+
+  // 句子型的關鍵字不用一字不差：「為了孩子不離婚」和「為了孩子不能離婚」算有寫到
+  function near(text, ts) {
+    var t = norm(text); return ts.length > 0 && ts.every(function (x) { if (t.indexOf(x) >= 0) return true; if (x.length < 5) return false; var n = 0; for (var i = 0; i < x.length - 1; i++) if (t.indexOf(x.substr(i, 2)) >= 0) n++; return n / (x.length - 1) >= 0.75; });
+  }
+
+  function normalize(d) {
+    d = d || {}; var seo = d.seo || {};
+    return { title: String(d.title || '').trim(), slug: String(d.slug || '').trim(), date: d.date, topics: arr(d.topics), subtopics: arr(d.subtopics), description: String(d.description || '').trim(),
+      quickAnswer: String(d.quickAnswer || '').trim(), image: d.image || '', imageAlt: String(d.imageAlt || '').trim(), tags: arr(d.tags), faq: arr(d.faq).filter(function (x) { return x && typeof x === 'object'; }),
+      furtherReading: arr(d.furtherReading), keyword: String(seo.keyword || d.keyword || '').trim(), body: String(d.body || '') };
+  }
+  var self = function (a, p) { return !!a.slug && p.slug === a.slug; };
+
+  /* ── 逐項檢查 ── level：must 上線前要修／should 建議 */
+  function check(input, index) {
+    var a = normalize(input), out = [], posts = (index && index.posts) || [], others = posts.filter(function (p) { return !self(a, p); });
+    var add = function (level, id, ok, src, good, bad) { out.push({ level: level, id: id, ok: !!ok, src: src, text: ok ? good : bad }); };
+    var body = a.body, text = plain(body), lines = body.split(/\r?\n/), kt = terms(a.keyword);
+    // 欄位
+    add('must', 'title', a.title, 'Google', '有標題', '還沒有標題');
+    add('must', 'slug', /^[a-z0-9]+(-[a-z0-9]+)*$/.test(a.slug), '規範', '網址代稱格式正確', '網址代稱要用小寫英文、數字和 -，例如 how-to-read-wealth-in-chart');
+    add('must', 'topic', a.topics.length === 1 && a.subtopics.length === 1 && String(a.subtopics[0]).indexOf(a.topics[0] + '-') === 0, '規範', '主題和小類對得上', '主題和小類各選 1 個，而且要互相對應');
+    add('must', 'description', a.description, 'Google', '有摘要', '還沒有摘要（Google 搜尋結果和文章開頭會用到）');
+    if (a.title) {
+      var same = others.filter(function (p) { return norm(p.title) === norm(a.title); })[0];
+      add('must', 'title-unique', !same, 'Google', '標題沒有和其他文章重複', same ? '標題和〈' + same.title + '〉一樣，每篇要不同' : '');
+      add('should', 'title-len', len(a.title) <= 32, '規範', '標題長度適中', '標題 ' + len(a.title) + ' 字，建議 32 字以內（Google 沒有字數規定，太長只是會被截斷）');
+      add('should', 'title-hype', !/保證|百分之百|100%|最準|第一名|絕對|驚人|必看/.test(a.title), 'Google', '標題沒有誇大', '標題有誇大的字，Google 建議避免誇飾或聳動');
+    }
+    if (a.description) add('should', 'description-len', len(a.description) >= 60 && len(a.description) <= 160, '規範', '摘要長度適中', '摘要 ' + len(a.description) + ' 字，建議 80～120 字（Google 沒有字數規定）');
+    // 一篇回答一個問題
+    add('should', 'keyword', a.keyword, '規範', '有寫主要關鍵字', '還沒寫主要關鍵字。想清楚客人會打什麼字找到這篇');
+    if (kt.length) {
+      var name = '「' + a.keyword + '」', h2s = lines.filter(function (l) { return /^##\s/.test(l); }).join(' ');
+      add('should', 'kw-title', near(a.title, kt), '規範', '標題有寫到' + name, '標題沒有寫到' + name);
+      add('should', 'kw-open', near(a.description + text.slice(0, 300), kt), '規範', '摘要或開頭有寫到' + name, '摘要和開頭都沒有寫到' + name);
+      if (body.trim()) add('should', 'kw-h2', near(h2s, kt), '規範', '大標題有寫到' + name, '沒有一個大標題寫到' + name + '，自然的話可以放一個');
+      var full = norm(a.keyword), nt = norm(text), cnt = full.length > 1 ? nt.split(full).length - 1 : 0;
+      if (nt.length > 300) add('should', 'stuffing', !(cnt >= 10 && cnt * full.length / nt.length > 0.04), 'Google', '關鍵字沒有塞太多', name + '出現 ' + cnt + ' 次，讀起來會很擠，可以換個說法');
+    }
+    // 內文結構
+    if (body.trim()) {
+      add('must', 'h1', !lines.some(function (l) { return /^#\s/.test(l); }), '規範', '內文沒有用到最大標題', '內文用了 Heading 1，請改成 Heading 2（網站會自動放文章標題）');
+      var n2 = lines.filter(function (l) { return /^##\s/.test(l); }).length;
+      add('should', 'h2', n2 >= 3 && n2 <= 6, '規範', '大標題有 ' + n2 + ' 個', '大標題有 ' + n2 + ' 個，建議 3～6 個（Google 沒有規定數量）');
+      var last = 1, skip = false; lines.forEach(function (l) { var h = l.match(/^(#{2,6})\s/); if (h) { if (h[1].length > last + 1) skip = true; last = h[1].length; } });
+      if (n2) add('should', 'skip', !skip, '規範', '標題層級沒有跳級', '標題有跳級（大標題底下直接用小標題），目錄會亂');
+      var ps = body.split(/\n\s*\n/).map(function (s) { return s.trim(); }).filter(function (s) { return s && !/^(#|[-*] |\d+\.|!\[|>|\||<|---)/.test(s); });
+      var ones = ps.filter(function (s) { return (s.match(/[。！？]/g) || []).length <= 1 && len(plain(s)) < 60; }), longs = ps.filter(function (s) { return len(plain(s)) > 220; });
+      add('should', 'one-line', ones.length <= 2, '規範', '段落沒有太碎', '有 ' + ones.length + ' 段只有一句話，例如「' + plain(ones[0] || '').slice(0, 16) + '…」，可以和前後合併');
+      add('should', 'long', !longs.length, '教練', '沒有太長的段落', '有 ' + longs.length + ' 段太長，例如「' + plain(longs[0] || '').slice(0, 16) + '…」，手機上不好讀，可以拆開');
+      // 連結
+      var links = []; body.replace(/(^|[^!])\[([^\]]*)\]\(([^)\s]+)[^)]*\)/g, function (m, x, t, u) { links.push({ t: t.trim(), u: u }); return m; });
+      var inner = links.filter(function (l) { return /^(https?:\/\/(www\.)?starrygoat\.com)?\/(blog|topics)\//.test(l.u); });
+      add('should', 'inner', inner.length, 'Google', '有連到自己的 ' + inner.length + ' 個頁面', '還沒有連到自己的其他文章，下面有建議可以連的');
+      var old = links.filter(function (l) { return /dazhen-site\.(netlify\.app|pages\.dev)/.test(l.u); });
+      add('must', 'old-url', !old.length, '規範', '連結都是新網址', '有 ' + old.length + ' 個連結是舊網址或預覽網址，要改成 /blog/ 開頭');
+      var vague = links.filter(function (l) { return !l.t || /^(點這裡|按這裡|這裡|這篇|這篇文章|瞭解更多|了解更多|瞭解詳情|了解詳情|連結|網站|看更多)$/.test(l.t); });
+      if (links.length) add('should', 'anchor', !vague.length, 'Google', '連結文字有說清楚要去哪', '連結文字「' + ((vague[0] || {}).t || '（空白）') + '」看不出要去哪，請寫出那篇在講什麼');
+      var gone = inner.map(function (l) { return (l.u.match(/\/blog\/([^/#?]+)/) || [])[1]; }).filter(function (s) { return s && posts.length && !posts.some(function (p) { return p.slug === decodeURIComponent(s); }); });
+      add('must', 'dead', !gone.length, 'Google', '連到的文章都存在', '連到的文章「' + gone[0] + '」不在網站上，會變成壞掉的連結');
+      var noalt = (body.match(/!\[\s*\]\(/g) || []).length;
+      if (/!\[/.test(body)) add('should', 'alt', !noalt, 'Google', '內文圖片都有說明', '有 ' + noalt + ' 張圖沒有寫說明（Alt）');
+      add('must', 'hidden', !/<!--|display\s*:\s*none|visibility\s*:\s*hidden/i.test(body), 'Google', '沒有隱藏文字', '內文有看不見的文字或註解，請拿掉');
+      // 用詞與界線
+      add('must', 'caiku', !/財庫/.test(body + a.description), '規範', '沒有用「財庫」', '用了「財庫」，你的寫法是用田宅宮講存錢');
+      var tw = text.replace(/不一定會/g, ''), wn = 0, w = ['注定', '一定會', '開運', '改運'].filter(function (x) { var n = tw.split(x).length - 1; wn += n; return n; });
+      add('should', 'words', !w.length, '規範', '沒有太絕對的字', '有 ' + wn + ' 處用了「' + w.join('」「') + '」，語氣太滿');
+      if (/自殺|憂鬱/.test(text) || (text.match(/懷孕|生育|疾病|生病|手術|離婚協議|監護權|官司|法律|股票|投資|貸款/g) || []).length >= 3) add('should', 'ymyl', /醫師|醫生|婦產科|身心科|諮商|律師|理財顧問|專業人員|專業的|找專業|1925|1995/.test(text + JSON.stringify(a.faq)), '規範', '談到健康、法律或金錢，有提醒找專業', '談到健康、法律或金錢，請加一句提醒讀者找專業人員');
+    }
+    // 個資：草稿放在公開的 GitHub，這一項一定要擋
+    var pii = (body + JSON.stringify(a.faq) + a.description).match(/09\d{2}[-\s]?\d{3}[-\s]?\d{3}|[\w.+-]+@[\w-]+\.[\w.]+|(?:19|20)\d{2}\s*[年/.-]\s*\d{1,2}\s*[月/.-]\s*\d{1,2}\s*日?\s*[^，。\n]{0,6}(?:時|生|點)|民國\s*\d{2,3}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日/);
+    add('must', 'pii', !pii, '規範', '沒有看到電話、Email 或生辰', '看起來有個人資料「' + (pii ? pii[0].slice(0, 20) : '') + '」。草稿別人也看得到，請先拿掉');
+    var hole = (body + a.description).match(/【[^】\n]{0,30}(?:補|待)[^】\n]{0,30}】/g) || [];
+    add('must', 'hole', !hole.length, '規範', '沒有留空的地方', '還有 ' + hole.length + ' 個地方要你補，第一個是「' + (hole[0] || '') + '」');
+    // 圖片、常見問題
+    add('should', 'cover', a.image, '規範', '有封面', '還沒有封面（分享到 LINE、FB 會沒有圖）');
+    if (a.image) add('should', 'cover-alt', a.imageAlt, 'Google', '封面有說明', '封面還沒寫說明');
+    add('should', 'faq', a.faq.length >= 2 && a.faq.length <= 5, '規範', '常見問題有 ' + a.faq.length + ' 題', a.faq.length ? '常見問題 ' + a.faq.length + ' 題，建議 2～5 題' : '還沒有常見問題，可以放 2～5 題客人真的會問的');
+    if (a.faq.length) {
+      add('must', 'faq-full', a.faq.every(function (x) { return x.q && x.a; }), '規範', '常見問題都有回答', '有常見問題沒寫完');
+      var dup = a.faq.filter(function (x) { return x.q && norm(body).indexOf(norm(x.q)) >= 0; })[0];
+      add('should', 'faq-dup', !dup, '規範', '常見問題沒有和內文重複', '「' + ((dup || {}).q || '') + '」內文也寫了一次，留欄位那份就好');
+    }
+    add('should', 'tags', a.tags.length >= 3 && a.tags.length <= 6, '規範', '標籤有 ' + a.tags.length + ' 個', '標籤 ' + a.tags.length + ' 個，建議 3～6 個');
+    return out;
+  }
+  // 每一項怎麼改，用一句話說
+  var HOW = {"title": "一句話說出讀者的問題，並放進關鍵字。",
+    "slug": "用幾個英文單字，中間用 - 連起來。",
+    "topic": "在「發布資料」選一個最接近的分類。",
+    "description": "寫 2～3 句：先回答標題的問題，再說這篇會講什麼。",
+    "title-unique": "換一個角度，或加上年份、對象。",
+    "title-len": "拿掉形容詞和重複的字，留下關鍵字。",
+    "title-hype": "拿掉誇大的字，直接說這篇在講什麼。",
+    "description-len": "太短就補上這篇的答案，太長就只留重點。",
+    "keyword": "填客人會在 Google 打的字，通常 2～8 個字。",
+    "kw-title": "把關鍵字寫進標題，讀起來通順就好。",
+    "kw-open": "在第一段自然地寫到一次。",
+    "kw-h2": "挑一個大標題，把關鍵字寫進去。讀起來不順就不用。",
+    "stuffing": "標題和開頭的留著，其他幾處改成「它」「這個宮位」，或直接省略。",
+    "h1": "把它改成「大標題」。",
+    "h2": "太少：挑一段的開頭加「大標題」。太多：把相近的兩段合在一起。",
+    "skip": "把選到的標題改成「小標題」。",
+    "one-line": "把選到的這句接到上一段或下一段。想特別強調的，留一兩句沒關係。",
+    "long": "在中間的句號後面按 Enter，拆成兩段。",
+    "inner": "把游標放在提到相關題目的地方，再到「可以連的文章」按「插入」。",
+    "old-url": "選住這個連結，按「連結」，重貼 /blog/ 開頭的網址。",
+    "anchor": "把選到的字改成那篇在講什麼，例如「夫妻宮怎麼看」。",
+    "dead": "換成還在網站上的文章，或把這個連結刪掉。",
+    "alt": "用一句話寫出圖片在畫什麼。這一項要到後台改。",
+    "hidden": "把看不見的那段文字刪掉。",
+    "caiku": "改成「田宅宮」，或直接說「存不存得住錢」。",
+    "words": "改成「比較容易」「傾向」「可以試著」。如果是在引用別人的話，就留著。",
+    "ymyl": "在這一段後面加一句，例如「身體不舒服請先看醫師」。",
+    "pii": "整段刪掉，或改成「一位客人」。",
+    "hole": "換成你的內容。用不到就整段刪掉。",
+    "cover": "放一張橫的圖，分享出去才會有圖。",
+    "cover-alt": "用一句話寫出圖片在畫什麼。",
+    "faq": "放客人真的問過你的問題，每題回答 2～4 句。",
+    "faq-full": "把空著的問題或回答補上，用不到就刪掉那題。",
+    "faq-dup": "把內文裡的那一題刪掉，留常見問題那份。",
+    "tags": "用頓號隔開，寫這篇講到的主題。",
+    "body": "從稿紙開始寫，或把寫好的文章貼上來。"};
+  // 程式判斷不了、要你自己回答的
+  var ASK = [
+    ['這篇有什麼是別人沒寫的？例如你在諮詢裡看到的事。', 'Google、Threads'],
+    ['前兩段有沒有先回答標題的問題？', '教練'],
+    ['讀完之後，讀者還需要再去查別的地方嗎？', 'Google'],
+    ['你希望讀者看完做哪一件事？', '教練']
+  ];
+
+  /* ── 撞題 ── 兩個字一組比對內容，越少見的字組份量越重 */
+  function grams(s) { var t = norm(plain(s)).replace(COMMON, ' '), m = {}; for (var i = 0; i < t.length - 1; i++) { var g = t.substr(i, 2); if (/^[\u4e00-\u9fff]{2}$/.test(g)) m[g] = (m[g] || 0) + 1; } return m; }
+  function docOf(p) { return [p.title, p.title, p.title, p.keyword, p.keyword, p.description, arr(p.tags).join(' '), p.body || p.text].join('\n'); }
+  function model(index) {
+    if (index._m) return index._m;
+    var df = {}, gs = index.posts.map(function (p) { var g = grams(docOf(p)); Object.keys(g).forEach(function (k) { df[k] = (df[k] || 0) + 1; }); return g; });
+    Object.defineProperty(index, '_m', { value: { df: df, gs: gs, n: index.posts.length }, enumerable: false }); return index._m;
+  }
+  function cos(a, b, m) { var s = 0, x = 0, y = 0, w = function (k) { return Math.log((m.n + 1) / ((m.df[k] || 0) + 0.5)); }; Object.keys(a).forEach(function (k) { var v = (1 + Math.log(a[k])) * w(k); x += v * v; if (b[k]) s += v * (1 + Math.log(b[k])) * w(k); }); Object.keys(b).forEach(function (k) { var v = (1 + Math.log(b[k])) * w(k); y += v * v; }); return x && y ? s / Math.sqrt(x * y) : 0; }
+  // 新標題裡的字，有多少已經是那篇在講的（只有標題、還沒寫內文時靠這個）
+  function share(a, p, m) { var g = grams([a.title, a.keyword].join('\n')), t = norm([p.title, p.keyword, arr(p.headings).join(' '), arr(p.faq).join(' ')].join(' ')), s = 0, all = 0; Object.keys(g).forEach(function (k) { var w = Math.log((m.n + 1) / ((m.df[k] || 0) + 0.5)); all += w; if (t.indexOf(k) >= 0) s += w; }); return Object.keys(g).length > 1 && all ? s / all : 0; }
+  // 兩邊的標題或關鍵字都有、而且全站只有一兩篇會用到的詞，例如「復合」
+  function rare(a, p, index) {
+    var head = function (q) { return norm(q.title + ' ' + (q.keyword || '')); }, t = head(p);
+    return Object.keys(grams(a.keyword || a.title)).filter(function (g) { return !/[與的是有在和不你我]|感情|主星|工作|生活|關係/.test(g) && t.indexOf(g) >= 0 && index.posts.filter(function (q) { return !self(a, q) && head(q).indexOf(g) >= 0; }).length <= 2; })[0] || '';
+  }
+  // 門檻用現有 15 篇校準（2026-12-23）：不同題目的文章彼此最高 0.10，照抄同一篇的一段約 0.7
+  var HIGH = 0.4, MID = 0.18, SHARE = 0.5;
+  function overlap(input, index) {
+    var a = normalize(input); if (!index || !index.posts || !(a.title || a.keyword)) return [];
+    var m = model(index), g = grams(docOf(a)), kt = terms(a.keyword);
+    return index.posts.map(function (p, i) {
+      if (self(a, p)) return null;
+      var s = cos(g, m.gs[i], m), pk = terms(p.keyword), why = '';
+      if (a.keyword && norm(a.keyword) === norm(p.keyword)) why = '主要關鍵字一樣';
+      else if (kt.length && pk.length && kt.join() === pk.join()) why = '主要關鍵字幾乎一樣';
+      else if (kt.length && hasAll(p.title, kt)) why = '你的關鍵字已經是這篇的標題';
+      else if (pk.length && hasAll(a.title, pk)) why = '你的標題寫到這篇的主要關鍵字';
+      var q = kt.length ? arr(p.faq).filter(function (x) { return hasAll(x, kt); })[0] : '';
+      if (!why && s >= MID) why = '內容有不少相同的地方';
+      if (!why) { var c = rare(a, p, index); if (c) why = '都在講「' + c + '」'; }
+      if (!why && share(a, p, m) >= SHARE) why = '標題講的事情很接近';
+      var level = /一樣/.test(why) || s >= HIGH ? 'high' : why ? 'mid' : 'low';
+      return { slug: p.slug, url: p.url, title: p.title, score: s, level: level, why: why, faq: q || '' };
+    }).filter(Boolean).sort(function (x, y) { var r = { high: 2, mid: 1, low: 0 }; return r[y.level] - r[x.level] || y.score - x.score; });
+  }
+
+  /* ── 內部連結建議 ── */
+  var linked = function (from, to) { return arr(from.links).indexOf(to) >= 0; };
+  function linkIdeas(input, index) {
+    var a = normalize(input); if (!index || !index.posts) return { out: [], back: [] };
+    var mine = []; a.body.replace(/\]\((?:https?:\/\/(?:www\.)?starrygoat\.com)?\/blog\/([^/)#?\s]+)/g, function (m, s) { mine.push(s); return m; });
+    var ser = seriesOf(a, index).reduce(function (r, s) { return r.concat(s.items.filter(function (i) { return i.post; }).map(function (i) { return i.post.slug; })); }, []);
+    var pill = arr(index.topics).filter(function (t) { return t.slug === a.topics[0]; }).map(function (t) { return t.pillar; })[0];
+    var rank = overlap(a, index).map(function (o) { return { o: o, v: o.score + (ser.indexOf(o.slug) >= 0 ? 0.5 : 0) + (o.slug === pill ? 0.3 : 0), tag: ser.indexOf(o.slug) >= 0 ? '同系列' : o.slug === pill ? '這個主題的總整理' : '內容相關' }; }).sort(function (x, y) { return y.v - x.v; });
+    var by = {}; index.posts.forEach(function (p) { by[p.slug] = p; });
+    var f = function (r) { return { title: r.o.title, url: r.o.url, slug: r.o.slug, tag: r.tag }; }, near = rank.filter(function (r) { return r.v > 0.08; });
+    return { out: near.filter(function (r) { return mine.indexOf(r.o.slug) < 0; }).slice(0, 4).map(f), back: near.filter(function (r) { return !a.slug || !linked(by[r.o.slug], a.slug); }).slice(0, 3).map(f) };
+  }
+
+  /* ── 系列 ── 完成的判斷：指定的文章存在，或有文章的主要關鍵字和這一格一樣 */
+  function findPost(item, index) { return index.posts.filter(function (p) { return (item.slug && p.slug === item.slug) || (item.keyword && norm(p.keyword) === norm(item.keyword)); })[0] || null; }
+  function series(index) {
+    return arr(index.series).map(function (s) {
+      var items = arr(s.items).map(function (i) { return { title: i.title, keyword: i.keyword || '', slug: i.slug || '', due: i.due || '', post: findPost(i, index) }; });
+      return { name: s.name, topic: s.topic, goal: s.goal || '', items: items, done: items.filter(function (i) { return i.post; }).length };
+    });
+  }
+  function seriesOf(input, index) {
+    var a = normalize(input); if (!index || !index.series) return [];
+    return series(index).filter(function (s) { return s.items.some(function (i) { return (a.slug && (i.slug === a.slug || (i.post && i.post.slug === a.slug))) || (a.keyword && norm(i.keyword) === norm(a.keyword)); }); });
+  }
+
+  /* ── 架構缺口 ── */
+  function gaps(index) {
+    var P = index.posts, inbound = function (p) { return P.some(function (q) { return q !== p && linked(q, p.slug); }); };
+    return {
+      topics: arr(index.topics).map(function (t) { return { slug: t.slug, title: t.title, count: P.filter(function (p) { return arr(p.topics).indexOf(t.slug) >= 0; }).length, pillar: t.pillar || '' }; }),
+      noPillar: arr(index.topics).filter(function (t) { return t.slug !== 'notes' && !t.pillar; }),
+      empty: arr(index.subtopics).filter(function (s) { return !P.some(function (p) { return arr(p.subtopics).indexOf(s.slug) >= 0; }); }),
+      noSub: P.filter(function (p) { return !arr(p.subtopics).length; }),
+      orphans: P.filter(function (p) { return !inbound(p); }),
+      dead: [].concat.apply([], P.map(function (p) { return arr(p.links).filter(function (s) { return !P.some(function (q) { return q.slug === s; }); }).map(function (s) { return { from: p, slug: s }; }); }))
+    };
+  }
+  /* ── 關鍵字 ── 判斷寫過沒 */
+  function covered(word, index) {
+    var ts = terms(word); if (!ts.length) return null;
+    var hit = index.posts.filter(function (p) { return hasAll(p.keyword, ts) && ts.join('').length * 2 >= terms(p.keyword).join('').length; })[0]; if (hit) return { how: '寫過', post: hit };
+    var q = index.posts.filter(function (p) { return hasAll(p.title, ts) || arr(p.faq).some(function (x) { return hasAll(x, ts); }) || hasAll(arr(p.headings).join(' '), ts); })[0]; return q ? { how: '提過', post: q } : null;
+  }
+  /* ── 熱門度 ── 數字是 Google 搜尋趨勢的相對熱度，「正緣」＝1；沒量過就回 null，不猜 */
+  function heat(word, kw) {
+    var H = kw && kw.heat; if (!H || !word) return null;
+    if (!H._n) { var m = {}; Object.keys(H.words).forEach(function (k) { m[norm(k)] = { word: k, v: H.words[k] }; }); Object.defineProperty(H, '_n', { value: m, enumerable: false }); }
+    var hit = H._n[norm(word)]; if (!hit) return null;
+    var v = hit.v; return { word: hit.word, v: v, level: v >= 1 ? 'hot' : v >= 0.1 ? 'warm' : 'cold', text: v >= 1 ? '熱門' : v >= 0.1 ? '有人搜' : '很少人搜', mix: arr(H.mix).indexOf(hit.word) >= 0 };
+  }
+  // 「紫微斗數 化忌」→ 單打「化忌」的人更多時，回傳那個短字
+  function shorter(word, kw) { var s = String(word || '').replace(/紫微斗數/g, '').trim(); if (!s || norm(s) === norm(word)) return null; var a = heat(word, kw), b = heat(s, kw); return b && b.v >= 0.1 && (!a || b.v > a.v * 2) ? b : null; }
+  // 下一篇寫什麼：系列還缺的，優先挑「小類還空著」「大家有在搜」「系列快完成」
+  function next(index, kw, today) {
+    var now = today ? new Date(today) : new Date();
+    var words = [].concat.apply([], arr(kw && kw.groups).map(function (g) { return g.words; })), g = gaps(index), out = [], seen = {};
+    series(index).forEach(function (s) {
+      s.items.forEach(function (i) {
+        if (i.post || !i.keyword || seen[norm(i.keyword)]) return; seen[norm(i.keyword)] = 1;
+        var ts = terms(i.keyword), n = words.filter(function (w) { return hasAll(w, ts); }).length, left = s.items.length - s.done, few = (g.topics.filter(function (t) { return t.slug === s.topic; })[0] || {}).count;
+        var why = [], ht = heat(i.keyword, kw), h3 = hot(i.keyword, kw), rc = h3 ? null : recent(i.keyword, kw), days = i.due ? Math.ceil((new Date(i.due) - now) / 864e5) : NaN, soon = days >= 0 && days <= 90;
+        if (soon) why.push('有時間性，最好在 ' + i.due + ' 前上線'); if (h3) { if (h3.better) why.push('大家常搜「' + h3.better.w + '」（近 30 天第 ' + h3.better.rank + ' 名）'); else if (h3.rank) why.push('近 30 天第 ' + h3.rank + ' 名' + (h3.up ? '，還在變多' : '')); } else if (rc) why.push('最近 90 天常被搜'); else if (ht && ht.level !== 'cold') why.push('「' + ht.word + '」' + (ht.level === 'hot' ? '很多人搜' : '有人在搜')); else if (n) why.push('Google 有 ' + n + ' 個相關的搜尋建議'); if (few <= 2) why.push('「' + (TOPIC[s.topic] || '') + '」主題目前只有 ' + few + ' 篇'); if (left <= 2) why.push('寫完系列就只差 ' + (left - 1) + ' 篇');
+        var c = covered(i.keyword, index); if (c) why.push('〈' + c.post.title + '〉' + (c.how === '寫過' ? '已經寫到，先確認角度不同' : '簡短提過'));
+        out.push({ title: i.title, keyword: i.keyword, series: s.name, topic: s.topic, why: why, heat: ht, v: Math.min(n, 6) + (h3 ? { hot: 9, warm: 4, cold: 0 }[(h3.better || h3).level] : rc ? 6 : ht ? { hot: 5, warm: 3, cold: 0 }[ht.level] : 0) + (soon ? 14 : 0) + (few <= 2 ? 4 : 0) + (left <= 2 ? 2 : 0) - (c ? (c.how === '寫過' ? 4 : 1) : 0) });
+      });
+    });
+    return out.sort(function (a, b) { return b.v - a.v; });
+  }
+  /* ── 近 30 天排行 ── keywords.json 的 hot30，第 1 名＝100。每個字都寫明對應哪個題目，不用猜 */
+  function hotRows(kw) { var R = kw && kw.hot30, n = 0; return R ? arr(R.words).map(function (x) { return Object.assign({}, x, { rank: x.hide ? 0 : ++n, level: x.v >= 40 ? 'hot' : x.v >= 10 ? 'warm' : 'cold' }); }) : []; }
+  function hot(word, kw) {   // 這個字的名次；大家更常打別的說法時，放在 better
+    var k = norm(String(word || '').replace(/紫微斗數/g, '')) || norm(word), rows = hotRows(kw), y = (k.match(/^20\d\d/) || [])[0]; if (!k || !rows.length) return null;
+    var me = rows.filter(function (x) { return norm(x.w) === k; })[0], up = rows.filter(function (x) { return x.rank && x !== me && (norm(x.to) === norm(word) || (y && norm(x.w) === y + '運勢')) && x.v > (me ? me.v : 0) * 1.5; })[0];
+    return me || up ? Object.assign({ w: word, rank: 0, level: '' }, me, { better: up || null }) : null;
+  }
+  // 排行＋你寫了沒：live 已上線、draft 有草稿、new 還沒寫
+  function hotList(index, kw) {
+    var items = [].concat.apply([], series(index).map(function (s) { return s.items; }));
+    return hotRows(kw).filter(function (x) { return x.rank; }).map(function (x) {
+      var it = x.to ? items.filter(function (i) { return norm(i.keyword) === norm(x.to); })[0] : null, slug = x.slug || (it && it.post && it.post.slug), p = slug ? index.posts.filter(function (q) { return q.slug === slug && !q.how; })[0] : null;
+      if (!p && !x.slug) p = index.posts.filter(function (q) { return !q.how && x.to && norm(q.keyword) === norm(x.to); })[0];
+      var d = p ? null : index.posts.filter(function (q) { return q.how && x.to && norm(q.keyword) === norm(x.to); })[0];
+      return Object.assign(x, { state: p ? 'live' : d ? 'draft' : 'new', post: p || null, name: p ? p.title : it ? it.title : x.w + '怎麼看', keyword: x.to || x.w });
+    });
+  }
+  /* ── 近期 ── 近 90 天常一起被搜的字（找排盤工具的字不算），還有快到的時節 */
+  function recent(word, kw) { var R = kw && kw.recent; if (!R || !word) return null; var n = norm(word); return arr(R.words).filter(function (x) { return !x.tool && (norm(x.w) === n || norm(x.w.replace(/紫微斗數/g, '')) === n || norm(x.w) === norm('紫微斗數' + word)); })[0] || null; }
+  // 農曆的日子每年不同，用到 2028 年；過期就不會出現
+  var DAYS = [['2027-02-06', '農曆新年', '流年、今年的運勢', 'basics-timing'], ['2027-02-14', '情人節', '感情、夫妻宮、正緣', 'love-romance'], ['2027-03-01', '年後轉職潮', '工作方向、官祿宮', 'career-direction'], ['2027-05-09', '母親節', '父母宮、和家人的界線', 'family-parents'], ['2027-08-08', '七夕和父親節', '正緣、相處、父親', 'love-romance'], ['2027-09-15', '中秋節', '回家、手足', 'family-siblings'], ['2027-09-28', '教師節', '天梁、照顧與付出', 'basics-stars'], ['2027-12-15', '年底', '2028 流年', 'basics-timing'], ['2028-01-26', '農曆新年', '流年、今年的運勢', 'basics-timing'], ['2028-02-14', '情人節', '感情、夫妻宮、正緣', 'love-romance'], ['2028-05-14', '母親節', '父母宮、和家人的界線', 'family-parents'], ['2028-08-26', '七夕', '正緣、相處', 'love-romance'], ['2028-10-03', '中秋節', '回家、手足', 'family-siblings']];
+  function season(today) { var now = today ? new Date(today) : new Date(); return DAYS.map(function (d) { return { date: d[0], name: d[1], about: d[2], sub: d[3], days: Math.ceil((new Date(d[0]) - now) / 864e5) }; }).filter(function (d) { return d.days >= 7 && d.days <= 75; }).slice(0, 3); }
+
+  /* ── 系列裡重複的題目 ── 和已上線的文章重複，或兩格其實是同一題 */
+  function seriesIssues(index) {
+    var out = [], plan = [];
+    series(index).forEach(function (s, si) { s.items.forEach(function (i, ii) {
+      if (i.post) return; var me = { s: si, i: ii, title: i.title, keyword: i.keyword, series: s.name }, c = i.keyword ? covered(i.keyword, index) : null;
+      if (c && c.how === '寫過') out.push(Object.assign({ why: '〈' + c.post.title + '〉寫過了', post: c.post }, me));
+      else { var tw = plan.filter(function (q) { return norm(q.title) === norm(i.title) || (i.keyword && norm(q.keyword) === norm(i.keyword)) || (i.keyword && q.keyword && terms(q.keyword).join() === terms(i.keyword).join()); })[0]; if (tw) out.push(Object.assign({ why: '和「' + tw.series + '」裡的「' + tw.title + '」是同一題' }, me)); }
+      plan.push(me);
+    }); });
+    return out;
+  }
+
+  /* ── 自動填網址代稱和分類 ── 只是先填好，都可以改 */
+  var EN = { 夫妻宮: 'spouse-palace', 官祿宮: 'career-palace', 事業宮: 'career-palace', 父母宮: 'parents-palace', 兄弟宮: 'siblings-palace', 子女宮: 'children-palace', 疾厄宮: 'health-palace', 交友宮: 'friends-palace', 僕役宮: 'friends-palace', 遷移宮: 'travel-palace', 福德宮: 'fortune-palace', 田宅宮: 'property-palace', 財帛宮: 'wealth-palace', 命宮: 'life-palace', 身宮: 'body-palace', 十二宮: 'twelve-palaces', 空宮: 'empty-palace', 四化: 'four-transformations', 化忌: 'hua-ji', 化祿: 'hua-lu', 化權: 'hua-quan', 化科: 'hua-ke', 大限: 'decade-luck', 流年: 'annual-luck', 正緣: 'right-partner', 桃花: 'romance', 復合: 'reconciliation', 分手: 'breakup', 離婚: 'divorce', 結婚: 'marriage', 婚姻: 'marriage', 感情: 'relationship', 界線: 'boundaries', 父母: 'parents', 兄弟姊妹: 'siblings', 手足: 'siblings', 孩子: 'children', 轉職: 'career-change', 創業: 'starting-business', 工作: 'work', 財運: 'wealth', 八字: 'bazi', 算命: 'fortune-telling', 出生時間: 'birth-time', 時辰: 'birth-time', 準嗎: 'accuracy', 命盤: 'birth-chart', 紫微斗數: 'ziwei' };
+  function suggestSlug(input, index, today) {
+    var a = normalize(input), t = a.keyword + ' ' + a.title, y = (t.match(/20\d\d/) || [])[0], used = [], base;
+    Object.keys(EN).sort(function (x, z) { return z.length - x.length; }).forEach(function (k) { if (t.indexOf(k) >= 0) { t = t.split(k).join(' '); if (used.indexOf(EN[k]) < 0) used.push(EN[k]); } });
+    if (used.length > 1) used = used.filter(function (x) { return x !== 'ziwei' && x !== 'birth-chart'; }).slice(0, 2).concat(used.length > 1 && used.every(function (x) { return /ziwei|birth-chart/.test(x); }) ? ['ziwei'] : []);
+    base = (y ? [y] : []).concat(used).join('-'); if (!used.length) base = 'post-' + (today || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
+    if (used.length === 1 && !y) base += '-guide';
+    var s = base, n = 2; while (index && index.posts.some(function (p) { return p.slug === s; })) s = base + '-' + n++; return s;
+  }
+  var GUESS = [['basics-sihua', /四化|化忌|化祿|化權|化科/], ['basics-timing', /大限|流年|運勢/], ['family-siblings', /手足|兄弟姊妹/], ['love-marriage', /結婚|離婚|婚姻/], ['love-romance', /正緣|桃花/], ['family-parents', /父母界線|爸媽|父母的|回家|原生家庭/], ['family-children', /孩子|教養|小孩/], ['love-boundaries', /感情|伴侶|復合|分手|界線/], ['career-direction', /轉職|工作|創業|職場/], ['career-wealth', /財運|存錢|賺錢|金錢/], ['basics-stars', /主星|吉星|煞星|七殺|破軍|貪狼|天梁|太陰|太陽|武曲/], ['basics-palaces', /宮/], ['basics-reading', /命盤|八字|時辰|準嗎|準不準/], ['notes-consulting', /算命|諮詢/]];
+  function guessSub(input, topic) { var a = normalize(input), t = a.keyword + ' ' + a.title, hit = GUESS.filter(function (g) { return g[1].test(t); }).map(function (g) { return g[0]; }); return hit.filter(function (g) { return topic && g.indexOf(topic + '-') === 0; })[0] || hit[0] || ''; }
+
+  /* ── 匯入 ── 貼上整份文章時，把標題、摘要、關鍵字、常見問題分到該放的欄位 */
+  function parseImport(raw, load) {
+    var t = String(raw || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').trim(), d = {}, m = t.match(/^```\w*\n([\s\S]*)\n```$/); if (m) t = m[1].trim();
+    m = t.match(/^---\n([\s\S]*?)\n---(?:\n|$)/); if (m && load) { try { d = load(m[1]) || {}; } catch (e) { d = {}; } if (typeof d !== 'object') d = {}; t = t.slice(m[0].length).trim(); }
+    var a = normalize(d), out = { title: a.title, keyword: a.keyword, description: a.description, slug: a.slug, topics: a.topics, subtopics: a.subtopics, tags: a.tags.map(String), image: a.image, imageAlt: a.imageAlt, faq: a.faq.map(function (x) { return { q: String(x.q || ''), a: String(x.a || '') }; }) };
+    if (!/\n\s*\n/.test(t) && !/^\s*[-*]\s/m.test(t)) t = t.replace(/\n/g, '\n\n');   // 純文字一行一段
+    var L = t.split('\n'), seen = 0, KEY = { 標題: 'title', 文章標題: 'title', 摘要: 'description', 主要關鍵字: 'keyword', 關鍵字: 'keyword', 標籤: 'tags', 網址代稱: 'slug', 內文: '' };
+    for (var i = 0; i < L.length && seen < 14; i++) {
+      if (!L[i].trim()) continue; seen++;
+      var k = L[i].match(/^[#*\s\d.、]*(文章標題|標題|摘要|主要關鍵字|關鍵字|標籤|網址代稱|內文)(?:（[^）]*）)?[*\s]*(?:[：:][*\s]*(.*?))?[*\s]*$/); if (!k || (k[2] === undefined && !/^[#*]/.test(L[i].trim()))) continue;
+      var f = KEY[k[1]], v = (k[2] || '').trim(), j = i; if (!v && f) { while (++j < L.length && !L[j].trim()); v = (L[j] || '').replace(/^[#*\s]+|[*\s]+$/g, ''); }
+      if (f && v && !(f === 'tags' ? out.tags.length : out[f])) out[f] = f === 'tags' ? v.split(/[、,，#\s]+/).filter(Boolean) : v;
+      for (; i <= j && i < L.length; i++) L[i] = ''; i--;
+    }
+    t = L.join('\n').trim();
+    // 常見問題
+    L = t.split('\n'); var s = -1; L.some(function (x, n) { if (/^(#{1,4}\s*|\*\*)?(常見問題|FAQ|Q\s*&\s*A)[^。]{0,12}$/i.test(x.trim())) { s = n; return true; } return false; });
+    if (s >= 0 && !out.faq.length) {
+      var lv = (L[s].match(/^#+/) || [''])[0].length || 2, e = s + 1, qs = [], cur = null; for (; e < L.length; e++) { var hh = L[e].match(/^(#+)\s/); if (hh && hh[1].length <= lv) break; }
+      L.slice(s + 1, e).forEach(function (x) { x = x.trim(); if (!x) return; var q = x.match(/^(?:#{2,5}\s*)(.+)$/) || x.match(/^(?:\d+[.、]\s*)?\*\*(.+?)\*\*$/) || x.match(/^(?:\d+[.、]\s*)?(?:\*\*)?(?:Q\d*|問)\s*[：:.、]\s*(.+)$/i) || x.match(/^\d+[.、]\s*(.+[？?])$/); if (q) { cur = { q: q[1].replace(/\*\*/g, '').replace(/^(?:Q\d*|問)\s*[：:.、]\s*/i, '').trim(), a: '' }; qs.push(cur); } else if (cur) cur.a += (cur.a ? '\n' : '') + x.replace(/^(?:\*\*)?(?:A\d*|答)\s*[：:.、]\s*(?:\*\*)?/i, ''); });
+      if (qs.length && qs.every(function (x) { return x.a; })) { out.faq = qs; L.splice(s, e - s); t = L.join('\n').trim(); }
+    }
+    m = t.match(/^#\s+(.+)\n?/); if (m && (!out.title || norm(m[1]) === norm(out.title))) { out.title = out.title || m[1].replace(/\*\*/g, '').trim(); t = t.slice(m[0].length).trim(); }
+    if (!out.title) { m = t.match(/^([^\n#>*\-!【].{2,38})\n\s*\n/); if (m && !/[。，；…]$/.test(m[1].trim())) { out.title = m[1].trim(); t = t.slice(m[0].length).trim(); } }
+    if (/^#\s/m.test(t)) t = t.replace(/^(#{1,5})(\s)/gm, '#$1$2');   // 內文不用最大標題：整份往下一級
+    out.body = t.replace(/\n{3,}/g, '\n\n'); return out;
+  }
+  // 帶著內容開一篇新的後台草稿（在瀏覽器裡帶過去，按「儲存」前不會送出）
+  // 後台會把半形的 " ' & < > 變成代碼，所以先換成全形；引言的 > 會拿掉，到後台再按一次引言
+  function safe(t) { return String(t || '').replace(/^>\s?/gm, '').replace(/"([^"\n]*)"/g, '「$1」').replace(/"/g, '”').replace(/'/g, '’').replace(/&(?![^()\s]*\))/g, '＆').replace(/</g, '＜').replace(/>/g, '＞'); }
+  function newUrl(title, keyword, more) { more = more || {}; var q = [['title', title], ['seo.keyword', keyword], ['description', more.description], ['body', more.body]].filter(function (x) { return x[1]; }); return '/admin/#/collections/blog/new?' + q.map(function (x) { return x[0] + '=' + encodeURIComponent(safe(x[1])); }).join('&'); }
+  /* ── 給 Muse（或其他 AI）的寫作指示 ── 重點：只能用大正自己發過的內容，不夠就留空給大正補 */
+  function brief(input, index, plan) {
+    var a = normalize(input), ov = overlap(a, index).filter(function (o) { return o.level !== 'low'; }).slice(0, 2), li = linkIdeas(a, index).out.filter(function (l) { return !ov.some(function (o) { return o.slug === l.slug; }); }).slice(0, 3);
+    return ['請用我自己在 Threads 發過的貼文，幫我整理一篇部落格文章的草稿。', '', '題目：' + (a.title || '【先跟我確認題目】'), '主要關鍵字：' + (a.keyword || '【先跟我確認】'),
+      '', '內容怎麼來：', '- 觀點和例子只用我發過的貼文，寫完在草稿外面列出用了哪幾則。', '- 貼文裡沒有的觀點、案例、數字和好評都不要自己編。缺的地方寫【大正補：缺什麼】。', '- 客人的姓名、生辰、職業等看得出是誰的細節都拿掉。',
+      '', '怎麼寫：', '- 用繁體中文，稱呼讀者「你」，自稱「我」。', '- 開頭兩段先回答題目的問題，從讀者的處境說起。', '- 用 3～6 個大標題（##），底下需要才用小標題（###），不要用 #。', '- 每段 2～4 句，不要一句一段。最後一段「整理一下」放 3～5 點重點。', '- 不說「注定」「一定會」，不用「財庫」，不寫開運改運，不判斷疾病、壽命和投資。談到健康、法律或金錢，提醒找專業人員。', '- 關鍵字自然出現就好，不要一直重複。']
+      .concat(plan && plan.heads && plan.heads.length ? ['', '大標題照這個順序，字可以微調：'].concat(plan.heads.map(function (x) { return '## ' + x; })) : [], plan && plan.sug && plan.sug.length ? ['', '大家也會搜這些，內文或常見問題自然回答到 2～3 個，不用全部：'].concat(plan.sug.map(function (x) { return '- ' + x; })) : [], plan && plan.notes && plan.notes.length ? ['', '注意：'].concat(plan.notes.map(function (x) { return '- ' + x; })) : [])
+      .concat(ov.length ? ['', '我已經寫過這些，角度要不同，內文可以連過去：'].concat(ov.map(function (o) { return '- [' + o.title + '](' + o.url + ')'; })) : [], li.length ? ['', '內文請自然連到其中 1～2 篇：'].concat(li.map(function (l) { return '- [' + l.title + '](' + l.url + ')'; })) : [],
+        ['', '最後請用 Markdown 給我：標題（32 字以內）、摘要（80～120 字）、內文、2～5 題常見問題。']).join('\n');
+  }
+  return { TOPIC: TOPIC, ASK: ASK, HOW: HOW, check: check, hot: hot, hotList: hotList, overlap: overlap, linkIdeas: linkIdeas, series: series, seriesOf: seriesOf, gaps: gaps, covered: covered, next: next, newUrl: newUrl, heat: heat, shorter: shorter, brief: brief, recent: recent, season: season, seriesIssues: seriesIssues, suggestSlug: suggestSlug, guessSub: guessSub, parseImport: parseImport, covered: covered, normalize: normalize, norm: norm, terms: terms };
+});
