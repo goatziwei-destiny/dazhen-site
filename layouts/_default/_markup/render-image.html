@@ -1,5 +1,7 @@
 {{- /* 文章內每張圖片自動包成 figure：限制寬度不撐版、延遲載入，Alt 文字顯示為圖片說明 */ -}}
+{{- /* sizes 手機寫 62vw（實際約 90vw）：螢幕很細的手機拿 2 倍圖就夠清楚，不用下載 3 倍的 */ -}}
+{{- $pic := partial "pic.html" (dict "src" .Destination "ws" (slice 480 760 920)) -}}
 <figure>
-  <img src="{{ partial "img.html" (dict "src" .Destination "w" 1200) | safeURL }}" alt="{{ .Text }}" loading="lazy" decoding="async"{{ with .Title }} title="{{ . }}"{{ end }}>
+  <img src="{{ $pic.src | safeURL }}"{{ $pic.attrs }} sizes="(max-width:720px) 62vw, 672px" alt="{{ .Text }}" loading="lazy" decoding="async"{{ with .Title }} title="{{ . }}"{{ end }}>
   {{- with (or .Title .Text) }}<figcaption>{{ . }}</figcaption>{{ end }}
 </figure>

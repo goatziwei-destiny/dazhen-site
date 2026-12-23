@@ -92,7 +92,7 @@ console.log('3. 新版後台資料（_blank）');
   ok(!q(w, '.hero .btns'), '開場 LINE 按鈕清空就不顯示');
   ok(q(w, '.hero-me span').textContent === '我是大正', '頭像旁邊那行用後台的字');
   ok(q(w, '#about .eyebrow').innerHTML === '關於<br>大正', '按 Enter 換行，網頁上也換行');
-  ok(!q(w, '#about .do h4') && qa(w, '#about .do li').length === 6, '小標清空不顯示，清單 6 項都在');
+  ok(!q(w, '#about .do h3') && qa(w, '#about .do li').length === 6, '小標清空不顯示，清單 6 項都在');
   ok(!q(w, '#about .more'), '「更多關於大正」清空不顯示');
   ok(qa(w, '#about .fit > div').length === 1, '可能不適合的人清空，那一欄不顯示');
   ok(!q(w, '#faq .eyebrow') && q(w, '#faq h2').textContent === '問與答' && qa(w, '.faq-item').length === 10, '常見問題 10 題（超過以前的 8 題）都在');

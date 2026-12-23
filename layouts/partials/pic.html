@@ -1,0 +1,29 @@
+{{- /*
+  同一張圖準備幾種寬度，瀏覽器自己挑剛好夠用的（手機不用下載電腦用的大圖）。2026-12-23
+  用法：{{ with partial "pic.html" (dict "src" "/images/uploads/x.png" "ws" (slice 480 760 920)) }}<img src="{{ .src }}"{{ .attrs }} …>{{ end }}
+  回傳 src（最大那張）和 attrs（srcset、width、height；要另外寫 sizes）。
+  每一張都有大小上限（寬度 × 180 位元組，最多約 185 KB）：先用高品質，太大才一級一級往下（最低 40，極少用到）。找不到圖（外部連結等）就原樣回傳。
+  分享預覽圖、結構化資料用的單張圖仍然用 img.html
+*/ -}}
+{{- $src := .src | default "" -}}
+{{- $ws := .ws | default (slice 480 760 920) -}}
+{{- $out := dict "src" $src "attrs" ("" | safeHTMLAttr) -}}
+{{- if hasPrefix $src "/images/" -}}
+  {{- with resources.Get (strings.TrimPrefix "/" $src) -}}
+    {{- if in (slice "image/png" "image/jpeg" "image/webp") .MediaType.Type -}}
+      {{- $orig := . -}}
+      {{- $use := slice -}}
+      {{- range $ws -}}{{- $use = $use | append (cond (gt $orig.Width .) . $orig.Width) -}}{{- end -}}
+      {{- $set := slice -}}{{- $last := "" -}}
+      {{- range $w := uniq $use -}}
+        {{- $pick := "" -}}{{- $cap := cond (gt $w 1050) 190000 (mul $w 180) -}}
+        {{- range $q := slice 80 72 64 56 48 40 -}}
+          {{- if or (not $pick) (gt (len $pick.Content) $cap) -}}{{- $pick = $orig.Resize (printf "%dx webp q%d" $w $q) -}}{{- end -}}
+        {{- end -}}
+        {{- $set = $set | append (printf "%s %dw" $pick.RelPermalink $w) -}}{{- $last = $pick -}}
+      {{- end -}}
+      {{- $out = dict "src" $last.RelPermalink "attrs" (printf ` srcset="%s" width="%d" height="%d"` (delimit $set ", ") $last.Width $last.Height | safeHTMLAttr) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

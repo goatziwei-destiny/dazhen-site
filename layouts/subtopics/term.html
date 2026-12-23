@@ -26,7 +26,7 @@
   {{ partial "blog-sidebar.html" . }}
   <section class="blog-main blog-list">
     <h2 class="sec-h">{{ .Title }}的文章</h2>
-    {{ range (where .Pages "Params.draft" "ne" true).ByDate.Reverse }}{{ partial "post-card.html" . }}{{ else }}<div class="blog-empty"><p>這個小類的文章準備中。</p></div>{{ end }}
+    {{ range $i, $pp := (where .Pages "Params.draft" "ne" true).ByDate.Reverse }}{{ partial "post-card.html" (dict "p" $pp "first" (eq $i 0)) }}{{ else }}<div class="blog-empty"><p>這個小類的文章準備中。</p></div>{{ end }}
   </section>
 </div>
 {{ partial "blog-viewstats.html" . }}
