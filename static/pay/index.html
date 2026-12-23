@@ -86,7 +86,7 @@ p,li,small,.note,.pay-bank,.method-note,.notice-box{text-wrap:pretty}
     <div class="info hide" id="stateNote"></div>
     <form id="payBox" class="hide" method="post" action="/api/pay/start">
       <div class="pm"><label for="pm">選擇付款方式</label><p class="pm-can" id="pmCan"></p><div class="sel"><select id="pm" name="m"></select></div>
-        <fieldset class="bk hide" id="bkBox"><legend>請選擇轉帳銀行</legend><p class="bk-n">若有以下三家銀行，可省手續費 15 元；<br>若無以下三家銀行，不影響付款。</p><div class="bk-r"><label><input type="radio" name="b" value="822"><span>中國信託</span></label><label><input type="radio" name="b" value="013" checked><span>國泰世華</span></label><label><input type="radio" name="b" value="004"><span>台灣銀行</span></label></div></fieldset></div>
+        <fieldset class="bk hide" id="bkBox"><legend>請選擇轉帳銀行</legend><p class="bk-n">若有以下銀行，可省手續費 15 元；<br>若無以下銀行，不影響付款。</p><div class="bk-r"><label><input type="radio" name="b" value="822"><span>中國信託</span></label><label><input type="radio" name="b" value="013" checked><span>國泰世華</span></label><label><input type="radio" name="b" value="004"><span>台灣銀行</span></label></div></fieldset></div>
       <input type="hidden" name="o" id="payO"><input type="hidden" name="t" id="payT">
       <button class="gold" id="btnPay" type="submit"></button>
       <p class="note" id="payNote"></p>
