@@ -47,11 +47,12 @@ export function pick(env, d) {
   const g = k => String(d[k] ?? '');
   return { sandbox: !live(env), no: g('MerTradeNo'), uni: g('TradeNo'), amt: Number(g('TradeAmt')) || 0, st: g('TradeStatus'), type: g('PaymentType'), auth: g('AuthType'), foreign: g('CardBank') === '-',
     at: g('PaymentDay') || g('PayTime') || (/^\d{8}$/.test(g('AuthDay')) ? g('AuthDay').replace(/(....)(..)(..)/, '$1-$2-$3') + ' ' + g('AuthTime').replace(/(..)(..)(..)/, '$1:$2:$3') : ''),
+    ...(g('PaymentType') === '2' && /^\d{6,20}$/.test(g('PayNo')) ? { va: { bank: g('BankType').replace(/\D/g, ''), no: g('PayNo'), exp: g('ExpireDate').replace(/[^\d: -]/g, '') } } : {}),   // 虛擬帳號
     fee: g('DataSource') === 'A' && g('TradeStatus') === '1' && /^\d+(\.\d+)?$/.test(g('TradeFee')) ? Number(g('TradeFee')) : null };
 }
 const text = (s, status = 200) => new Response(s, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
-const back = (origin, o, t, extra) => new Response(null, { status: 303, headers: { Location: origin + '/pay/?' + new URLSearchParams({ o, t, ...extra }), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+const back = (origin, o, t, extra, more) => new Response(null, { status: 303, headers: { Location: origin + '/pay/?' + new URLSearchParams({ o, t, ...extra }), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', ...more } });
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
 async function start(request, env, origin) {
@@ -62,7 +63,7 @@ async function start(request, env, origin) {
   if (!r.ok || !(r.amount > 0)) return back(origin, o, t, { err: '1' });   // 已付清、已取消…：回到付款頁，那一頁會顯示訂單目前的狀況
   const q = new URLSearchParams({ o, t }).toString();
   const info = await seal(env, { MerID: val(env, 'PAYUNI_MER_ID'), MerTradeNo: r.no, TradeAmt: r.amount, Timestamp: Math.floor(Date.now() / 1000), ProdDesc: r.desc, ...(r.email ? { UsrMail: r.email } : {}),
-    ReturnURL: origin + '/api/pay/return?' + q, NotifyURL: origin + '/api/pay/notify', BackURL: origin + '/pay/?' + q, ...(m === 'bank' ? { ExpireDate: r.expire } : {}), [METHOD[m]]: 1 });
+    ReturnURL: origin + '/api/pay/return?' + q, NotifyURL: origin + '/api/pay/notify', BackURL: origin + '/pay/?' + q, ...(m === 'bank' ? { ExpireDate: r.expire, AtmBankType: '013' } : {}), [METHOD[m]]: 1 });
   const fields = { MerID: val(env, 'PAYUNI_MER_ID'), Version: '2.0', EncryptInfo: info, HashInfo: await hashOf(env, info) };
   return new Response('<!DOCTYPE html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>前往付款｜大正命理諮詢</title>' +
     '<body style="font-family:sans-serif;text-align:center;padding:22vh 20px;color:#1b2845;background:#fbf8f3"><p>正在前往統一金流的付款頁…</p><form method="post" action="' + api(env) + 'upp">' +
@@ -96,7 +97,11 @@ async function query(request, env) {
 }
 export async function onRequest({ request, env, params }) {
   const url = new URL(request.url), a = String(params.action || '');
-  if (a === 'return') return back(url.origin, url.searchParams.get('o') || '', url.searchParams.get('t') || '', { back: '1' });
+  if (a === 'return') {   // 選匯款的：把剛拿到的虛擬帳號一起帶回付款頁，馬上看得到（大正 12/23：以前沒接，客人只看到「等待確認」）
+    let va; try { const f = await request.formData(), d = ready(env) && await open(env, String(f.get('EncryptInfo') || ''), f.get('HashInfo')); va = d && d.TradeStatus !== '1' && pick(env, d).va; } catch (e) { va = null; }
+    const o = url.searchParams.get('o') || '';   // 帳號放 cookie、不放網址：放網址的話，別人可以做一個假連結把帳號換掉
+    return back(url.origin, o, url.searchParams.get('t') || '', { back: '1' }, va ? { 'Set-Cookie': 'dzva=' + encodeURIComponent([o, va.bank, va.no, va.exp].join('|')) + '; Path=/pay/; Max-Age=600; Secure; SameSite=Lax' } : {});
+  }
   if (request.method !== 'POST') return text('Method Not Allowed', 405);
   if (a === 'start') return start(request, env, url.origin);
   if (a === 'notify') return notify(request, env);
