@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ if .IsHome }}{{ .Site.Title }}{{ else }}{{ .Title }} — {{ .Site.Title }}{{ end }}</title>
+<title>{{ if .IsHome }}{{ .Site.Title }}{{ else }}{{ with .Params.seoTitle }}{{ . }}{{ else }}{{ .Title }}｜大正命理諮詢{{ end }}{{ end }}</title>
 <meta name="description" content="{{ with .Params.seo }}{{ with .metaDescription }}{{ . }}{{ else }}{{ with $.Description }}{{ . }}{{ else }}{{ $.Site.Params.description }}{{ end }}{{ end }}{{ else }}{{ with .Description }}{{ . }}{{ else }}{{ .Site.Params.description }}{{ end }}{{ end }}">
-<meta property="og:title" content="{{ .Title }}">
+<meta property="og:title" content="{{ .Params.seoTitle | default .Title }}">
 <meta property="og:description" content="{{ with .Params.seo }}{{ with .metaDescription }}{{ . }}{{ else }}{{ with $.Description }}{{ . }}{{ else }}{{ $.Site.Params.description }}{{ end }}{{ end }}{{ else }}{{ with .Description }}{{ . }}{{ else }}{{ .Site.Params.description }}{{ end }}{{ end }}">
 <meta property="og:type" content="{{ if .IsPage }}article{{ else }}website{{ end }}">
 <meta property="og:locale" content="zh_TW">

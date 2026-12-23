@@ -427,3 +427,10 @@
 .sp .hsteps .bx span{text-wrap:balance}
 .sp .refund .card{display:flex;flex-direction:column;justify-content:center;padding:22px 24px}
 .sp .refund .card p{margin-bottom:0;text-wrap:pretty}
+/* 2026-12-23 語音頁：大標題上面那行寫清楚在賣什麼；比較表（樣式在 css/compare.css） */
+.sp .eyebrow.what{font-size:16px;letter-spacing:1.5px}
+.sp .scmp .cp,.sp .fold .cp,.sp .foldx .cp{margin-top:6px}
+.sp .fold .cp-tbl{box-shadow:none}
+/* 建置時先寫好的第一屏：手機、電腦各顯示自己的那一塊 */
+@media(min-width:901px){.pre-m{display:none}}
+@media(max-width:900px){.pre-d{display:none}}

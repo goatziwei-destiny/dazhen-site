@@ -1,0 +1,26 @@
+/* 比較表：/services/ 和 /voice/ 共用（2026-12-23 從 partials/site-app.html 搬出來） */
+/* 比較表（2026-11-26）：電腦是表格（左邊項目、大正兩欄深色字、AI 一欄淡色）；手機每個項目一塊，三種方式往下排 */
+.cp{margin-top:44px}
+.cp-title{font-size:22px;color:var(--navy);margin:0 0 14px;line-height:1.4}
+.cp-tbl{background:#fff;border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:0 12px 30px -24px rgba(27,40,69,.5)}
+.cp-row{display:grid;grid-template-columns:150px repeat(3,minmax(0,1fr));border-top:1px dashed var(--line)}
+.cp-n2 .cp-row{grid-template-columns:150px repeat(2,minmax(0,1fr))}
+.cp-row:first-child{border-top:0}
+.cp-k{padding:16px 18px;font-weight:700;font-size:15px;color:var(--navy);background:#f6f1e6;display:flex;align-items:center}
+.cp-c{padding:16px 18px;font-size:15px;line-height:1.7;color:var(--body);text-wrap:pretty;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.cp-c em{display:none}
+.cp-ai{color:#8b8579;background:#fbfaf7}
+.cp-head .cp-k{background:var(--navy)}
+.cp-head .cp-c{background:var(--navy);color:#fff;padding:16px 18px 14px;text-align:center}
+.cp-head .cp-c b{display:block;font-size:16px}
+.cp-head .cp-c small{display:block;font-size:14px;color:#e3c38f;font-weight:700;margin-top:2px}
+.cp-head .cp-ai{background:#3a4560;color:#cfd4de}.cp-head .cp-ai small{color:#cfd4de;font-weight:400}
+@media(max-width:760px){
+  /* 手機（大正 12/22）：三欄並排，項目名稱獨立一條；原本三種方式往下排要滑三個螢幕，幾乎沒人看得到 */
+  .cp{margin-top:32px}.cp-title{text-align:center}
+  .cp-tbl{margin:0 -6px;border-radius:16px}
+  .cp-row{grid-template-columns:repeat(3,minmax(0,1fr));border-top:0}.cp-n2 .cp-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cp-k{grid-column:1/-1;padding:6px 10px;font-size:14px;justify-content:center;background:#f6f1e6}
+  .cp-c{padding:10px 6px;font-size:14px;line-height:1.55;border-left:1px solid var(--line)}.cp-k + .cp-c{border-left:0}
+  .cp-head .cp-k{display:none}.cp-head .cp-c{padding:11px 4px 9px;border-color:rgba(255,255,255,.16)}.cp-head .cp-c b{font-size:14px;line-height:1.4}.cp-head .cp-c small{font-size:13px}
+}
