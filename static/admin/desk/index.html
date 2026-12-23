@@ -31,6 +31,18 @@ form.find{display:flex;gap:10px;align-items:flex-end}form.find>div{flex:1}form.f
   var link = function (p) { return h('a', { href: p.url, target: '_blank', rel: 'noopener' }, p.title); };
   var card = function () { return h.apply(null, ['section', { className: 'card' }].concat([].slice.call(arguments))); };
   var start = function (t, k) { return h('a', { className: 'wd-btn', href: C.newUrl(t, k) }, '開始寫'); };
+  // 查字：由你的瀏覽器直接問 Google 搜尋建議（Google 不讓機房代問）。
+  // 外部程式關在 sandbox 小框裡跑，沒有 allow-same-origin，所以讀不到後台的登入資料；回來的東西只當文字用。
+  function ask(q) {
+    return new Promise(function (ok, no) {
+      var f = document.createElement('iframe'), t, end = function (fn, v) { clearTimeout(t); window.removeEventListener('message', on); f.remove(); fn(v); };
+      var on = function (e) { if (e.source !== f.contentWindow) return; var w = e.data && e.data.words; if (!Array.isArray(w)) return end(no); end(ok, w.filter(function (x) { return typeof x === 'string' && !/^https?:/.test(x); }).map(function (x) { return x.slice(0, 60); }).slice(0, 15)); };
+      window.addEventListener('message', on); t = setTimeout(function () { end(no); }, 8000);
+      f.setAttribute('sandbox', 'allow-scripts'); f.hidden = true; f.title = '查詢用';
+      f.srcdoc = '<meta name="referrer" content="no-referrer"><script>function cb(d){parent.postMessage({words:d&&d[1]},"*")}<\/script><script src="https://suggestqueries.google.com/complete/search?client=chrome&amp;hl=zh-TW&amp;gl=tw&amp;callback=cb&amp;q=' + encodeURIComponent(q).replace(/'/g, '%27') + '" onerror="parent.postMessage({},\'*\')"><\/script>';
+      document.body.appendChild(f);
+    });
+  }
   var views = {
     next: function () {
       var n = C.next(index, kw).slice(0, 8), g = C.gaps(index), P = [];
@@ -52,7 +64,8 @@ form.find{display:flex;gap:10px;align-items:flex-end}form.find>div{flex:1}form.f
       var f = h('form', { className: 'find' }, h('div', null, h('label', { 'for': 'q' }, '查一個字，看大家接著搜什麼'), inp), h('button', { type: 'submit' }, '查詢'));
       f.addEventListener('submit', function (e) {
         e.preventDefault(); var q = inp.value.trim(); if (!q) { inp.focus(); return; } res.replaceChildren(h('p', null, '查詢中…'));
-        fetch('/api/seo/suggest?q=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (d) { if (!d.ok) throw new Error(d.error); res.replaceChildren(d.words.length ? h('ul', null, d.words.map(row)) : h('p', null, 'Google 沒有給「' + q + '」的建議，換短一點的字試試。')); }).catch(function (e2) { res.replaceChildren(h('p', null, '查不到：' + (/[\u4e00-\u9fff]/.test(e2.message) ? e2.message : '連線有問題，請再試一次') + '。下面存好的清單還是可以用。')); });
+        var more = h('p', null, h('a', { href: 'https://www.google.com/search?hl=zh-TW&gl=tw&q=' + encodeURIComponent(q), target: '_blank', rel: 'noopener noreferrer' }, '看 Google 搜尋結果'), '　', h('a', { href: 'https://trends.google.com/trends/explore?geo=TW&hl=zh-TW&q=' + encodeURIComponent(q), target: '_blank', rel: 'noopener noreferrer' }, '看 Google 搜尋趨勢'));
+        ask(q).then(function (ws) { res.replaceChildren(ws.length ? h('ul', null, ws.map(row)) : h('p', null, 'Google 沒有給「' + q + '」的建議，換短一點的字試試。'), more); }, function () { res.replaceChildren(h('p', null, '現在問不到 Google 的建議。可以點下面直接去 Google 看，存好的清單也還能用。'), more); });
       });
       var draw = function () { list.replaceChildren.apply(list, kw.groups.filter(function (g) { return !topic || g.topic === topic; }).map(function (g) { var ws = only ? g.words.filter(function (w) { return !C.covered(w, index); }) : g.words; return ws.length ? h('details', { open: !!topic }, h('summary', null, g.seed + '（' + ws.length + '）'), h('ul', null, ws.map(row))) : ''; }).filter(Boolean)); };
       var bs = [['', '全部']].concat(Object.keys(C.TOPIC).map(function (k) { return [k, C.TOPIC[k]]; })).map(function (t) { var b = h('button', { type: 'button', 'aria-pressed': String(t[0] === topic), className: t[0] === topic ? 'on' : '', onClick: function () { topic = t[0]; bs.forEach(function (x) { x.className = x === b ? 'on' : ''; x.setAttribute('aria-pressed', String(x === b)); }); draw(); } }, t[1]); return b; });

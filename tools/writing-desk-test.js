@@ -21,13 +21,6 @@ const T = {
   '關鍵字判斷': () => { assert.equal(C.covered('復合儀式有用嗎', index).how, '寫過'); assert.equal(C.covered('紫微斗數 夫妻宮 七殺', index), null); assert.equal(C.covered('紫微斗數 離婚', index).how, '提過'); },
 };
 (async () => {
-  // 關鍵字查詢的中間站
-  const src = fs.readFileSync(path.join(root, 'functions/api/seo/suggest.js'), 'utf8').replace(/export async function/g, 'async function') + '\nmodule.exports={onRequestGet};';
-  const m = { exports: {} }; let asked = 0, reply = () => new Response(JSON.stringify(['q', ['甲', '乙', 3]]));
-  new Function('module', 'fetch', src)(m, async () => { asked++; return reply(); });
-  const call = async (q, h) => { const r = await m.exports.onRequestGet({ request: { url: 'https://x.test/api/seo/suggest?q=' + encodeURIComponent(q), headers: new Headers(h) }, waitUntil() {} }); return [r.status, await r.json()]; }, ok = { 'Sec-Fetch-Site': 'same-origin' };
-  T['查詢只給自己的網站用'] = async () => { assert.equal((await call('夫妻宮', {}))[0], 403); assert.equal((await call('夫妻宮', { Referer: 'https://evil.test/' }))[0], 403); assert.equal(asked, 0); };
-  T['查詢正常、過長、Google 沒回'] = async () => { assert.deepEqual(await call('夫妻宮', ok), [200, { ok: true, words: ['甲', '乙'] }]); assert.equal((await call('', ok))[0], 400); assert.equal((await call('字'.repeat(41), ok))[0], 400); reply = () => new Response('no', { status: 429 }); assert.equal((await call('夫妻宮', ok))[0], 502); };
   let bad = 0; for (const k of Object.keys(T)) { try { await T[k](); console.log('✅ ' + k); } catch (e) { bad++; console.log('❌ ' + k + '：' + e.message.split('\n')[0]); } }
   console.log(bad ? bad + ' 項失敗' : '全部通過'); process.exit(bad ? 1 : 0);
 })();
