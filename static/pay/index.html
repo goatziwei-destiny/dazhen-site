@@ -186,7 +186,7 @@ p,li,small,.note,.pay-bank,.method-note,.notice-box{text-wrap:pretty}
   function showVa() {
     var v = info.va; $('ttl').textContent = '匯款帳號'; show('subT', false); show('payBox', false); show('vaBox', true); show('stateNote', false);
     $('vaBank').textContent = '（' + v.bank + '）' + (BANKS[v.bank] || '銀行代碼 ' + v.bank); $('vaNo').textContent = v.no.replace(/(\d{4})(?=\d)/g, '$1 ');
-    $('vaAmt').textContent = money(info.amount); var e = /^\d+-(\d+)-(\d+)(?: (\d+:\d+))?/.exec(v.exp || ''); $('vaExp').textContent = e ? '請在 ' + Number(e[1]) + ' 月 ' + Number(e[2]) + ' 日' + (e[3] ? ' ' + e[3] : '') + ' 前完成' : '';
+    $('vaAmt').textContent = money(info.amount); var e = /^\d+-(\d+)-(\d+)(?: (\d+:\d+))?/.exec(v.exp || ''); $('vaExp').textContent = info.deadline ? '請在 ' + info.deadline + ' 前完成' : e ? '請在 ' + Number(e[1]) + ' 月 ' + Number(e[2]) + ' 日' + (e[3] ? ' ' + e[3] : '') + ' 前完成' : '';
     $('vaCopy').onclick = function () { copyText(v.no, this, '複製帳號', '✅ 已複製帳號'); };
     $('vaOther').onclick = function () { info.va = null; show('subT', true); render(); };
     if (vaWatch || DEMO) return; vaWatch = true; var last = Date.now();
