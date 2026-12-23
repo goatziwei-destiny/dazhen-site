@@ -17,7 +17,7 @@ for (const [m, k] of [['credit', 'Credit'], ['apple', 'ApplePay'], ['google', 'G
   sent = []; const r = await post('start', form({ o: ID, t: T, m })), h = await r.text(), info = /name="EncryptInfo" value="([^"]+)"/.exec(h)[1], d = open(info);
   assert.equal(r.status, 200); assert.match(h, /action="https:\/\/sandbox-api\.payuni\.com\.tw\/api\/upp"/); assert.match(h, new RegExp('HashInfo" value="' + hash(info)));
   assert.equal(d.TradeAmt, '3600'); assert.equal(d.MerTradeNo, ID + '-ABC'); assert.equal(d.UsrMail, 'a+b@c.d'); assert.equal(d.ProdDesc, '一對一語音諮詢'); assert.equal(d.NotifyURL, O + '/api/pay/notify');
-  assert.deepEqual(['Credit', 'ApplePay', 'GooglePay', 'SamsungPay', 'LinePay', 'ATM'].filter(x => d[x]), [k]); assert.equal(d.ExpireDate, m === 'bank' ? '2026-12-23' : undefined);
+  assert.deepEqual(['Credit', 'ApplePay', 'GooglePay', 'SamsungPay', 'LinePay', 'ATM'].filter(x => d[x]), [k]); assert.equal(d.ExpireDate, m === 'bank' ? '2026-12-23' : undefined); assert.equal(d.AtmBankType, m === 'bank' ? '822' : undefined);
   assert.ok(!h.includes(KEY) && !h.includes(env.PAY_RELAY_SECRET));
 }
 { const u = new URL(sent[0][0]), b = sent[0][1].body; assert.equal(u.searchParams.get('sig'), crypto.createHmac('sha256', env.PAY_RELAY_SECRET).update(u.searchParams.get('ts') + '.' + b).digest('hex')); assert.equal(JSON.parse(b).sandbox, true); }
@@ -40,5 +40,10 @@ i = seal({ Status: 'SUCCESS', ...R(0, { ...Q, TradeStatus: '2', TradeFee: '0', D
 let j = await (await ask({ no: ID + '-ABC' })).json(); assert.equal(j.d.st, '1'); assert.equal(j.d.fee, 101); assert.equal(j.d.foreign, false);
 i = seal(R(0, { ...Q, TradeStatus: '1', TradeFee: '0', DataSource: 'B' })); uniReply = { EncryptInfo: i, HashInfo: hash(i) }; j = await (await ask({ no: ID + '-ABC' })).json(); assert.equal(j.d.fee, null);   // 資料還沒齊：手續費先不記
 uniReply = { Status: 'TRADE04001' }; j = await (await ask({ no: 'x' })).json(); assert.equal(j.ok, false);
-r = await post('return?o=' + ID + '&t=' + T, form({ EncryptInfo: 'x' })); assert.equal(r.status, 303); assert.match(r.headers.get('Location'), /back=1/);
+r = await post('return?o=' + ID + '&t=' + T, form({ EncryptInfo: 'x' })); assert.equal(r.status, 303); assert.match(r.headers.get('Location'), /back=1$/);
+{ const A = { MerID: 'ABC', MerTradeNo: ID + '-ABC', TradeNo: '1', TradeAmt: '3600', TradeStatus: '0', PaymentType: '2', BankType: '822', PayNo: '0123456789012345', ExpireDate: '2026-12-24 23:59:59' }, e = seal(A);   // 虛擬帳號：帶回付款頁，也轉給預約系統
+  r = await post('return?o=' + ID + '&t=' + T, form({ EncryptInfo: e, HashInfo: hash(e) })); assert.equal(decodeURIComponent(r.headers.get('Set-Cookie').split(';')[0]), 'dzva=' + ID + '|822|0123456789012345|2026-12-24 23:59:59'); assert.ok(!r.headers.get('Location').includes('0123'));
+  r = await post('return?o=' + ID + '&t=' + T, form({ EncryptInfo: e, HashInfo: 'F'.repeat(64) })); assert.equal(r.headers.get('Set-Cookie'), null);   // 假的帳號不收
+  gasReply = { ok: true }; sent = []; await post('notify', form({ EncryptInfo: e, HashInfo: hash(e) })); assert.deepEqual(JSON.parse(sent[0][1].body).d.va, { bank: '822', no: '0123456789012345', exp: '2026-12-24 23:59:59' });
+  const c = seal(N); r = await post('return?o=' + ID + '&t=' + T, form({ EncryptInfo: c, HashInfo: hash(c) })); assert.equal(r.headers.get('Set-Cookie'), null); }
 console.log('全部通過');
