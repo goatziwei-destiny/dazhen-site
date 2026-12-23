@@ -159,4 +159,5 @@ async function prerenderSales(target) {
   for (const t of SALES_TARGETS) {
     try { await prerenderSales(t); } catch (e) { console.warn('[prerender] ' + t.label + '發生未預期的錯誤，保留原檔：' + e.message); }
   }
+  await require('./subset-fonts.js')();   // 文章頁的圓體只下載用到的字
 })();
