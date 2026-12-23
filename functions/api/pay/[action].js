@@ -10,6 +10,7 @@
 // 規格：https://docs.payuni.com.tw/web/#/7/34（付款頁 2.0）、#/7/164（交易查詢 2.0）
 const GAS = 'https://script.google.com/macros/s/AKfycbx3aDlFDBayTKgvGtQMrWrpDMx3WuU5Yd3Uh4c6BJK5kmKpZnBsXH7fK97yrkQkgx9fkQ/exec';
 const METHOD = { credit: 'Credit', apple: 'ApplePay', google: 'GooglePay', samsung: 'SamsungPay', line: 'LinePay', bank: 'ATM' };
+const BANKS = ['822', '013', '004'];   // 統一金流虛擬帳號只有這三家（docs.payuni.com.tw/web/#/7/50）
 const enc = new TextEncoder(), dec = new TextDecoder();
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const unhex = s => { if (!/^([0-9a-f]{2})+$/i.test(s)) throw new Error('hex'); return Uint8Array.from(s.match(/../g), x => parseInt(x, 16)); };
@@ -63,7 +64,7 @@ async function start(request, env, origin) {
   if (!r.ok || !(r.amount > 0)) return back(origin, o, t, { err: '1' });   // 已付清、已取消…：回到付款頁，那一頁會顯示訂單目前的狀況
   const q = new URLSearchParams({ o, t }).toString();
   const info = await seal(env, { MerID: val(env, 'PAYUNI_MER_ID'), MerTradeNo: r.no, TradeAmt: r.amount, Timestamp: Math.floor(Date.now() / 1000), ProdDesc: r.desc, ...(r.email ? { UsrMail: r.email } : {}),
-    ReturnURL: origin + '/api/pay/return?' + q, NotifyURL: origin + '/api/pay/notify', BackURL: origin + '/pay/?' + q, ...(m === 'bank' ? { ExpireDate: r.expire, AtmBankType: '013' } : {}), [METHOD[m]]: 1 });
+    ReturnURL: origin + '/api/pay/return?' + q, NotifyURL: origin + '/api/pay/notify', BackURL: origin + '/pay/?' + q, ...(m === 'bank' ? { ExpireDate: r.expire, AtmBankType: BANKS.includes(f.get('b')) ? f.get('b') : '013' } : {}), [METHOD[m]]: 1 });
   const fields = { MerID: val(env, 'PAYUNI_MER_ID'), Version: '2.0', EncryptInfo: info, HashInfo: await hashOf(env, info) };
   return new Response('<!DOCTYPE html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>前往付款｜大正命理諮詢</title>' +
     '<body style="font-family:sans-serif;text-align:center;padding:22vh 20px;color:#1b2845;background:#fbf8f3"><p>正在前往統一金流的付款頁…</p><form method="post" action="' + api(env) + 'upp">' +

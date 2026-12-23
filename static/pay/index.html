@@ -57,8 +57,11 @@ button:disabled{opacity:.55;cursor:default}
 /* 虛擬帳號（12/23）：帳號和金額要一眼看到、一按就複製 */
 .va{border:1.5px solid #c99a3f;border-radius:14px;padding:16px 14px;text-align:center;margin:0 0 12px}.va small{display:block;font-size:14px;color:var(--muted)}
 .va-bank{font-weight:700;font-size:17px;margin:0}.va-no{font-size:clamp(20px,6.4vw,26px);font-weight:700;color:var(--ink);letter-spacing:.04em;margin:2px 0 10px;line-height:1.4;white-space:nowrap;font-variant-numeric:tabular-nums}
-.va-tip{margin:10px 0 0;font-size:14.5px;color:#7a5a1a}
 .va-amt{border-top:1px solid var(--line);margin:14px 0 0;padding:12px 0 0;font-size:15.5px}.va-amt b{font-size:19px}
+.bk{border:0;padding:0;margin:14px 0 16px;min-width:0}.bk legend{font-weight:700;color:var(--ink);font-size:16px;padding:0;margin:0 0 6px}
+.bk-r{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.bk-r label{position:relative;margin:0;font-size:16px;font-weight:700;text-align:center;cursor:pointer}
+.bk-r input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}.bk-r span{display:block;border:1.5px solid var(--line);border-radius:12px;padding:11px 2px;background:#fff;color:var(--ink)}
+.bk-r input:checked+span{border-color:var(--ink);background:var(--ink);color:#fff}.bk-r input:focus-visible+span{outline:3px solid rgba(204,136,84,.45);outline-offset:2px}
 .txtbtn{background:none;border:0;color:var(--ink);text-decoration:underline;text-underline-offset:4px;font-size:15px;font-weight:400;padding:10px;margin:4px auto 0;display:block;width:auto}
 .demo{background:#8f3a4a;color:#fff;border-radius:12px;padding:10px 14px;font-size:13.5px;margin:0 0 14px}
 /* 文字排版規則：避頭尾（標點不在行首）、中文詞語不拆開、中英數字自動留間距、標題與短說明平均斷行、段落避免句尾孤字 */
@@ -81,14 +84,14 @@ p,li,small,.note,.pay-bank,.method-note,.notice-box{text-wrap:pretty}
     <div class="sum" id="sum"></div>
     <div class="info hide" id="stateNote"></div>
     <form id="payBox" class="hide" method="post" action="/api/pay/start">
-      <div class="pm"><label for="pm">選擇付款方式</label><p class="pm-can" id="pmCan"></p><div class="sel"><select id="pm" name="m"></select></div></div>
+      <div class="pm"><label for="pm">選擇付款方式</label><p class="pm-can" id="pmCan"></p><div class="sel"><select id="pm" name="m"></select></div>
+        <fieldset class="bk hide" id="bkBox"><legend>想轉到哪家銀行？</legend><div class="bk-r"><label><input type="radio" name="b" value="822"><span>中國信託</span></label><label><input type="radio" name="b" value="013" checked><span>國泰世華</span></label><label><input type="radio" name="b" value="004"><span>台灣銀行</span></label></div></fieldset></div>
       <input type="hidden" name="o" id="payO"><input type="hidden" name="t" id="payT">
       <button class="gold" id="btnPay" type="submit"></button>
       <p class="note" id="payNote"></p>
     </form>
     <div id="vaBox" class="hide">
       <div class="va"><small>請匯款到這個帳號</small><p class="va-bank" id="vaBank"></p><p class="va-no" id="vaNo"></p><button type="button" class="gold" id="vaCopy">複製帳號</button>
-        <p class="va-tip" id="vaTip">用國泰世華轉帳，免付 15 元跨行手續費</p>
         <p class="va-amt">金額 <b id="vaAmt"></b><small id="vaExp"></small></p></div>
       <p class="note">手機網銀、網路銀行、ATM 都可以轉。這組帳號只給這張訂單用，金額要一樣。匯款後系統會自動確認，並寄 Email 通知你，不用回報末五碼。</p>
       <button type="button" class="txtbtn" id="vaOther">改用其他付款方式</button>
@@ -164,17 +167,17 @@ p,li,small,.note,.pay-bank,.method-note,.notice-box{text-wrap:pretty}
 
   // ── 線上付款（統一金流）── 後端回 payOnline（可用的方式）才會出現；沒開之前正式網址完全照原本的「回報匯款」
   var DEMO = qs.get('demo') === '1' && /(^|\.)dazhen-site\.pages\.dev$/.test(location.hostname) && location.hostname !== 'dazhen-site.pages.dev';
-  var METHODS = { credit: '信用卡（國內、國外）', apple: 'Apple Pay', google: 'Google Pay', samsung: 'Samsung Pay', line: 'LINE Pay', bank: '匯款（ATM、網路銀行）' };
+  var METHODS = { bank: '匯款（ATM、網路銀行）', credit: '信用卡（國內、國外）', apple: 'Apple Pay', google: 'Google Pay', samsung: 'Samsung Pay', line: 'LINE Pay' };   // 這裡的順序＝選單順序，第一個是預設（大正 12/23：手續費最低的匯款放最前面）
   function payChoice() {
-    var list = (info.payOnline || []).filter(function (k) { return METHODS[k]; });
+    var list = Object.keys(METHODS).filter(function (k) { return (info.payOnline || []).indexOf(k) >= 0; });
     $('ttl').textContent = '付款'; $('subT').innerHTML = '付款完成後，<span style="white-space:nowrap">會收到預約成功通知。</span>'; document.title = '付款｜大正命理諮詢';
     show('payBox', true); show('bankBox', false); show('formBox', false); $('payO').value = O; $('payT').value = T;
     $('pmCan').innerHTML = '可以用：' + list.map(function (k) { return '<span>' + METHODS[k].replace(/（.*/, '') + '</span>'; }).join('、');
     $('pm').innerHTML = list.map(function (k) { return '<option value="' + k + '">' + METHODS[k] + '</option>'; }).join('');
     function sync() {
-      var bank = $('pm').value === 'bank'; $('btnPay').disabled = false;
+      var bank = $('pm').value === 'bank'; $('btnPay').disabled = false; show('bkBox', bank);
       $('btnPay').textContent = (bank ? '取得匯款帳號 ' : '前往付款 ') + money(info.amount);
-      $('payNote').textContent = bank ? '會給你一組國泰世華的帳號，任何銀行都可以轉。用國泰世華轉帳，可以省下 15 元跨行手續費。' : '會前往統一金流的安全付款頁，卡號不會經過我們的網站。';
+      $('payNote').textContent = bank ? '不管你用哪家銀行，都可以轉到這三家。匯款後系統會自動確認，不用回報末五碼。' : '會前往統一金流的安全付款頁，卡號不會經過我們的網站。';
     }
     $('pm').onchange = sync; sync();
     $('payBox').onsubmit = function (e) {
@@ -188,7 +191,7 @@ p,li,small,.note,.pay-bank,.method-note,.notice-box{text-wrap:pretty}
   function showVa() {
     var v = info.va; $('ttl').textContent = '匯款帳號'; show('subT', false); show('payBox', false); show('vaBox', true); show('stateNote', false);
     $('vaBank').textContent = '（' + v.bank + '）' + (BANKS[v.bank] || '銀行代碼 ' + v.bank); $('vaNo').textContent = v.no.replace(/(\d{4})(?=\d)/g, '$1 ');
-    $('vaAmt').textContent = money(info.amount); show('vaTip', v.bank === '013'); var e = /^\d+-(\d+)-(\d+)(?: (\d+:\d+))?/.exec(v.exp || ''); $('vaExp').textContent = info.deadline ? '請在 ' + info.deadline + ' 前完成' : e ? '請在 ' + Number(e[1]) + ' 月 ' + Number(e[2]) + ' 日' + (e[3] ? ' ' + e[3] : '') + ' 前完成' : '';
+    $('vaAmt').textContent = money(info.amount); var e = /^\d+-(\d+)-(\d+)(?: (\d+:\d+))?/.exec(v.exp || ''); $('vaExp').textContent = info.deadline ? '請在 ' + info.deadline + ' 前完成' : e ? '請在 ' + Number(e[1]) + ' 月 ' + Number(e[2]) + ' 日' + (e[3] ? ' ' + e[3] : '') + ' 前完成' : '';
     $('vaCopy').onclick = function () { copyText(v.no, this, '複製帳號', '✅ 已複製帳號'); };
     $('vaOther').onclick = function () { info.va = null; show('subT', true); render(); };
     if (vaWatch || DEMO) return; vaWatch = true; var last = Date.now();
