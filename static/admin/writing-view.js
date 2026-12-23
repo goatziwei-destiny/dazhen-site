@@ -104,7 +104,7 @@
     var index = null, kw = null, tab = o.tab || 'check', checked = '', st = document.createElement('style'); st.textContent = CSS; document.head.insertBefore(st, document.head.firstChild);
     var sel = h('select', { 'aria-label': '工作台功能' }, TABS.map(function (t) { return h('option', { value: t[0] }, t[1]); })), body = h('div', { className: 'wd-body' });
     var close = h('button', { type: 'button', onClick: function () { show(false); btn.focus(); } }, '收起'), box = h('aside', { className: 'wd wd-panel', 'aria-label': '寫作工作台', hidden: true }, h('div', { className: 'wd-head' }, sel, close), body);
-    var btn = h('button', { type: 'button', className: 'wd-open', onClick: function () { show(true); sel.focus(); } }, '寫作工作台'), wrap = h('div', { className: 'wd' }, btn);
+    var btn = h('button', { type: 'button', className: 'wd-open', onClick: function () { if (o.home && o.home()) { location.href = '/admin/desk/'; return; } show(true); sel.focus(); } }, '寫作工作台'), wrap = h('div', { className: 'wd' }, btn);
     document.body.appendChild(wrap); document.body.appendChild(box);
     box.addEventListener('keydown', function (e) { if (e.key === 'Escape') { show(false); btn.focus(); } });
     var put = function () { body.replaceChildren.apply(body, [].concat.apply([], arguments).filter(Boolean)); body.scrollTop = 0; };
@@ -167,5 +167,5 @@
       }
     };
   }
-  window.WritingView = { CSS: CSS, el: el, panel: panel, copy: copy, load: load };
+  window.WritingView = { CSS: CSS, el: el, panel: panel, copy: copy, load: load, loadKw: loadKw, ask: ask, trends: trends, heatTag: heatTag, heatChart: heatChart, more: more };
 })();

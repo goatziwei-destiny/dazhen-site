@@ -3,58 +3,45 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>寫作工作台｜大正命理諮詢</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f5f3ef;color:#1b2845;font:16px/1.7 "PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
-header{background:#1b2845;color:#fff;padding:10px 20px}header .in{display:flex;align-items:center;justify-content:space-between;gap:12px}
-header h1{font-size:19px;margin:0}header a{color:#fff;padding:8px 0}
-main{max-width:760px;margin:0 auto;padding:24px 20px 110px}
-@media(min-width:1000px){body.side main{margin-left:max(0px,calc((100vw - 390px - 760px)/2 - 10px));max-width:min(760px,calc(100vw - 440px))}}
-main label{display:block;font-weight:700;margin:16px 0 4px}main .wd-sub{font-weight:400}
-main input,main textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid #9aa0aa;border-radius:8px;background:#fff;color:inherit}main textarea{resize:vertical;display:block}
-#title{font-size:20px;font-weight:700}#description{min-height:76px}#body{min-height:46vh;line-height:1.9;padding:14px 16px}
-.tools{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}.act{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 6px}
-main details{margin-top:18px}main ol{margin:0;padding-left:1.4em}main ol li{padding:3px 0}
-</style>
+<link rel="stylesheet" href="/admin/desk/desk.css">
 </head>
 <body>
-<header><div class="in"><h1>寫作工作台</h1><a href="/admin/">到後台</a></div></header>
-<main class="wd">
-<label for="title">標題</label><input id="title" autocomplete="off">
-<label for="keyword">主要關鍵字 <span class="wd-sub">客人會打什麼字找到這篇</span></label><input id="keyword" autocomplete="off">
-<label for="description">摘要 <span class="wd-sub">2～3 句話回答標題的問題</span></label><textarea id="description"></textarea>
-<label for="body">內文</label>
-<div class="tools"><button type="button" data-in="## ">大標題</button><button type="button" data-in="### ">小標題</button><button type="button" data-in="**">粗體</button><button type="button" data-in="- ">列點</button></div>
-<textarea id="body" aria-describedby="saved"></textarea>
-<div class="act"><button type="button" class="main" id="run">一鍵檢查</button><button type="button" id="send">帶到後台</button><button type="button" id="clear">清空</button></div>
-<p class="wd-sub" id="saved" role="status">寫的內容會自動留在這台電腦的瀏覽器，不會送出去。</p>
-<details><summary>請 Muse 先寫草稿</summary><ol><li>先填上面的標題和關鍵字。</li><li><button type="button" id="brief">複製給 Muse 的指示</button></li><li>貼給 Muse。它只能用你發過的貼文，缺的地方會寫【大正補】。</li><li>把寫好的內文貼回上面，補完你的觀點，再按「一鍵檢查」。</li></ol></details>
-</main>
-<script src="/admin/writing-core.js"></script><script src="/admin/writing-view.js"></script>
-<script>
-(function () {
-  'use strict';
-  var C = window.WritingCore, V = window.WritingView, $ = function (id) { return document.getElementById(id); }, F = ['title', 'keyword', 'description', 'body'], KEY = 'dazhen-writing-draft', note = $('saved');
-  try { var old = JSON.parse(localStorage.getItem(KEY) || '{}'); F.forEach(function (f) { $(f).value = typeof old[f] === 'string' ? old[f] : ''; }); } catch (e) { /* 沒有舊稿 */ }
-  var get = function () { return { title: $('title').value.trim(), description: $('description').value.trim(), body: $('body').value, seo: { keyword: $('keyword').value.trim() } }; };
-  var save = function () { var o = {}; F.forEach(function (f) { o[f] = $(f).value; }); try { localStorage.setItem(KEY, JSON.stringify(o)); note.textContent = '已留在這台電腦的瀏覽器，還沒存進後台。'; } catch (e) { note.textContent = '這個瀏覽器不能自動保留，離開前請先帶到後台。'; } P.touch(get()); };
-  // 標題層級、封面、分類、常見問題在後台才填，這裡先不列
-  var P = V.panel({ tab: 'next', label: '工作台', skip: ['slug', 'topic', 'cover', 'cover-alt', 'faq', 'faq-full', 'faq-dup', 'tags'], get: get,
-    onShow: function (on) { document.body.classList.toggle('side', on); },
-    go: function (f, x) { var t = $(f) || $('body'); if (window.innerWidth < 1000) P.show(false); t.focus(); t.scrollIntoView({ block: 'center' }); if (f === 'body' && x && x.id === 'hole') { var m = t.value.search(/【[^】\n]*(?:補|待)/); if (m >= 0) t.setSelectionRange(m, t.value.indexOf('】', m) + 1); } },
-    pick: function (t, k) { if (($('title').value || $('body').value) && !confirm('要把標題和關鍵字換成「' + t + '」嗎？內文會留著。')) return; $('title').value = t; $('keyword').value = k; save(); P.show(window.innerWidth >= 1000, 'check', true); $('title').focus(); } });
-  P.label('工作台');
-  F.forEach(function (f) { $(f).addEventListener('input', save); });
-  $('run').addEventListener('click', function () { P.show(true, 'check', true); });
-  $('brief').addEventListener('click', function (e) { V.copy(C.brief(get(), P.index()), e, '已複製，貼給 Muse'); });
-  $('send').addEventListener('click', function () { var a = get(); if (!a.title && !a.body) { $('title').focus(); return; } location.href = C.newUrl(a.title, a.seo.keyword, { description: a.description, body: a.body }); });
-  $('clear').addEventListener('click', function () { if (!confirm('要清空這裡寫的內容嗎？清掉就找不回來。')) return; F.forEach(function (f) { $(f).value = ''; }); save(); note.textContent = '已清空。'; });
-  document.querySelectorAll('[data-in]').forEach(function (b) { b.addEventListener('click', function () {
-    var t = $('body'), m = b.dataset.in, s = t.selectionStart, e = t.selectionEnd, v = t.value;
-    if (m === '**') { t.setRangeText('**' + v.slice(s, e) + '**', s, e, 'end'); if (s === e) t.setSelectionRange(s + 2, s + 2); }
-    else { var ls = v.lastIndexOf('\n', s - 1) + 1; t.setRangeText(m, ls, ls, 'end'); t.setSelectionRange(e + m.length, e + m.length); }
-    t.focus(); save(); }); });
-  if (window.innerWidth >= 1000) P.show(true, $('title').value ? 'check' : 'next');
-})();
-</script>
+<header class="top">
+  <h1>寫作工作台</h1>
+  <form id="find" role="search"><input id="q" type="search" maxlength="40" autocomplete="off" placeholder="查題目或關鍵字，例如：夫妻宮" aria-label="查題目或關鍵字"><div id="found" hidden></div></form>
+  <button type="button" id="import">匯入文章</button>
+  <button type="button" id="save" class="go">存成草稿</button>
+</header>
+<div class="cols">
+  <nav id="left" aria-label="我的文章"></nav>
+  <main>
+    <article class="paper">
+      <label class="sr" for="title">標題</label><textarea id="title" rows="1" placeholder="標題"></textarea>
+      <div class="kwline"><label for="keyword">主要關鍵字</label><input id="keyword" autocomplete="off" placeholder="客人會打什麼字找到這篇"><span id="kwheat"></span></div>
+      <div class="bar" role="toolbar" aria-label="排版"><button type="button" data-c="h2">大標題</button><button type="button" data-c="h3">小標題</button><button type="button" data-c="b">粗體</button><button type="button" data-c="ul">列點</button><button type="button" data-c="q">引言</button><button type="button" data-c="a">連結</button><span id="count"></span></div>
+      <div id="start"></div>
+      <div id="body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="內文" data-ph="從這裡開始寫，或把寫好的文章貼上來"></div>
+      <textarea id="raw" hidden aria-label="內文（純文字）"></textarea>
+      <p id="rawnote" class="sub" hidden>這篇有比較特別的格式，所以用純文字顯示，免得弄丟內容。</p>
+    </article>
+    <details id="meta" class="meta"><summary>發布資料 <span id="metasum" class="sub"></span></summary>
+      <div class="f"><label for="description">摘要</label><textarea id="description" rows="3"></textarea><p class="sub">80～120 字，直接回答標題的問題。會出現在 Google 和文章開頭。</p></div>
+      <div class="two"><div class="f"><label for="sub">分類</label><select id="sub"></select></div><div class="f"><label for="slug">網址代稱</label><input id="slug" autocomplete="off" spellcheck="false"><p class="sub">先幫你填好，發布後不要改。</p></div></div>
+      <div class="f"><label for="tags">標籤</label><input id="tags" autocomplete="off" placeholder="用頓號隔開，3～6 個"></div>
+      <div class="two"><div class="f"><label for="cover">封面</label><input id="cover" type="file" accept="image/*"><div id="coverbox"></div></div><div class="f"><label for="imageAlt">封面說明</label><input id="imageAlt" autocomplete="off" placeholder="圖片在畫什麼"></div></div>
+      <div class="f"><span class="lab" id="faqlab">常見問題</span><div id="faq"></div><button type="button" id="addfaq">加一題</button></div>
+    </details>
+    <p id="state" class="sub" role="status"></p>
+  </main>
+  <aside id="right" aria-label="提醒"></aside>
+</div>
+<footer class="dock"><button type="button" data-side="left">我的文章</button><button type="button" data-side="right" id="dockr">提醒</button><button type="button" id="save2" class="go">存成草稿</button></footer>
+<dialog id="box" aria-labelledby="boxh"><h2 id="boxh">匯入文章</h2>
+  <p>把整篇貼在下面。Word、Google 文件、ChatGPT 或 Muse 寫的都可以，標題、摘要和常見問題會自動放到對的位置。</p>
+  <div id="paste" contenteditable="true" role="textbox" aria-multiline="true" aria-label="貼上文章"></div>
+  <p><label for="file">或選一個文字檔（.md、.txt）</label><input id="file" type="file" accept=".md,.markdown,.txt,text/plain,text/markdown"></p>
+  <div class="row"><button type="button" id="doimport" class="go">匯入並檢查</button><button type="button" id="cancel">取消</button></div>
+</dialog>
+<script src="/admin/vendor/js-yaml.min.js"></script><script src="/admin/writing-core.js"></script><script src="/admin/writing-view.js"></script><script src="/admin/writing-doc.js"></script><script src="/admin/writing-save.js"></script><script src="/admin/desk/desk.js"></script>
 </body>
 </html>

@@ -16,7 +16,7 @@
     var i = document.getElementById(l.getAttribute('for')); l.scrollIntoView({ block: 'center' }); if (i && i.focus) i.focus({ preventScroll: true });
     if (window.innerWidth < 900) P.show(false);
   }
-  P = V.panel({ tab: 'next', get: function () { return editing() ? now : null; }, go: go, none: '打開一篇文章，就可以在這裡檢查。如果已經打開了，請按右上角的眼睛圖示，把預覽打開。' });
+  P = V.panel({ tab: 'next', home: function () { return !editing(); }, get: function () { return editing() ? now : null; }, go: go, none: '打開一篇文章，就可以在這裡檢查。如果已經打開了，請按右上角的眼睛圖示，把預覽打開。' });
   var was = null, sync = function () { var on = editing(), key = location.hash.split('?')[0]; P.label(on ? '檢查文章' : '寫作工作台'); if (key !== was) { was = key; P.reset(on ? 'check' : 'next'); P.show(false); } };
   window.addEventListener('hashchange', sync); sync();
 })();
