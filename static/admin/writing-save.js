@@ -68,6 +68,6 @@
   function read(path) { return file(path, 'main').then(function (c) { if (!c) throw err('404', '找不到這篇的原稿，請重新整理再試。'); return { path: path, sha: c.sha, text: unb64(c.content) }; }); }
   var merged = function (n) { return api('GET', '/pulls/' + n).then(function (p) { return !!p.merged_at; }, function () { return false; }); };
   // Search Console 的數字：由網站自己的程式去拿，金鑰不會到瀏覽器
-  function gsc() { var t = token(); return fetch('/api/gsc', { headers: t ? { Authorization: 'Bearer ' + t } : {}, cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return { error: 'net' }; }); }
+  function gsc() { var t = token(); return fetch('/api/cms/gsc', { headers: t ? { Authorization: 'Bearer ' + t } : {}, cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return { error: 'net' }; }); }
   window.WritingSave = { read: read, merged: merged, gsc: gsc, token: token, drafts: drafts, save: save, preview: preview };
 })();

@@ -145,7 +145,7 @@ seo:
 
 #### 接上 Search Console（做一次）
 
-程式是 functions/api/gsc.js，只讀，只有能寫入這個 repo 的後台登入才拿得到數字。金鑰只放在 Cloudflare，不放進 repo、不貼到對話。
+程式是 functions/api/cms/gsc.js，只讀，只有能寫入這個 repo 的後台登入才拿得到數字。金鑰只放在 Cloudflare，不放進 repo、不貼到對話。
 
 1. 用管理 Search Console 的 Google 帳號，在 Google Cloud 建立專案，啟用「Google Search Console API」。
 2. 「服務帳戶」建立一個，角色不用選；在它的「金鑰」新增 JSON 金鑰。
