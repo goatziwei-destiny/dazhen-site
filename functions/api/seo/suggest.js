@@ -18,5 +18,5 @@ export async function onRequestGet({ request, waitUntil }) {
     const res = json({ ok: true, words }, 200, { 'Cache-Control': 'public, max-age=86400' });
     if (cache) waitUntil(cache.put(key, res.clone()));
     return res;
-  } catch (e) { return json({ ok: false, error: 'Google 現在沒有回應，請稍後再試' }, 502); }
+  } catch (e) { return json({ ok: false, error: 'Google 現在沒有回應，請稍後再試', reason: String(e && e.message).slice(0, 80) }, 502); }
 }
