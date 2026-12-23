@@ -63,7 +63,7 @@
     return box;
   }
   var fold = function (title, kids, open) { return h('details', { open: !!open }, h('summary', null, title), h('div', null, kids)); };
-  var FIELD = { title: 'title', slug: 'slug', topic: 'topics', description: 'description', 'description-len': 'description', keyword: 'keyword', 'title-unique': 'title', 'title-len': 'title', 'title-hype': 'title', 'kw-title': 'title', cover: 'image', 'cover-alt': 'imageAlt', faq: 'faq', 'faq-full': 'faq', 'faq-dup': 'faq', tags: 'tags' };
+  var FIELD = { title: 'title', slug: 'slug', topic: 'topics', description: 'description', 'description-len': 'description', keyword: 'keyword', 'title-unique': 'title', 'title-len': 'title', 'title-hype': 'title', 'title-year': 'title', 'title-stuff': 'title', 'description-unique': 'description', 'kw-title': 'title', cover: 'image', 'cover-alt': 'imageAlt', faq: 'faq', 'faq-full': 'faq', 'faq-dup': 'faq', tags: 'tags' };
 
   /* 題目本身：熱不熱門、有沒有撞題（只有標題也能看） */
   function topicView(a, index, kw) {

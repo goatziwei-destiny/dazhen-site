@@ -32,6 +32,17 @@
   }
   var self = function (a, p) { return !!a.slug && p.slug === a.slug; };
 
+  // 換成任何題目都成立的句子；研究統計要有出處；整段只有一個連結；請人預約的連結；像檔名的圖片說明
+  var FILLER = /非常重要的|(?:是|也)非常重要|每個人的(?:狀況|情況)(?:都)?(?:不同|不一樣)|眾所(?:周|皆)知|隨著時代的?(?:進步|發展|變遷)|在(?:現今|當今|現代)社會|值得(?:注意|一提)的是|總而言之|綜上所述|不可或缺的一部分|扮演著?(?:重要|關鍵)的?角色/g;
+  var CLAIM = /(?:研究|調查|統計|數據|報告)(?:結果)?(?:顯示|指出|發現|證實|表示)|根據[^，。]{0,16}(?:研究|調查|統計|報告|數據)|[\d.]+\s*(?:%|％)|百分之[\d一二三四五六七八九十]+/;
+  var ALONE = /^\[[^\]]*\]\([^)]*\)[。.]?$/, CTA = /\/(?:booking|services|book|reserve)(?:[/?#]|$)|lin\.ee|line\.me|portaly/i;
+  var badAlt = function (t) { t = String(t || '').trim(); return !t || /\.(?:jpe?g|png|webp|gif|avif)$/i.test(t) || /^(?:img|image|dsc|photo|圖片?|封面|照片)[\s_-]*\d*$/i.test(t); };
+  function sections(lines) {   // 空的標題、重複的標題
+    var o = { empty: [], dup: [] }, last = null, had = true, seen = {}, end = function (lv) { if (last && !had && !(lv > last.lv)) o.empty.push(last.t); };
+    lines.forEach(function (l) { var m = l.match(/^(#{2,6})\s+(.+)/); if (!m) { if (l.trim()) had = true; return; } end(m[1].length); last = { lv: m[1].length, t: plain(m[2]).trim() }; had = false; var k = norm(last.t); if (seen[k]) o.dup.push(last.t); seen[k] = 1; });
+    end(0); return o;
+  }
+
   /* ── 逐項檢查 ── level：must 上線前要修／should 建議 */
   function check(input, index) {
     var a = normalize(input), out = [], posts = (index && index.posts) || [], others = posts.filter(function (p) { return !self(a, p); });
@@ -48,6 +59,12 @@
       add('should', 'title-len', len(a.title) <= 32, '規範', '標題長度適中', '標題 ' + len(a.title) + ' 字，建議 32 字以內（Google 沒有字數規定，太長只是會被截斷）');
       add('should', 'title-hype', !/保證|百分之百|100%|最準|第一名|絕對|驚人|必看/.test(a.title), 'Google', '標題沒有誇大', '標題有誇大的字，Google 建議避免誇飾或聳動');
     }
+    if (a.title) {
+      var yr = (a.title.match(/20\d\d/) || [])[0], yn = new Date().getFullYear();
+      if (yr) add('should', 'title-year', +yr >= yn, '教練', '標題的年份沒有過期', '標題寫 ' + yr + ' 年，已經過了');
+      if (kt.length) add('should', 'title-stuff', !kt.some(function (x) { return x.length > 2 && norm(a.title).split(x).length > 2; }), '教練', '標題沒有重複塞關鍵字', '標題重複寫了同一個關鍵字');
+    }
+    if (a.description) { var sd = others.filter(function (p) { return p.description && norm(p.description) === norm(a.description); })[0]; add('must', 'description-unique', !sd, '教練', '摘要沒有和其他文章重複', sd ? '摘要和〈' + sd.title + '〉一樣，每篇要不同' : ''); }
     if (a.description) add('should', 'description-len', len(a.description) >= 60 && len(a.description) <= 160, '規範', '摘要長度適中', '摘要 ' + len(a.description) + ' 字，建議 80～120 字（Google 沒有字數規定）');
     // 一篇回答一個問題
     add('should', 'keyword', a.keyword, '規範', '有寫主要關鍵字', '還沒寫主要關鍵字。想清楚客人會打什麼字找到這篇');
@@ -70,6 +87,13 @@
       var ones = ps.filter(function (s) { return (s.match(/[。！？]/g) || []).length <= 1 && len(plain(s)) < 60; }), longs = ps.filter(function (s) { return len(plain(s)) > 220; });
       add('should', 'one-line', ones.length <= 2, '規範', '段落沒有太碎', '有 ' + ones.length + ' 段只有一句話，例如「' + plain(ones[0] || '').slice(0, 16) + '…」，可以和前後合併');
       add('should', 'long', !longs.length, '教練', '沒有太長的段落', '有 ' + longs.length + ' 段太長，例如「' + plain(longs[0] || '').slice(0, 16) + '…」，手機上不好讀，可以拆開');
+      var sec = sections(lines);
+      add('should', 'empty-h', !sec.empty.length, '教練', '每個標題底下都有內容', '標題「' + sec.empty[0] + '」底下還沒有內容');
+      add('should', 'dup-h', !sec.dup.length, '教練', '標題沒有重複', '標題「' + sec.dup[0] + '」用了兩次');
+      // 內容：自己的觀點、空話、數字的出處
+      if (len(text) > 300) add('should', 'own', /我/.test(text), '教練', '有寫到你自己的觀點或經驗', '整篇沒有出現「我」，看不出是你的觀察');
+      var em = text.match(FILLER) || []; add('should', 'filler', em.length < 2, '教練', '沒有太多空話', '有 ' + em.length + ' 句放在哪篇都成立，例如「' + em[0] + '」');
+      var st = body.split(/\n/).filter(function (p) { return CLAIM.test(plain(p)) && !/\]\(https?:/.test(p); }); add('should', 'source', !st.length, '教練', '研究和統計有附出處', '有 ' + st.length + ' 段提到研究或統計，沒有附出處');
       // 連結
       var links = []; body.replace(/(^|[^!])\[([^\]]*)\]\(([^)\s]+)[^)]*\)/g, function (m, x, t, u) { links.push({ t: t.trim(), u: u }); return m; });
       var inner = links.filter(function (l) { return /^(https?:\/\/(www\.)?starrygoat\.com)?\/(blog|topics)\//.test(l.u); });
@@ -78,10 +102,15 @@
       add('must', 'old-url', !old.length, '規範', '連結都是新網址', '有 ' + old.length + ' 個連結是舊網址或預覽網址，要改成 /blog/ 開頭');
       var vague = links.filter(function (l) { return !l.t || /^(點這裡|按這裡|這裡|這篇|這篇文章|瞭解更多|了解更多|瞭解詳情|了解詳情|連結|網站|看更多)$/.test(l.t); });
       if (links.length) add('should', 'anchor', !vague.length, 'Google', '連結文字有說清楚要去哪', '連結文字「' + ((vague[0] || {}).t || '（空白）') + '」看不出要去哪，請寫出那篇在講什麼');
+      var alone = body.split(/\r?\n/).filter(function (l) { return ALONE.test(l.trim()); });
+      if (links.length) add('should', 'link-alone', !alone.length, '教練', '連結前後有說明為什麼要看', '有 ' + alone.length + ' 個連結自己占一段，讀者看不出為什麼要點');
+      var seen = {}, twice = links.filter(function (l) { var k = l.u.replace(/^https?:\/\/(www\.)?starrygoat\.com/, ''); return (seen[k] = (seen[k] || 0) + 1) === 3; })[0];
+      if (links.length > 2) add('should', 'link-dup', !twice, '教練', '沒有一直連到同一頁', '同一個連結放了 3 次以上：「' + ((twice || {}).t || '') + '」');
+      var cta = links.filter(function (l) { return CTA.test(l.u); }); add('should', 'cta', cta.length <= 1, '教練', '沒有一直請人預約', '內文有 ' + cta.length + ' 個預約或服務連結。文末會自動放預約按鈕，內文留 1 個就好');
       var gone = inner.map(function (l) { return (l.u.match(/\/blog\/([^/#?]+)/) || [])[1]; }).filter(function (s) { return s && posts.length && !posts.some(function (p) { return p.slug === decodeURIComponent(s); }); });
       add('must', 'dead', !gone.length, 'Google', '連到的文章都存在', '連到的文章「' + gone[0] + '」不在網站上，會變成壞掉的連結');
-      var noalt = (body.match(/!\[\s*\]\(/g) || []).length;
-      if (/!\[/.test(body)) add('should', 'alt', !noalt, 'Google', '內文圖片都有說明', '有 ' + noalt + ' 張圖沒有寫說明（Alt）');
+      var noalt = (body.match(/!\[([^\]]*)\]\(/g) || []).filter(function (x) { return badAlt(x.slice(2, -2)); }).length;
+      if (/!\[/.test(body)) add('should', 'alt', !noalt, 'Google', '內文圖片都有說明', '有 ' + noalt + ' 張圖沒有寫清楚在畫什麼');
       add('must', 'hidden', !/<!--|display\s*:\s*none|visibility\s*:\s*hidden/i.test(body), 'Google', '沒有隱藏文字', '內文有看不見的文字或註解，請拿掉');
       // 用詞與界線
       add('must', 'caiku', !/財庫/.test(body + a.description), '規範', '沒有用「財庫」', '用了「財庫」，你的寫法是用田宅宮講存錢');
@@ -96,7 +125,7 @@
     add('must', 'hole', !hole.length, '規範', '沒有留空的地方', '還有 ' + hole.length + ' 個地方要你補，第一個是「' + (hole[0] || '') + '」');
     // 圖片、常見問題
     add('should', 'cover', a.image, '規範', '有封面', '還沒有封面（分享到 LINE、FB 會沒有圖）');
-    if (a.image) add('should', 'cover-alt', a.imageAlt, 'Google', '封面有說明', '封面還沒寫說明');
+    if (a.image) add('should', 'cover-alt', !badAlt(a.imageAlt), 'Google', '封面有說明', '封面還沒寫清楚在畫什麼');
     add('should', 'faq', a.faq.length >= 2 && a.faq.length <= 5, '規範', '常見問題有 ' + a.faq.length + ' 題', a.faq.length ? '常見問題 ' + a.faq.length + ' 題，建議 2～5 題' : '還沒有常見問題，可以放 2～5 題客人真的會問的');
     if (a.faq.length) {
       add('must', 'faq-full', a.faq.every(function (x) { return x.q && x.a; }), '規範', '常見問題都有回答', '有常見問題沒寫完');
@@ -115,6 +144,17 @@
     "title-len": "拿掉形容詞和重複的字，留下關鍵字。",
     "title-hype": "拿掉誇大的字，直接說這篇在講什麼。",
     "description-len": "太短就補上這篇的答案，太長就只留重點。",
+    "title-year": "內容還適用就拿掉年份。要講新的一年，就另外寫一篇，不要只改數字。",
+    "title-stuff": "關鍵字留一次就好，空出來的字說清楚這篇在回答什麼。",
+    "description-unique": "重寫這一篇自己的答案，2～3 句。",
+    "empty-h": "補上內容，或把這個標題刪掉。",
+    "dup-h": "換一個說法，或把兩段合在一起。",
+    "own": "加一段你自己的看法，或你在諮詢裡常看到的情況（不要寫出是誰）。",
+    "filler": "刪掉這幾句，或換成具體的說法和例子。",
+    "source": "在那句話放上原始出處的連結。找不到出處，就把數字刪掉。",
+    "link-alone": "前面加一句，說明讀者為什麼要接著看那篇。",
+    "link-dup": "留最有幫助的一兩個，其他改回一般文字。",
+    "cta": "留一個放在最自然的地方，其他拿掉。",
     "keyword": "填客人會在 Google 打的字，通常 2～8 個字。",
     "kw-title": "把關鍵字寫進標題，讀起來通順就好。",
     "kw-open": "在第一段自然地寫到一次。",
@@ -145,11 +185,23 @@
     "body": "從稿紙開始寫，或把寫好的文章貼上來。"};
   // 程式判斷不了、要你自己回答的
   var ASK = [
-    ['這篇有什麼是別人沒寫的？例如你在諮詢裡看到的事。', 'Google、Threads'],
-    ['前兩段有沒有先回答標題的問題？', '教練'],
-    ['讀完之後，讀者還需要再去查別的地方嗎？', 'Google'],
-    ['你希望讀者看完做哪一件事？', '教練']
+    ['在 Google 搜過這個關鍵字，前幾篇也是文章，而且這篇補得上它們沒講到的事。', '教練', 'serp'],
+    ['標題答應要講的事，內文都有講到。', '教練', 'promise'],
+    ['前兩段就先回答了標題的問題。', '教練', 'answer'],
+    ['每個大標題底下，第一句就先回答那個標題。', '教練', 'lead'],
+    ['有寫到別人沒寫的事，例如你在諮詢裡看到的情況。', 'Google、Threads', 'unique'],
+    ['案例、經驗和命理說法都是真的，沒有編造。', '教練', 'true'],
+    ['第一次看命理文章的人也讀得懂，專有名詞有解釋。', '教練', 'plain'],
+    ['讀者看完，知道下一步可以做什麼。', '教練', 'next']
   ];
+  // 發布之後要做的
+  var AFTER = [
+    '到 Search Console 最上面貼這篇的網址，按「要求建立索引」。',
+    '找一兩篇相關的舊文章，加上連到這篇的連結。',
+    '滿 4 週再看成效：先看有沒有出現，再看排名，最後才看點擊。還沒滿 4 週先不要急著改。'
+  ];
+  // 每一篇網站都會自動做好的
+  var AUTO = '標準網址、網站地圖、麵包屑、目錄、作者和日期、給 Google 看的文章與常見問題資料、分享到 LINE 和 FB 的標題和圖、圖片縮小和延後載入、手機版面。';
 
   /* ── 撞題 ── 兩個字一組比對內容，越少見的字組份量越重 */
   function grams(s) { var t = norm(plain(s)).replace(COMMON, ' '), m = {}; for (var i = 0; i < t.length - 1; i++) { var g = t.substr(i, 2); if (/^[\u4e00-\u9fff]{2}$/.test(g)) m[g] = (m[g] || 0) + 1; } return m; }
@@ -346,5 +398,5 @@
       .concat(ov.length ? ['', '我已經寫過這些，角度要不同，內文可以連過去：'].concat(ov.map(function (o) { return '- [' + o.title + '](' + o.url + ')'; })) : [], li.length ? ['', '內文請自然連到其中 1～2 篇：'].concat(li.map(function (l) { return '- [' + l.title + '](' + l.url + ')'; })) : [],
         ['', '最後請用 Markdown 給我：標題（32 字以內）、摘要（80～120 字）、內文、2～5 題常見問題。']).join('\n');
   }
-  return { TOPIC: TOPIC, ASK: ASK, HOW: HOW, check: check, hot: hot, hotList: hotList, overlap: overlap, linkIdeas: linkIdeas, series: series, seriesOf: seriesOf, gaps: gaps, covered: covered, next: next, newUrl: newUrl, heat: heat, shorter: shorter, brief: brief, recent: recent, season: season, seriesIssues: seriesIssues, suggestSlug: suggestSlug, guessSub: guessSub, parseImport: parseImport, covered: covered, normalize: normalize, norm: norm, terms: terms };
+  return { TOPIC: TOPIC, ASK: ASK, AFTER: AFTER, AUTO: AUTO, badAlt: badAlt, FILLER: FILLER, CLAIM: CLAIM, ALONE: ALONE, CTA: CTA, HOW: HOW, check: check, hot: hot, hotList: hotList, overlap: overlap, linkIdeas: linkIdeas, series: series, seriesOf: seriesOf, gaps: gaps, covered: covered, next: next, newUrl: newUrl, heat: heat, shorter: shorter, brief: brief, recent: recent, season: season, seriesIssues: seriesIssues, suggestSlug: suggestSlug, guessSub: guessSub, parseImport: parseImport, covered: covered, normalize: normalize, norm: norm, terms: terms };
 });

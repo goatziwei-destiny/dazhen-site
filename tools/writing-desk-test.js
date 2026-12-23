@@ -33,6 +33,22 @@ const T = {
     assert.equal(by('夫妻宮').state, 'live'); assert.equal(by('四化').state, 'draft'); assert.equal(by('流年').state, 'new'); L.forEach((r, i) => { assert.equal(r.rank, i + 1); assert(!i || r.v <= L[i - 1].v, r.w); });
   },
   '每一項都有寫怎麼改': () => { const src = require('fs').readFileSync(require('path').join(__dirname, '../static/admin/writing-core.js'), 'utf8'), ids = [...src.matchAll(/add\('(?:must|should)', '([\w-]+)'/g)].map(m => m[1]); assert(ids.length > 30); ids.forEach(i => assert(C.HOW[i], i)); },
+  'SEO Coach 的檢查': () => {
+    const long = '這一段是用來湊長度的正常內文，說明夫妻宮看的是相處方式。'.repeat(14), f = (d) => failed(Object.assign({ title: '夫妻宮怎麼看', seo: { keyword: '夫妻宮' } }, d)), has = (id, d) => assert(f(d).includes(id), '該抓到 ' + id), no = (id, d) => assert(!f(d).includes(id), '誤報 ' + id);
+    has('title-year', { title: '2020 流年怎麼看' }); no('title-year', { title: new Date().getFullYear() + 1 + ' 流年怎麼看' }); no('title-year', {});
+    has('title-stuff', { title: '夫妻宮怎麼看？夫妻宮推薦' }); no('title-stuff', {});
+    has('description-unique', { description: index.posts[0].description }); no('description-unique', { slug: index.posts[0].slug, description: index.posts[0].description });
+    has('empty-h', { body: '## 甲\n\n## 乙\n\n有內容。' }); has('empty-h', { body: '## 甲\n\n有內容。\n\n## 乙' }); no('empty-h', { body: '## 甲\n\n### 小標\n\n有內容。' });
+    has('dup-h', { body: '## 甲乙\n\n內容。\n\n## 甲乙\n\n內容。' }); no('dup-h', { body: '## 甲\n\n內容。\n\n## 乙\n\n內容。' });
+    has('own', { body: long }); no('own', { body: long + '我在諮詢裡常看到這件事。' });
+    has('filler', { body: '每個人的狀況不同，選擇非常重要的事。\n\n總而言之，要多看。' }); no('filler', { body: '總而言之，先看命宮。' });
+    has('source', { body: '研究顯示多數人會後悔。' }); has('source', { body: '有 70% 的人這樣想。' }); no('source', { body: '[研究](https://example.org/a)顯示多數人會後悔。' }); no('source', { body: '我研究命盤很多年。' });
+    has('link-alone', { body: '前文。\n\n[夫妻宮怎麼看](/blog/a/)\n\n後文。' }); no('link-alone', { body: '**延伸閱讀**\n\n- [夫妻宮怎麼看](/blog/a/)' });
+    has('link-dup', { body: '[甲](/blog/a/)、[乙](/blog/a/)、[丙](https://starrygoat.com/blog/a/)' }); no('link-dup', { body: '[甲](/blog/a/)、[乙](/blog/b/)、[丙](/blog/c/)' });
+    has('cta', { body: '[預約](/booking/)，或看[服務](/services/)。' }); no('cta', { body: '可以[預約](/booking/)。' });
+    has('alt', { body: '![IMG_2034.jpg](/images/a.webp)' }); no('alt', { body: '![命盤的夫妻宮標示](/images/a.webp)' });
+    assert(C.ASK.every((q) => q[0] && q[2]) && new Set(C.ASK.map((q) => q[2])).size === C.ASK.length); assert.equal(C.AFTER.length, 3);
+  },
   '近期熱門和時節': () => { assert(C.recent('夫妻宮', kw)); assert(C.recent('流年', kw)); assert.equal(C.recent('紫微斗數 免費', kw), null); assert.equal(C.season('2026-12-23')[0].name, '農曆新年'); assert.deepEqual(C.season('2030-01-01'), []); },
   '標題和架構': () => ['我想寫 2027 的感情運', '2027年工作運勢', '夫妻宮怎麼看', '正緣什麼時候出現', '紫微斗數和八字差在哪', '宮位沒有主星（空宮）怎麼辦', '化忌', '要不要結婚'].forEach((q) => { const p = P.plan(q, '', '2026-12-23'); assert(p.sections.length >= 5 && p.sections.length <= 6, q); p.titles.forEach((t) => { const bad = failed({ title: t, body: P.skeleton(p), seo: { keyword: p.keyword } }).filter((x) => /^(title-len|title-hype|kw-title|kw-h2|h2|skip)$/.test(x)); assert.deepEqual(bad, [], t); }); assert(failed({ title: 'x', body: P.skeleton(p) }).includes('hole')); }),
   '年份天干': () => { assert.equal(P.ganzhi(2027).name, '丁未'); assert.equal(P.ganzhi(2024).name, '甲辰'); assert(/^太陰祿、天同權、天機科、巨門忌/.test(P.ganzhi(2027).hua)); assert.equal(P.plan('我想寫 2027 的感情運', '').keyword, '2027 感情運'); },
