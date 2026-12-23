@@ -35,7 +35,7 @@
 {{ define "main" }}
 <div class="ab-hero">
   <div class="container">
-    <div class="ab-avatar"><img src="{{ .Params.photo | default "/images/about.jpg" }}" alt="大正" onerror="this.outerHTML='🐏'"></div>
+    <div class="ab-avatar"><img src="{{ .Params.photo | default "/images/about.jpg" }}" alt="大正" width="640" height="640" onerror="this.outerHTML='🐏'"></div>
     <h1>{{ .Title }}</h1>
     {{ with .Params.lead }}<div class="ab-lead">{{ . }}</div>{{ end }}
     <div class="ab-stats">

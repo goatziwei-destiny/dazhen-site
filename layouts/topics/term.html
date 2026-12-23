@@ -45,7 +45,7 @@
   <section class="blog-sec blog-list">
     <h2 class="sec-h">{{ .Title }}的文章</h2>
     {{ with $pillar }}{{ $list = where $list "Permalink" "ne" .Permalink }}{{ end }}
-    {{ range $list }}{{ partial "post-card.html" . }}{{ else }}<div class="blog-empty"><p>這個主題的文章準備中。</p></div>{{ end }}
+    {{ range $i, $pp := $list }}{{ partial "post-card.html" (dict "p" $pp "first" (eq $i 0)) }}{{ else }}<div class="blog-empty"><p>這個主題的文章準備中。</p></div>{{ end }}
   </section>
   </div>
 </div>

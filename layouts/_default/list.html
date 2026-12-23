@@ -26,7 +26,7 @@
   {{ partial "blog-sidebar.html" . }}
   <section class="blog-main blog-list">
     <h2 class="sec-h">最新文章</h2>
-    {{ range $posts.ByDate.Reverse }}{{ partial "post-card.html" . }}{{ else }}<div class="blog-empty"><p>還沒有文章，敬請期待。</p></div>{{ end }}
+    {{ range $i, $pp := $posts.ByDate.Reverse }}{{ partial "post-card.html" (dict "p" $pp "first" (eq $i 0)) }}{{ else }}<div class="blog-empty"><p>還沒有文章，敬請期待。</p></div>{{ end }}
   </section>
 </div>
 {{ else }}
@@ -40,7 +40,7 @@
 </div>
 <div class="container blog-wrap blog-list">
   {{ if eq .Kind "term" }}
-    {{ range (where .Pages "Params.draft" "ne" true).ByDate.Reverse }}{{ partial "post-card.html" . }}{{ end }}
+    {{ range $i, $pp := (where .Pages "Params.draft" "ne" true).ByDate.Reverse }}{{ partial "post-card.html" (dict "p" $pp "first" (eq $i 0)) }}{{ end }}
   {{ else }}
     <div class="tag-cloud-list">{{ range .Data.Terms.Alphabetical }}<a href="{{ .Page.RelPermalink }}" class="tag-cloud-item">{{ .Page.Title }} <span class="count">{{ .Count }}</span></a>{{ end }}</div>
   {{ end }}

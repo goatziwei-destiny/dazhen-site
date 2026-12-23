@@ -101,7 +101,9 @@ async function prerender(target) {
 
   if (!app.innerHTML || app.innerHTML.length < 500) { console.warn('[prerender] ' + name + '畫出來的內容太少，保留原檔'); return; }
 
-  let out = html.replace('<div id="app"></div>', () => '<div id="app">' + app.innerHTML + '</div>');
+  // 有底部預約列的頁（首頁）：手機選單一開始就畫成一行（html.bar-on），不要等程式跑完才從兩行縮成一行、整頁往上跳。後台預覽（dzpreview）不加
+  const early = app.innerHTML.includes('id="stickyCta"') ? "<script>/[?&]dzpreview=1(&|$)/.test(location.search)||document.documentElement.classList.add('bar-on')</script>\n" : '';
+  let out = html.replace('<div id="app"></div>', () => early + '<div id="app">' + app.innerHTML + '</div>');
   if (sandbox.document.title) out = out.replace(/<title>[\s\S]*?<\/title>/, () => '<title>' + escHtml(sandbox.document.title) + '</title>');
   if (metaDesc.content) {
     out = out.replace(/<meta name="description" content="[^"]*">/, () => '<meta name="description" content="' + escAttr(metaDesc.content) + '">');

@@ -84,7 +84,7 @@
 .related-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
 .related-card{background:#fff;border-radius:12px;overflow:hidden;text-decoration:none;color:inherit;box-shadow:0 2px 8px rgba(0,0,0,.05);transition:transform .15s;display:flex;flex-direction:column}
 .related-card:hover{transform:translateY(-2px);text-decoration:none}
-.related-card img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block;background:var(--cream)}
+.related-card img{width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;display:block;background:var(--cream)}
 .related-card-body{padding:14px 16px 16px}
 .related-card-cat{font-size:12px;color:var(--warm);font-weight:700}
 .related-card-title{font-size:16px;font-weight:700;color:var(--navy);line-height:1.5;margin-top:4px}
@@ -150,7 +150,7 @@
 
 {{ with .Params.image }}
 <div style="max-width:800px;margin:0 auto;padding:40px 24px 0;">
-  <img src="{{ partial "img.html" (dict "src" . "w" 1200) }}" alt="{{ with $.Params.imageAlt }}{{ . }}{{ else }}{{ $.Title }}{{ end }}" fetchpriority="high" style="border-radius:12px;width:100%;display:block;">
+  {{ $pic := partial "pic.html" (dict "src" . "ws" (slice 480 760 1200)) }}<img src="{{ $pic.src }}"{{ $pic.attrs }} sizes="(max-width:800px) 62vw, 752px" alt="{{ with $.Params.imageAlt }}{{ . }}{{ else }}{{ $.Title }}{{ end }}" fetchpriority="high" style="border-radius:12px;width:100%;height:auto;display:block;">
 </div>
 {{ end }}
 
@@ -249,7 +249,7 @@
     <div class="related-grid">
       {{ range . }}
       {{ $rp := . }}<a class="related-card" href="{{ .RelPermalink }}">
-        {{ with .Params.image }}<img src="{{ partial "img.html" (dict "src" . "w" 600) }}" alt="{{ $rp.Title }}" loading="lazy">{{ end }}
+        {{ with .Params.image }}{{ $pic := partial "pic.html" (dict "src" . "ws" (slice 360 600)) }}<img src="{{ $pic.src }}"{{ $pic.attrs }} sizes="(max-width:600px) 70vw, 280px" alt="{{ $rp.Title }}" loading="lazy">{{ end }}
         <div class="related-card-body">
           {{ with .Params.topics }}{{ range first 1 . }}{{ with site.GetPage (printf "/topics/%s" .) }}<div class="related-card-cat">{{ .Title }}</div>{{ end }}{{ end }}{{ end }}
           <div class="related-card-title">{{ .Title }}</div>
