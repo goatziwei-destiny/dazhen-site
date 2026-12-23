@@ -92,6 +92,31 @@ collections:
         editor_components: ["image"]
         hint: "【標題】工具列的 Headings：Heading 2＝大標題、Heading 3＝中標題、Heading 4＝小標題。【圖片】點工具列「＋」→「Image」，可以插入很多張，放在想出現的段落之間，Alt 會變成圖片說明。【貼上 AI 寫好的文章】點這個欄位右上角切換成「Markdown」，整篇貼上，再切回「Rich Text」檢查。"
 
+  - name: "writing"
+    label: "文章系列"
+    files:
+      - label: "系列與還沒寫的題目"
+        name: "series"
+        file: "data/writing.json"
+        fields:
+          - label: "系列"
+            name: "series"
+            widget: "list"
+            summary: "{{fields.name}}"
+            fields:
+              - { label: "系列名稱", name: "name", widget: "string" }
+              - { label: "主題", name: "topic", widget: "select", options: [{ label: "感情與婚姻", value: "love" }, { label: "家庭與親子", value: "family" }, { label: "工作與財運", value: "career" }, { label: "紫微斗數入門", value: "basics" }, { label: "羊的手札", value: "notes" }] }
+              - { label: "這個系列想說什麼", name: "goal", widget: "string", required: false }
+              - label: "題目（照閱讀順序）"
+                name: "items"
+                widget: "list"
+                summary: "{{fields.title}}"
+                fields:
+                  - { label: "題目", name: "title", widget: "string" }
+                  - { label: "主要關鍵字", name: "keyword", widget: "string", required: false, hint: "文章的「主要關鍵字」寫得和這裡一樣，就會自動算進這個系列。" }
+                  - { label: "已經寫好的文章網址代稱（選填）", name: "slug", widget: "string", required: false }
+                  - { label: "最好哪天前上線（選填）", name: "due", widget: "string", required: false, hint: "有時間性的題目才填，例如 2027-02-05。" }
+
   - name: "topics"
     label: "文章主題頁"
     files:

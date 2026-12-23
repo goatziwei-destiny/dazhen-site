@@ -202,6 +202,27 @@
 {{ $blog := (where (where .Site.RegularPages "Section" "blog") "Params.noindex" "ne" true).ByDate }}
 {{ $cur := . }}
 
+{{/* 同一個系列的文章：系列在後台「文章系列」設定（data/writing.json），上線 2 篇以上才顯示 */}}
+{{ $myKw := "" }}{{ with .Params.seo }}{{ $myKw = replace (.keyword | default "") " " "" }}{{ end }}
+{{ range site.Data.writing.series }}
+  {{ $in := false }}{{ $list := slice }}
+  {{ range .items }}
+    {{ $it := . }}{{ $itKw := replace (.keyword | default "") " " "" }}{{ $hit := "" }}
+    {{ range $blog }}{{ if not $hit }}{{ $k := "" }}{{ with .Params.seo }}{{ $k = replace (.keyword | default "") " " "" }}{{ end }}{{ if or (and $it.slug (eq (path.Base .RelPermalink) $it.slug)) (and $itKw (eq $k $itKw)) }}{{ $hit = . }}{{ end }}{{ end }}{{ end }}
+    {{ with $hit }}{{ $list = $list | append . }}{{ if eq .Permalink $cur.Permalink }}{{ $in = true }}{{ end }}{{ end }}
+  {{ end }}
+  {{ if and $in (ge (len $list) 2) }}
+<div class="further">
+  <div class="container">
+    <div class="further-box">
+      <div class="further-title">系列：{{ .name }}</div>
+      <ul>{{ range $list }}<li>{{ if eq .Permalink $cur.Permalink }}<b>{{ .Title }}</b>（你在這篇）{{ else }}<a href="{{ .RelPermalink }}">{{ .Title }}</a>{{ end }}</li>{{ end }}</ul>
+    </div>
+  </div>
+</div>
+  {{ end }}
+{{ end }}
+
 {{/* ① 延伸閱讀：作者在後台手動挑選 */}}
 {{ $manual := slice }}
 {{ range .Params.furtherReading }}

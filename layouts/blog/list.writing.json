@@ -1,0 +1,14 @@
+{{- /* 寫作工作台用的文章清單（/blog/writing-index.json）：只有已經公開的文章，沒有草稿 */ -}}
+{{- $posts := slice -}}
+{{- range where (where site.RegularPages "Section" "blog") "Params.noindex" "ne" true -}}
+  {{- $links := slice -}}
+  {{- range findRE `\]\((?:https?://(?:www\.)?starrygoat\.com)?/blog/[^/)#?\s]+` .RawContent -}}{{- $links = $links | append (replaceRE `^.*/blog/` "" .) -}}{{- end -}}
+  {{- range .Params.furtherReading -}}{{- $id := . -}}{{- range where site.RegularPages "Section" "blog" -}}{{- if and .File (eq .File.ContentBaseName $id) -}}{{- $links = $links | append (path.Base .RelPermalink) -}}{{- end -}}{{- end -}}{{- end -}}
+  {{- $heads := slice -}}{{- range findRE `(?m)^#{2,3}\s+.+$` .RawContent -}}{{- $heads = $heads | append (replaceRE `^#+\s+` "" .) -}}{{- end -}}
+  {{- $faq := slice -}}{{- range .Params.faq -}}{{- $faq = $faq | append .q -}}{{- end -}}
+  {{- $kw := "" -}}{{- with .Params.seo -}}{{- $kw = .keyword | default "" -}}{{- end -}}
+  {{- $posts = $posts | append (dict "slug" (path.Base .RelPermalink) "url" .RelPermalink "title" .Title "date" (.Date.Format "2006-01-02") "topics" (.Params.topics | default slice) "subtopics" (.Params.subtopics | default slice) "keyword" $kw "description" (.Description | default "") "tags" (.Params.tags | default slice) "faq" $faq "headings" $heads "links" (uniq $links) "text" .Plain) -}}
+{{- end -}}
+{{- $topics := slice -}}{{- range slice "love" "family" "career" "basics" "notes" -}}{{- $s := . -}}{{- with site.GetPage (printf "/topics/%s" $s) -}}{{- $topics = $topics | append (dict "slug" $s "title" .Title "pillar" (.Params.pillar | default "")) -}}{{- end -}}{{- end -}}
+{{- $subs := slice -}}{{- range slice "love-romance" "love-boundaries" "love-marriage" "family-parents" "family-children" "family-siblings" "career-direction" "career-wealth" "basics-palaces" "basics-stars" "basics-sihua" "basics-timing" "basics-reading" "notes-consulting" "notes-seasonal" -}}{{- $s := . -}}{{- with site.GetPage (printf "/subtopics/%s" $s) -}}{{- $subs = $subs | append (dict "slug" $s "title" .Title "topic" .Params.topic) -}}{{- end -}}{{- end -}}
+{{- dict "posts" $posts "topics" $topics "subtopics" $subs "series" (site.Data.writing.series | default slice) | jsonify -}}

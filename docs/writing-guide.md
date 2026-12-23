@@ -124,6 +124,14 @@ seo:
 
 ---
 
+### 寫作工作台（2026-12-23）
+
+- 後台寫文章時，右邊會即時列出要修的地方、有沒有和舊文章撞題、同系列還缺哪幾篇、可以連到哪些文章。
+- `/admin/desk/`：接下來寫什麼、系列進度、大家在搜什麼、貼上文章檢查。
+- 系列和還沒寫的題目在後台「文章系列」改（data/writing.json）。同系列有 2 篇以上上線，文章下面會自動出現系列連結。
+- 檢查規則在 static/admin/writing-core.js。改了這份規範要一起改那裡，再跑 `hugo && node tools/writing-desk-test.js`。
+- 常見搜尋存在 static/admin/keywords.json，是某一天整理的 Google 搜尋建議，不是搜尋量。
+
 ## 六、給 ChatGPT 的提示詞範本
 
 把下面整段貼給 ChatGPT，再把【】裡換成這次的題目：

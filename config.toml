@@ -146,3 +146,10 @@ title = "大正命理諮詢｜紫微斗數線上諮詢"
 [imaging]
   quality = 80
   resampleFilter = "Lanczos"
+
+# 後台寫作工作台讀的文章清單（/blog/writing-index.json），範本在 layouts/blog/list.writing.json
+[outputFormats.writing]
+  mediaType = "application/json"
+  baseName = "writing-index"
+  isPlainText = true
+  notAlternative = true

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>寫作工作台｜大正命理諮詢</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f3ef;color:#1b2845;font:16px/1.7 "PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+header{background:#1b2845;color:#fff;padding:14px 20px}header .in,main{max-width:860px;margin:0 auto}header .in{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;justify-content:space-between}
+header h1{font-size:20px;margin:0}header a{color:#fff;padding:8px 0}
+nav{background:#fff;border-bottom:1px solid #ddd7cc;position:sticky;top:0;z-index:2}nav .in{max-width:860px;margin:0 auto;display:flex;overflow-x:auto;padding:0 12px}
+nav button{font:inherit;font-weight:700;background:none;border:0;border-bottom:3px solid transparent;color:#5d6470;padding:12px;min-height:48px;cursor:pointer;white-space:nowrap}nav button[aria-selected=true]{color:#1b2845;border-color:#cc8854}nav button:focus-visible{outline:3px solid #cc8854;outline-offset:-3px}
+main{padding:24px 20px 80px}section.card{background:#fff;border:1px solid #ddd7cc;border-radius:12px;padding:18px 20px;margin:0 0 18px}
+label{display:block;font-weight:700;margin:12px 0 4px}input,textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid #9aa0aa;border-radius:8px;background:#fff;color:inherit}textarea{min-height:220px;resize:vertical}
+form.find{display:flex;gap:10px;align-items:flex-end}form.find>div{flex:1}form.find label{margin-top:0}form.find button{min-height:47px}
+.wd button.on{background:#1b2845;color:#fff}.filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+@media(max-width:560px){nav .in{padding:0 4px}nav button{flex:1;padding:12px 4px;font-size:14.5px}main{padding:18px 14px 70px}section.card{padding:16px 14px}}
+</style>
+</head>
+<body>
+<header><div class="in"><h1>寫作工作台</h1><a href="/admin/">到後台寫文章</a></div></header>
+<nav aria-label="工作台功能"><div class="in" role="tablist">
+<button role="tab" data-t="next">接下來寫什麼</button><button role="tab" data-t="series">系列進度</button><button role="tab" data-t="kw">大家在搜什麼</button><button role="tab" data-t="check">檢查文章</button>
+</div></nav>
+<main id="app" class="wd" role="tabpanel"><p>讀取文章清單中…</p></main>
+<script src="/admin/writing-core.js"></script><script src="/admin/writing-view.js"></script>
+<script>
+(function () {
+  'use strict';
+  var V = window.WritingView, C = window.WritingCore, h = V.el, app = document.getElementById('app'), index, kw, tab, draft = { title: '', keyword: '', body: '' };
+  var st = document.createElement('style'); st.textContent = V.CSS; document.head.insertBefore(st, document.head.querySelector('style'));
+  var link = function (p) { return h('a', { href: p.url, target: '_blank', rel: 'noopener' }, p.title); };
+  var card = function () { return h.apply(null, ['section', { className: 'card' }].concat([].slice.call(arguments))); };
+  var start = function (t, k) { return h('a', { className: 'wd-btn', href: C.newUrl(t, k) }, '開始寫'); };
+  var views = {
+    next: function () {
+      var n = C.next(index, kw).slice(0, 8), g = C.gaps(index), P = [];
+      P.push(card(h('h2', null, '建議下一篇'), h('p', { className: 'wd-sub' }, '從你的系列裡還沒寫的題目挑出來，再看有沒有人搜、哪個主題文章比較少。最後要不要寫，還是看你有沒有自己的觀察可以說。'),
+        h('ul', null, n.map(function (x) { return h('li', { className: 'wd-row' }, h('div', null, h('b', null, x.title), h('div', { className: 'wd-sub' }, x.series + '系列' + (x.why.length ? '。' + x.why.join('；') : ''))), start(x.title, x.keyword)); }))));
+      P.push(card(h('h2', null, '每個主題的文章數'), h('ul', null, g.topics.map(function (t) { return h('li', { className: 'wd-row' }, h('div', null, t.title), h('span', { className: 'wd-sub' }, t.count + ' 篇' + (t.pillar || t.slug === 'notes' ? '' : '，還沒有總整理文章'))); })),
+        g.empty.length ? h('p', { style: { marginTop: '12px' } }, '還沒有文章的小類：' + g.empty.map(function (s) { return (C.TOPIC[s.topic] || '') + '的「' + s.title + '」'; }).join('、') + '。') : null));
+      var fix = [];
+      g.orphans.forEach(function (p) { fix.push(h('li', { className: 'wd-row' }, h('div', null, link(p), h('div', { className: 'wd-sub' }, '沒有其他文章的內文連過來。可以從這幾篇加連結：' + C.linkIdeas(Object.assign({}, p, { body: '' }), index).back.slice(0, 2).map(function (l) { return '〈' + l.title + '〉'; }).join('、'))), h('button', { type: 'button', onClick: function (e) { V.copy('[' + p.title + '](' + p.url + ')', e); } }, '複製連結'))); });
+      g.noSub.forEach(function (p) { fix.push(h('li', { className: 'wd-row' }, h('div', null, link(p), h('div', { className: 'wd-sub' }, '還沒有選小類')))); });
+      g.dead.forEach(function (d) { fix.push(h('li', { className: 'wd-row' }, h('div', null, link(d.from), h('div', { className: 'wd-sub' }, '連到不存在的文章：' + d.slug)))); });
+      P.push(card(h('h2', null, '舊文章可以補的地方'), fix.length ? h('ul', null, fix) : h('p', null, '目前沒有要補的。')));
+      return P;
+    },
+    series: function () { return [h('p', null, '同一個系列有 2 篇以上上線，文章最下面會自動出現整個系列的連結。題目可以在後台的「文章系列」增加或修改。')].concat(C.series(index).map(function (s) { return card(h('h2', null, s.name), s.goal ? h('p', { className: 'wd-sub' }, s.goal) : null, V.seriesView(h, s)); })); },
+    kw: function () {
+      var res = h('div', { role: 'status' }), inp = h('input', { id: 'q', type: 'search', maxlength: '40', placeholder: '例如：紫微斗數 夫妻宮', autocomplete: 'off' }), only = false, topic = '', list = h('div');
+      var row = function (w) { var c = C.covered(w, index), cls = !c ? '' : c.how === '寫過' ? 'ok' : 'should'; return h('li', { className: 'wd-row' }, h('span', { className: 'wd-tag ' + cls }, c ? c.how : '還沒寫'), h('div', null, w, c ? h('div', { className: 'wd-sub' }, link(c.post)) : null), c && c.how === '寫過' ? null : start(w, w)); };
+      var f = h('form', { className: 'find' }, h('div', null, h('label', { 'for': 'q' }, '查一個字，看大家接著搜什麼'), inp), h('button', { type: 'submit' }, '查詢'));
+      f.addEventListener('submit', function (e) {
+        e.preventDefault(); var q = inp.value.trim(); if (!q) { inp.focus(); return; } res.replaceChildren(h('p', null, '查詢中…'));
+        fetch('/api/seo/suggest?q=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (d) { if (!d.ok) throw new Error(d.error); res.replaceChildren(d.words.length ? h('ul', null, d.words.map(row)) : h('p', null, 'Google 沒有給「' + q + '」的建議，換短一點的字試試。')); }).catch(function (e2) { res.replaceChildren(h('p', null, '查不到：' + (/[\u4e00-\u9fff]/.test(e2.message) ? e2.message : '連線有問題，請再試一次') + '。下面存好的清單還是可以用。')); });
+      });
+      var draw = function () { list.replaceChildren.apply(list, kw.groups.filter(function (g) { return !topic || g.topic === topic; }).map(function (g) { var ws = only ? g.words.filter(function (w) { return !C.covered(w, index); }) : g.words; return ws.length ? h('details', { open: !!topic }, h('summary', null, g.seed + '（' + ws.length + '）'), h('ul', null, ws.map(row))) : ''; }).filter(Boolean)); };
+      var bs = [['', '全部']].concat(Object.keys(C.TOPIC).map(function (k) { return [k, C.TOPIC[k]]; })).map(function (t) { var b = h('button', { type: 'button', 'aria-pressed': String(t[0] === topic), className: t[0] === topic ? 'on' : '', onClick: function () { topic = t[0]; bs.forEach(function (x) { x.className = x === b ? 'on' : ''; x.setAttribute('aria-pressed', String(x === b)); }); draw(); } }, t[1]); return b; });
+      var ob = h('button', { type: 'button', 'aria-pressed': 'false', onClick: function () { only = !only; ob.className = only ? 'on' : ''; ob.setAttribute('aria-pressed', String(only)); draw(); } }, '只看還沒寫的');
+      if (kw) draw();
+      return [card(f, res), card(h('h2', null, '命理常見的搜尋'), h('p', { className: 'wd-sub' }, kw ? '來自' + kw.source + '，' + kw.date + ' 整理。這代表有人這樣搜，但看不出搜尋次數，排序也不代表熱門程度。只差一顆星或一個字的搜尋，通常寫在同一篇就好，不用每個都開一篇。' : '清單沒有讀到，請重新整理。'), h('div', { className: 'filters' }, bs, ob), list)];
+    },
+    check: function () {
+      var out = h('div'), t; var field = function (id, name, tag, ph) { var i = h(tag, { id: id, placeholder: ph }); i.value = draft[id]; i.addEventListener('input', function () { draft[id] = i.value; clearTimeout(t); t = setTimeout(go, 400); }); return [h('label', { 'for': id }, name), i]; };
+      var skip = ['slug', 'topic', 'description', 'cover', 'faq', 'tags'];   // 這些欄位這裡沒有，後台那邊才檢查
+      var go = function () {
+        if (!draft.title && !draft.body) { out.replaceChildren(); return; }
+        out.replaceChildren(card(V.report(h, { title: draft.title, body: draft.body, seo: { keyword: draft.keyword } }, index, skip)));
+      };
+      var c = card(h('h2', null, '貼上文章檢查'), h('p', { className: 'wd-sub' }, '內容只在你的瀏覽器裡比對，不會送出去。在後台寫文章時，右邊也會直接顯示同樣的檢查，還會多看摘要、封面和分類。'), field('title', '標題', 'input', ''), field('keyword', '主要關鍵字', 'input', '客人會打什麼字找到這篇'), field('body', '內文', 'textarea', ''));
+      setTimeout(go, 0); return [c, out];
+    }
+  };
+  function show(t, push) { tab = views[t] ? t : 'next'; document.querySelectorAll('nav button').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.t === tab)); }); app.replaceChildren.apply(app, views[tab]()); if (push) { history.replaceState(null, '', '#' + tab); window.scrollTo(0, 0); } }
+  document.querySelectorAll('nav button').forEach(function (b) { b.addEventListener('click', function () { if (index) show(b.dataset.t, true); }); });
+  Promise.all([V.load(), fetch('/admin/keywords.json').then(function (r) { return r.json(); }).catch(function () { return null; })]).then(function (r) { index = r[0]; kw = r[1]; show(location.hash.slice(1)); }, function () { app.replaceChildren(h('p', null, '文章清單讀不到，請重新整理再試一次。')); });
+})();
+</script>
+</body>
+</html>
