@@ -92,6 +92,8 @@
     // 個資：草稿放在公開的 GitHub，這一項一定要擋
     var pii = (body + JSON.stringify(a.faq) + a.description).match(/09\d{2}[-\s]?\d{3}[-\s]?\d{3}|[\w.+-]+@[\w-]+\.[\w.]+|(?:19|20)\d{2}\s*[年/.-]\s*\d{1,2}\s*[月/.-]\s*\d{1,2}\s*日?\s*[^，。\n]{0,6}(?:時|生|點)|民國\s*\d{2,3}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日/);
     add('must', 'pii', !pii, '規範', '沒有看到電話、Email 或生辰', '看起來有個人資料「' + (pii ? pii[0].slice(0, 20) : '') + '」。草稿別人也看得到，請先拿掉');
+    var hole = (body + a.description).match(/【[^】\n]{0,30}(?:補|待)[^】\n]{0,30}】/g) || [];
+    add('must', 'hole', !hole.length, '規範', '沒有留空的地方', '還有 ' + hole.length + ' 個地方要你補，第一個是「' + (hole[0] || '') + '」');
     // 圖片、常見問題
     add('should', 'cover', a.image, '規範', '有封面', '還沒有封面（分享到 LINE、FB 會沒有圖）');
     if (a.image) add('should', 'cover-alt', a.imageAlt, 'Google', '封面有說明', '封面還沒寫說明');
@@ -193,6 +195,15 @@
     var hit = index.posts.filter(function (p) { return hasAll(p.keyword, ts) && ts.join('').length * 2 >= terms(p.keyword).join('').length; })[0]; if (hit) return { how: '寫過', post: hit };
     var q = index.posts.filter(function (p) { return hasAll(p.title, ts) || arr(p.faq).some(function (x) { return hasAll(x, ts); }) || hasAll(arr(p.headings).join(' '), ts); })[0]; return q ? { how: '提過', post: q } : null;
   }
+  /* ── 熱門度 ── 數字是 Google 搜尋趨勢的相對熱度，「正緣」＝1；沒量過就回 null，不猜 */
+  function heat(word, kw) {
+    var H = kw && kw.heat; if (!H || !word) return null;
+    if (!H._n) { var m = {}; Object.keys(H.words).forEach(function (k) { m[norm(k)] = { word: k, v: H.words[k] }; }); Object.defineProperty(H, '_n', { value: m, enumerable: false }); }
+    var hit = H._n[norm(word)]; if (!hit) return null;
+    var v = hit.v; return { word: hit.word, v: v, level: v >= 1 ? 'hot' : v >= 0.1 ? 'warm' : 'cold', text: v >= 1 ? '熱門' : v >= 0.1 ? '有人搜' : '很少人搜', mix: arr(H.mix).indexOf(hit.word) >= 0 };
+  }
+  // 「紫微斗數 化忌」→ 單打「化忌」的人更多時，回傳那個短字
+  function shorter(word, kw) { var s = String(word || '').replace(/紫微斗數/g, '').trim(); if (!s || norm(s) === norm(word)) return null; var a = heat(word, kw), b = heat(s, kw); return b && b.v >= 0.1 && (!a || b.v > a.v * 2) ? b : null; }
   // 下一篇寫什麼：系列還缺的，優先挑「小類還空著」「大家有在搜」「系列快完成」
   function next(index, kw, today) {
     var now = today ? new Date(today) : new Date();
@@ -201,15 +212,26 @@
       s.items.forEach(function (i) {
         if (i.post || !i.keyword || seen[norm(i.keyword)]) return; seen[norm(i.keyword)] = 1;
         var ts = terms(i.keyword), n = words.filter(function (w) { return hasAll(w, ts); }).length, left = s.items.length - s.done, few = (g.topics.filter(function (t) { return t.slug === s.topic; })[0] || {}).count;
-        var why = [], days = i.due ? Math.ceil((new Date(i.due) - now) / 864e5) : NaN, soon = days >= 0 && days <= 90;
-        if (soon) why.push('有時間性，最好在 ' + i.due + ' 前上線'); if (n) why.push('Google 有 ' + n + ' 個相關的搜尋建議'); if (few <= 2) why.push('「' + (TOPIC[s.topic] || '') + '」主題目前只有 ' + few + ' 篇'); if (left <= 2) why.push('寫完系列就只差 ' + (left - 1) + ' 篇');
+        var why = [], ht = heat(i.keyword, kw), days = i.due ? Math.ceil((new Date(i.due) - now) / 864e5) : NaN, soon = days >= 0 && days <= 90;
+        if (soon) why.push('有時間性，最好在 ' + i.due + ' 前上線'); if (ht && ht.level !== 'cold') why.push('「' + ht.word + '」' + (ht.level === 'hot' ? '很多人搜' : '有人在搜')); else if (n) why.push('Google 有 ' + n + ' 個相關的搜尋建議'); if (few <= 2) why.push('「' + (TOPIC[s.topic] || '') + '」主題目前只有 ' + few + ' 篇'); if (left <= 2) why.push('寫完系列就只差 ' + (left - 1) + ' 篇');
         var c = covered(i.keyword, index); if (c) why.push('〈' + c.post.title + '〉' + (c.how === '寫過' ? '已經寫到，先確認角度不同' : '簡短提過'));
-        out.push({ title: i.title, keyword: i.keyword, series: s.name, topic: s.topic, why: why, v: Math.min(n, 6) + (soon ? 8 : 0) + (few <= 2 ? 4 : 0) + (left <= 2 ? 2 : 0) - (c ? (c.how === '寫過' ? 4 : 1) : 0) });
+        out.push({ title: i.title, keyword: i.keyword, series: s.name, topic: s.topic, why: why, heat: ht, v: Math.min(n, 6) + (ht ? { hot: 5, warm: 3, cold: 0 }[ht.level] : 0) + (soon ? 8 : 0) + (few <= 2 ? 4 : 0) + (left <= 2 ? 2 : 0) - (c ? (c.how === '寫過' ? 4 : 1) : 0) });
       });
     });
     return out.sort(function (a, b) { return b.v - a.v; });
   }
-  // 帶著題目開一篇新的（只預填標題和關鍵字，內容你自己寫）
-  function newUrl(title, keyword) { return '/admin/#/collections/blog/new?title=' + encodeURIComponent(title) + '&seo.keyword=' + encodeURIComponent(keyword || ''); }
-  return { TOPIC: TOPIC, ASK: ASK, check: check, overlap: overlap, linkIdeas: linkIdeas, series: series, seriesOf: seriesOf, gaps: gaps, covered: covered, next: next, newUrl: newUrl, normalize: normalize, norm: norm, terms: terms };
+  // 帶著內容開一篇新的後台草稿（在瀏覽器裡帶過去，按「儲存」前不會送出）
+  // 後台會把半形的 " ' & < > 變成代碼，所以先換成全形；引言的 > 會拿掉，到後台再按一次引言
+  function safe(t) { return String(t || '').replace(/^>\s?/gm, '').replace(/"([^"\n]*)"/g, '「$1」').replace(/"/g, '”').replace(/'/g, '’').replace(/&(?![^()\s]*\))/g, '＆').replace(/</g, '＜').replace(/>/g, '＞'); }
+  function newUrl(title, keyword, more) { more = more || {}; var q = [['title', title], ['seo.keyword', keyword], ['description', more.description], ['body', more.body]].filter(function (x) { return x[1]; }); return '/admin/#/collections/blog/new?' + q.map(function (x) { return x[0] + '=' + encodeURIComponent(safe(x[1])); }).join('&'); }
+  /* ── 給 Muse（或其他 AI）的寫作指示 ── 重點：只能用大正自己發過的內容，不夠就留空給大正補 */
+  function brief(input, index) {
+    var a = normalize(input), ov = overlap(a, index).filter(function (o) { return o.level !== 'low'; }).slice(0, 2), li = linkIdeas(a, index).out.filter(function (l) { return !ov.some(function (o) { return o.slug === l.slug; }); }).slice(0, 3);
+    return ['請用我自己在 Threads 發過的貼文，幫我整理一篇部落格文章的草稿。', '', '題目：' + (a.title || '【先跟我確認題目】'), '主要關鍵字：' + (a.keyword || '【先跟我確認】'),
+      '', '內容怎麼來：', '- 觀點和例子只用我發過的貼文，寫完在草稿外面列出用了哪幾則。', '- 貼文裡沒有的觀點、案例、數字和好評都不要自己編。缺的地方寫【大正補：缺什麼】。', '- 客人的姓名、生辰、職業等看得出是誰的細節都拿掉。',
+      '', '怎麼寫：', '- 用繁體中文，稱呼讀者「你」，自稱「我」。', '- 開頭兩段先回答題目的問題，從讀者的處境說起。', '- 用 3～6 個大標題（##），底下需要才用小標題（###），不要用 #。', '- 每段 2～4 句，不要一句一段。最後一段「整理一下」放 3～5 點重點。', '- 不說「注定」「一定會」，不用「財庫」，不寫開運改運，不判斷疾病、壽命和投資。談到健康、法律或金錢，提醒找專業人員。', '- 關鍵字自然出現就好，不要一直重複。']
+      .concat(ov.length ? ['', '我已經寫過這些，角度要不同，內文可以連過去：'].concat(ov.map(function (o) { return '- [' + o.title + '](' + o.url + ')'; })) : [], li.length ? ['', '內文請自然連到其中 1～2 篇：'].concat(li.map(function (l) { return '- [' + l.title + '](' + l.url + ')'; })) : [],
+        ['', '最後請用 Markdown 給我：標題（32 字以內）、摘要（80～120 字）、內文、2～5 題常見問題。']).join('\n');
+  }
+  return { TOPIC: TOPIC, ASK: ASK, check: check, overlap: overlap, linkIdeas: linkIdeas, series: series, seriesOf: seriesOf, gaps: gaps, covered: covered, next: next, newUrl: newUrl, heat: heat, shorter: shorter, brief: brief, normalize: normalize, norm: norm, terms: terms };
 });

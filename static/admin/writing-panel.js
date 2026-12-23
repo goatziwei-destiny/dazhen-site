@@ -1,24 +1,22 @@
-/* 把寫作檢查放進後台編輯畫面：右邊預覽區最上面。這裡出任何錯都只顯示一行字，不影響寫文章和存檔。 */
+/* 把寫作工作台放進後台：右下角一顆按鈕，按了才打開。這裡出任何錯都不影響寫文章和存檔。 */
 (function () {
   'use strict';
   if (!window.CMS || !window.createClass || !window.h || !window.WritingView) return;
-  var V = window.WritingView, h = window.h;
-  CMS.registerPreviewStyle(V.CSS + 'body{margin:0;padding:18px;background:#f5f3ef}.wp-art{max-width:680px;margin:26px 0 0;padding:20px 0 0;border-top:3px solid #1b2845;font-family:"PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.9;color:#2b2b2b}.wp-art h1{font-size:28px;line-height:1.4}.wp-art img{max-width:100%;height:auto}', { raw: true });
+  var V = window.WritingView, h = window.h, now = null, P, editing = function () { return /\/collections\/blog\/(new|entries\/)/.test(location.hash); };
+  // 預覽區只放文章本身；同時把目前內容交給面板
+  CMS.registerPreviewStyle('body{margin:0;padding:22px;background:#fff}.wp-art{max-width:680px;font-family:"PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.9;color:#2b2b2b}.wp-art h1{font-size:28px;line-height:1.4}.wp-art img{max-width:100%;height:auto}', { raw: true });
   CMS.registerPreviewTemplate('blog', window.createClass({
-    getInitialState: function () { return { index: null }; },
-    componentDidMount: function () { var me = this; me.on = true; V.load().then(function (d) { if (me.on) me.setState({ index: d }); }, function () { /* 沒讀到：報告裡會說明 */ }); },
-    componentWillUnmount: function () { this.on = false; },
-    render: function () {
-      var d = this.props.entry.get('data'), a = d && d.toJS ? d.toJS() : {}, rep;
-      try { rep = V.report(h, a, this.state.index); } catch (e) { rep = h('div', { className: 'wd' }, '檢查暫時不能用，可以照常寫和儲存。'); if (window.console) console.warn('[寫作檢查]', e); }
-      return h('div', null, h('p', { className: 'wd' }, h('a', { href: '/admin/desk/', target: '_blank', rel: 'noopener' }, '開寫作工作台：找題目、看系列、查關鍵字')), rep, h('div', { className: 'wp-art' }, h('h1', null, a.title || ''), this.props.widgetFor('image'), this.props.widgetFor('body')));
-    }
+    send: function () { try { var d = this.props.entry.get('data'); now = d && d.toJS ? d.toJS() : {}; if (P) P.touch(now); } catch (e) { if (window.console) console.warn('[寫作檢查]', e); } },
+    componentDidMount: function () { this.send(); }, componentDidUpdate: function () { this.send(); }, componentWillUnmount: function () { now = null; },
+    render: function () { var d = this.props.entry.get('data'); return h('div', { className: 'wp-art' }, h('h1', null, (d && d.get('title')) || ''), this.props.widgetFor('image'), this.props.widgetFor('body')); }
   }));
-  // 左下角：去工作台（找題目、看系列、查關鍵字）
-  var a = document.createElement('a'); a.href = '/admin/desk/'; a.textContent = '寫作工作台';
-  a.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:9;background:#1b2845;color:#fff;padding:10px 16px;border-radius:8px;font:700 15px/1.5 "PingFang TC","Microsoft JhengHei",sans-serif;text-decoration:none';
-  document.body.appendChild(a);
-  // 正在編輯時收起來，免得蓋到欄位（右邊檢查區最上面有同樣的連結）
-  var sync = function () { a.hidden = /\/(new|entries\/)/.test(location.hash); a.style.display = a.hidden ? 'none' : ''; };
+  // 「去補」：捲到那個欄位
+  function go(name) {
+    var id = name === 'keyword' ? 'seo' : name, l = document.querySelector('label[for^="' + (name === 'keyword' ? 'keyword' : id) + '-field"]') || document.querySelector('label[for^="' + id + '-field"]'); if (!l) return;
+    var i = document.getElementById(l.getAttribute('for')); l.scrollIntoView({ block: 'center' }); if (i && i.focus) i.focus({ preventScroll: true });
+    if (window.innerWidth < 900) P.show(false);
+  }
+  P = V.panel({ tab: 'next', get: function () { return editing() ? now : null; }, go: go, none: '打開一篇文章，就可以在這裡檢查。如果已經打開了，請按右上角的眼睛圖示，把預覽打開。' });
+  var was = null, sync = function () { var on = editing(), key = location.hash.split('?')[0]; P.label(on ? '檢查文章' : '寫作工作台'); if (key !== was) { was = key; P.reset(on ? 'check' : 'next'); P.show(false); } };
   window.addEventListener('hashchange', sync); sync();
 })();

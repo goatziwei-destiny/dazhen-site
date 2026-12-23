@@ -19,6 +19,10 @@ const T = {
   '系列設定完整': () => index.series.forEach((s) => { assert(C.TOPIC[s.topic], s.name); s.items.forEach((i) => { assert(i.title, s.name); if (i.slug) assert(index.posts.some((p) => p.slug === i.slug) || i.slug === 'children-palace-guide', i.slug); }); }),
   '有時間性的題目排前面': () => assert.equal(C.next(index, kw, '2026-12-23')[0].keyword, '2027 流年'),
   '關鍵字判斷': () => { assert.equal(C.covered('復合儀式有用嗎', index).how, '寫過'); assert.equal(C.covered('紫微斗數 夫妻宮 七殺', index), null); assert.equal(C.covered('紫微斗數 離婚', index).how, '提過'); },
+  '熱門度': () => { assert.equal(C.heat('化忌', kw).level, 'hot'); assert.equal(C.heat('調頻復合', kw).level, 'cold'); assert.equal(C.heat('沒量過的字', kw), null); assert.equal(C.shorter('紫微斗數 命宮', kw).word, '命宮'); assert.equal(C.shorter('命宮', kw), null); },
+  '留空的地方要補': () => { assert(failed({ title: 'x', body: '這裡【大正補：你的例子】。' }).includes('hole')); assert(!failed({ title: 'x', body: '【提醒】先看命宮。' }).includes('hole')); },
+  '給 Muse 的指示': () => { const t = C.brief({ title: '調頻復合有用嗎', seo: { keyword: '調頻復合' } }, index); assert(/不要自己編/.test(t) && /大正補/.test(t) && /\/blog\//.test(t) && !/undefined/.test(t)); C.brief({}, null); },
+  '帶到後台的網址': () => { const q = new URLSearchParams(C.newUrl('標題&1', '字', { body: '## 大\n\n> 內文 "100%"' }).split('?')[1]); assert.equal(q.get('title'), '標題＆1'); assert.equal(q.get('body'), '## 大\n\n內文 「100%」'); },
 };
 (async () => {
   let bad = 0; for (const k of Object.keys(T)) { try { await T[k](); console.log('✅ ' + k); } catch (e) { bad++; console.log('❌ ' + k + '：' + e.message.split('\n')[0]); } }
