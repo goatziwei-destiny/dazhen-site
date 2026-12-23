@@ -59,6 +59,7 @@ ul>.r:first-child{border-top:0}aside details{border-top:1px solid var(--line)}as
 .dock{display:none}
 dialog{width:min(680px,calc(100vw - 24px));border:0;border-radius:12px;padding:24px 28px;color:var(--ink);box-shadow:0 20px 60px rgba(27,40,69,.4)}dialog::backdrop{background:rgba(27,40,69,.5)}dialog h2{font-size:20px}#paste{height:38vh;overflow:auto;border:1px solid #98a4b8;border-radius:8px;padding:12px 14px;margin:0 0 12px}.row{display:flex;gap:10px;flex-wrap:wrap}
 @media(max-width:1180px){.cols{grid-template-columns:minmax(0,1fr) 320px}.top h1{width:auto}nav{position:fixed;z-index:30;top:60px;bottom:0;left:0;width:300px;background:var(--mist);box-shadow:4px 0 24px rgba(27,40,69,.25);visibility:hidden;transform:translateX(-100%);transition:transform .18s,visibility .18s}body.left nav{visibility:visible;transform:none}.dock{display:flex;position:fixed;z-index:10;left:14px;bottom:14px}.dock button{box-shadow:0 2px 12px rgba(27,40,69,.25)}.dock [data-side=right],.dock .go{display:none}}
+@media(min-width:861px) and (max-width:1180px){#state{padding-left:100px}}
 @media(max-width:860px){
  .top{padding:0 10px;gap:8px}.top h1,.top .go{display:none}.cols{display:block;height:auto}.cols>*{overflow:visible}main{padding:10px 0 110px}
  .paper{padding:24px 18px 40px;border-radius:0;min-height:60vh}.meta{padding:8px 18px;border-radius:0}.bar{top:0;margin-left:-6px;margin-right:-6px}.bar button{padding:2px 8px}#title{font-size:25px}.two{grid-template-columns:1fr;gap:0}#state{padding:0 18px}
