@@ -131,12 +131,28 @@ seo:
 - 寫的時候自動留在那台電腦；按「存成草稿」才進後台（分支 cms/blog/網址代稱，和 Decap 的草稿同一種）。工作台沒有發布功能，發布在後台「作業流程」按。
 - 後台那份比較新時不會蓋掉，會請你打開對照。存檔程式在 static/admin/writing-save.js，只寫得到 cms/ 開頭的分支。
 - 後台編輯畫面右下角「檢查文章」是同一套規則。
+- 「寫新的一篇」：打題目（例如「2027 感情運」），會給三個標題、內文順序、大家也會搜的字。可以放進稿紙自己寫，或複製提示詞給 Muse；Muse 寫好整篇貼回同一張稿紙。架構在 static/admin/writing-plan.js。
+- 已上線的文章可以從左邊、搜尋結果、重複提醒「拉出來改」，存成的是修改草稿，網站要等後台發布才會變。大改才勾「標上更新日期」。
+- 「發布前檢查」：列出一定要改的、改了會更好的、要自己確認的。
+- 觀念類文章不用定期改；標題有年份的每年寫新的一篇，舊的連到新的。10 月到隔年 3 月會提醒寫年份題目。
+- 舊文章要不要改，看 Search Console 最近 4 週和再前 4 週的數字。出現不到 50 次、上線或修改不到 4 週，都不給建議。點擊率只和自己的網站比，不用外面的標準。
 - 請 Muse 寫草稿：右邊「請 Muse 先寫草稿」複製指示給它。它只能用大正發過的貼文，缺的留【大正補：…】，沒補完會列為要修。
 - 近期熱門（keywords.json 的 recent）是近 90 天和「紫微斗數」一起被搜的字，建議一個月更新一次；快到的日子寫在 writing-core.js 的 DAYS，用到 2028 年。
 - 熱門度來自 Google 搜尋趨勢，以「正緣」為基準互相比較，不是搜尋次數；存在 static/admin/keywords.json 的 heat。
 - 系列和還沒寫的題目在後台「文章系列」改（data/writing.json）。同系列有 2 篇以上上線，文章下面會自動出現系列連結。
 - 檢查規則在 static/admin/writing-core.js。改了這份規範要一起改那裡，再跑 `hugo && node tools/writing-desk-test.js`。
 - 常見搜尋存在 static/admin/keywords.json，是某一天整理的 Google 搜尋建議，不是搜尋量。
+
+#### 接上 Search Console（做一次）
+
+程式是 functions/api/gsc.js，只讀，只有能寫入這個 repo 的後台登入才拿得到數字。金鑰只放在 Cloudflare，不放進 repo、不貼到對話。
+
+1. 用管理 Search Console 的 Google 帳號，在 Google Cloud 建立專案，啟用「Google Search Console API」。
+2. 「服務帳戶」建立一個，角色不用選；在它的「金鑰」新增 JSON 金鑰。
+3. Search Console →「設定」→「使用者和權限」，加入服務帳戶的 Email，權限「受限」。
+4. Cloudflare Pages 的 dazhen-site →「設定」→「變數和密碼」，新增密碼 `GSC_SERVICE_ACCOUNT`，貼上 JSON 全文，重新部署。
+
+不想用了：在 Search Console 移除那個使用者，或在 Google Cloud 刪掉金鑰。
 
 ## 六、給 ChatGPT 的提示詞範本
 

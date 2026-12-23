@@ -47,13 +47,14 @@
     var pr, B = encodeURIComponent(o.branch);
     return api('GET', '/pulls?state=open&base=main&head=' + encodeURIComponent(OWNER + ':' + o.branch)).then(function (ps) {
       pr = ps[0] || null; if (pr) return null;
-      return Promise.all([o.mayExist ? null : file(o.path, 'main'), none(api('GET', '/git/ref/heads/' + enc(o.branch)))]).then(function (r) {
-        if (r[0]) throw err('exists', '這個網址代稱已經有上線的文章，請換一個。');
-        if (r[1]) { if (o.started) return null; throw err('exists', '這個網址代稱以前用過，請換一個。'); }
+      return Promise.all([o.mayExist && !o.sha ? null : file(o.path, 'main'), none(api('GET', '/git/ref/heads/' + enc(o.branch)))]).then(function (r) {
+        if (o.mayExist && o.sha && !o.started && (!r[0] || r[0].sha !== o.sha)) throw err('newer', '網站上這篇在你打開之後被改過，所以沒有存。');
+        if (r[0] && !o.mayExist) throw err('exists', '這個網址代稱已經有上線的文章，請換一個。');
+        if (r[1]) { if (o.started) return null; throw err('exists', o.mayExist ? '這篇有一份沒處理完的修改留在後台。先到後台「作業流程」看一下，再回來存。' : '這個網址代稱以前用過，請換一個。'); }
         return api('GET', '/git/ref/heads/main').then(function (m) { return api('POST', '/git/refs', { ref: 'refs/heads/' + o.branch, sha: m.object.sha }); }).then(function () { if (o.onStart) o.onStart(); });
       });
     }).then(function () { return file(o.path, o.branch); }).then(function (cur) {
-      if (cur && pr && cur.sha !== o.sha) throw o.sha ? err('newer', '後台那份比較新，沒有存。請從左邊重新打開那篇草稿，再把這次改的補上。') : err('exists', '後台已經有同一個網址代稱的草稿。請從左邊打開那篇，或換一個網址代稱。');
+      if (cur && (pr || (o.sha && !o.started)) && cur.sha !== o.sha) throw o.sha ? err('newer', '後台那份比較新，沒有存。請從左邊重新打開那篇草稿，再把這次改的補上。') : err('exists', '後台已經有同一個網址代稱的草稿。請從左邊打開那篇，或換一個網址代稱。');
       return (o.images || []).reduce(function (p, im) { return p.then(function () { return file(im.path, o.branch); }).then(function (c) { return c ? null : api('PUT', '/contents/' + enc(im.path), { message: 'Upload “' + im.path + '”', content: im.b64, branch: o.branch }); }); }, Promise.resolve())
         .then(function () { var d = { message: o.message, content: b64(o.text), branch: o.branch }; if (cur) d.sha = cur.sha; return api('PUT', '/contents/' + enc(o.path), d); });
     }).then(function (res) {
@@ -63,5 +64,10 @@
   }
   /* 預覽網址：Cloudflare 會寫在 PR 留言裡，存好後大約一兩分鐘才有 */
   function preview(n) { return api('GET', '/issues/' + n + '/comments?per_page=100').then(function (cs) { var u = ''; cs.forEach(function (c) { if (c.user && c.user.login !== 'cloudflare-workers-and-pages[bot]') return; var m = /successful/i.test(c.body) && c.body.match(/https:\/\/[a-z0-9-]+\.dazhen-site\.pages\.dev/g); if (m) u = m[m.length - 1]; }); return u; }); }
-  window.WritingSave = { token: token, drafts: drafts, save: save, preview: preview };
+  // 已上線文章的原稿（公開的，沒登入也讀得到）
+  function read(path) { return file(path, 'main').then(function (c) { if (!c) throw err('404', '找不到這篇的原稿，請重新整理再試。'); return { path: path, sha: c.sha, text: unb64(c.content) }; }); }
+  var merged = function (n) { return api('GET', '/pulls/' + n).then(function (p) { return !!p.merged_at; }, function () { return false; }); };
+  // Search Console 的數字：由網站自己的程式去拿，金鑰不會到瀏覽器
+  function gsc() { var t = token(); return fetch('/api/gsc', { headers: t ? { Authorization: 'Bearer ' + t } : {}, cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return { error: 'net' }; }); }
+  window.WritingSave = { read: read, merged: merged, gsc: gsc, token: token, drafts: drafts, save: save, preview: preview };
 })();

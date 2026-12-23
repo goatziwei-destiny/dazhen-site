@@ -283,11 +283,12 @@
   function safe(t) { return String(t || '').replace(/^>\s?/gm, '').replace(/"([^"\n]*)"/g, '「$1」').replace(/"/g, '”').replace(/'/g, '’').replace(/&(?![^()\s]*\))/g, '＆').replace(/</g, '＜').replace(/>/g, '＞'); }
   function newUrl(title, keyword, more) { more = more || {}; var q = [['title', title], ['seo.keyword', keyword], ['description', more.description], ['body', more.body]].filter(function (x) { return x[1]; }); return '/admin/#/collections/blog/new?' + q.map(function (x) { return x[0] + '=' + encodeURIComponent(safe(x[1])); }).join('&'); }
   /* ── 給 Muse（或其他 AI）的寫作指示 ── 重點：只能用大正自己發過的內容，不夠就留空給大正補 */
-  function brief(input, index) {
+  function brief(input, index, plan) {
     var a = normalize(input), ov = overlap(a, index).filter(function (o) { return o.level !== 'low'; }).slice(0, 2), li = linkIdeas(a, index).out.filter(function (l) { return !ov.some(function (o) { return o.slug === l.slug; }); }).slice(0, 3);
     return ['請用我自己在 Threads 發過的貼文，幫我整理一篇部落格文章的草稿。', '', '題目：' + (a.title || '【先跟我確認題目】'), '主要關鍵字：' + (a.keyword || '【先跟我確認】'),
       '', '內容怎麼來：', '- 觀點和例子只用我發過的貼文，寫完在草稿外面列出用了哪幾則。', '- 貼文裡沒有的觀點、案例、數字和好評都不要自己編。缺的地方寫【大正補：缺什麼】。', '- 客人的姓名、生辰、職業等看得出是誰的細節都拿掉。',
       '', '怎麼寫：', '- 用繁體中文，稱呼讀者「你」，自稱「我」。', '- 開頭兩段先回答題目的問題，從讀者的處境說起。', '- 用 3～6 個大標題（##），底下需要才用小標題（###），不要用 #。', '- 每段 2～4 句，不要一句一段。最後一段「整理一下」放 3～5 點重點。', '- 不說「注定」「一定會」，不用「財庫」，不寫開運改運，不判斷疾病、壽命和投資。談到健康、法律或金錢，提醒找專業人員。', '- 關鍵字自然出現就好，不要一直重複。']
+      .concat(plan && plan.heads && plan.heads.length ? ['', '大標題照這個順序，字可以微調：'].concat(plan.heads.map(function (x) { return '## ' + x; })) : [], plan && plan.sug && plan.sug.length ? ['', '大家也會搜這些，內文或常見問題自然回答到 2～3 個，不用全部：'].concat(plan.sug.map(function (x) { return '- ' + x; })) : [], plan && plan.notes && plan.notes.length ? ['', '注意：'].concat(plan.notes.map(function (x) { return '- ' + x; })) : [])
       .concat(ov.length ? ['', '我已經寫過這些，角度要不同，內文可以連過去：'].concat(ov.map(function (o) { return '- [' + o.title + '](' + o.url + ')'; })) : [], li.length ? ['', '內文請自然連到其中 1～2 篇：'].concat(li.map(function (l) { return '- [' + l.title + '](' + l.url + ')'; })) : [],
         ['', '最後請用 Markdown 給我：標題（32 字以內）、摘要（80～120 字）、內文、2～5 題常見問題。']).join('\n');
   }
