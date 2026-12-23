@@ -81,7 +81,8 @@ def snapshot(root):
             if not s['title']: P.append(f'{p} 沒有 title')
             if not s['canonicalOK']: P.append(f'{p} canonical 網址不正確或缺少')
             if s['h1'] != 1: P.append(f'{p} H1 數量為 {s["h1"]}（應為 1）')
-            if s['textLen'] < 150 and p != '/voice/': P.append(f'{p} 原始 HTML 文字過少（{s["textLen"]} 字），爬蟲可能看不到內容')
+            # /booking/ 的內容是嵌進來的預約表單，原始碼本來就只有上下方選單和說明
+            if s['textLen'] < 150 and p != '/booking/': P.append(f'{p} 原始 HTML 文字過少（{s["textLen"]} 字），爬蟲可能看不到內容')
     for t, ps in titles.items():
         if len(ps) > 1: P.append(f'重複標題：{t}（{", ".join(ps)}）')
     for d, ps in descs.items():

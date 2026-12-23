@@ -125,24 +125,36 @@ Stage.prototype.render = function () {
 };
 
 /* ================= 語音版：頁面 ================= */
+var cmpHTML = function () { return window.DZCompare ? window.DZCompare.html(V, !!CFG.showText, true) : ''; };
+var cmpTitle = function () { return on('compareTitle') ? '<span data-k="compareTitle">' + br(window.DZCompare.words(V.compareTitle, !!CFG.showText)) + '</span>' : ''; };
 var SV = {
  get: function () { return '<section class="sec"><div class="wrap">' + title('svGetTitle') + lead('svGetLead') + '<div class="stack">' + card('call', 'svGet1T', 'svGet1D') + card('chart', 'svGet2T', 'svGet2D') + card('face', 'svGet3T', 'svGet3D') + '</div></div></section>'; },
  prep: function () { return '<section class="sec paper"><div class="wrap">' + title('svPrepTitle') + lead('svPrepLead') + '<div class="grid2"><div class="card"><ul class="prep" data-k="svPrepList">' + lines('svPrepList').map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div><div class="card"><ul class="note" style="list-style:disc" data-k="svPrepNotes">' + lines('svPrepNotes').map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div></div></div></section>'; },
  call: function () { return '<section class="sec"><div class="wrap">' + title('svCallTitle') + lead('svCallLead') + '<div class="stack">' + card('call', 'svCall1T', 'svCall1D') + card('line', 'svCall2T', 'svCall2D') + '</div></div></section>'; },
  how: function () { return '<section class="sec"><div class="wrap">' + title('svHowTitle') + lead('svHowLead') + '<ol class="steps flow">' + [1, 2, 3, 4, 5].map(function (n) { return V['svFlow' + n + 'T'] ? '<li><div class="sn"><small>STEP</small><b>' + n + '</b></div><div class="bx">' + T('svFlow' + n + 'W', 'small') + T('svFlow' + n + 'T', 'b') + T('svFlow' + n + 'D') + '</div></li>' : ''; }).join('') + '</ol>' + memtip('svFlowTipT', 'svFlowTipD') + '</div></section>'; },
  refund: function () { return '<section class="sec paper"><div class="wrap">' + title('svRefundTitle') + '<div class="refund" style="margin-top:18px">' + T('svRefundBadge', 'div').replace('<div ', '<div class="badge" ') + '<div class="card"><p style="font-size:16.5px;color:var(--body)" data-k="svRefundBody">' + br(V.svRefundBody) + '</p></div></div></div></section>'; },
+ /* 2026-12-23 大正：比較表也放這頁（預約規則上面）。字跟 /services/ 讀後台同一份，畫法在 js/compare.js */
+ compare: function () { var h = cmpHTML(); return h ? '<section class="sec paper scmp" id="compare"><div class="wrap">' + (cmpTitle() ? '<h2 class="sec-title"><span class="hl">' + cmpTitle() + '</span></h2>' : '') + h + '</div></section>' : ''; },
  rules: function () { return '<section class="sec srules" id="rules"><div class="wrap">' + title('svRulesTitle') + rules() + '</div></section>'; },
  cta: ctaBand
 };
+/* 大標題上面那行：看得出這頁在賣什麼（2026-12-23）。後台的字沒寫「紫微斗數」就幫它補在前面 */
+var eyebrowV = function () { return on('svEyebrow') ? '<div class="eyebrow what">' + (/紫微/.test(V.svEyebrow) ? '' : '紫微斗數') + T('svEyebrow') + '</div>' : ''; };
+/* mob：true＝手機、false＝電腦、'both'＝建置時先寫好的版本（兩種都放，css 的 pre-m／pre-d 依寬度只顯示一種） */
 var heroV = function (mob) {
- return '<section class="hero"><div class="wrap">' + T('svEyebrow', 'div').replace('<div ', '<div class="eyebrow" ') + '<h1>' + T('svTitle') + '<span class="hl">' + T('svTitleHl') + '</span></h1>' + T('svLead', 'p') +
-  (mob ? '<div class="hint">' + T('svScrollHint', 'b') + '<ol class="chips">' + CH_V.slice(0, 4).map(function (c, i) { return '<li' + (i < 4 ? ' data-k="svCh' + (i + 1) + 'Tab"' : '') + '><span>' + (i + 1) + '</span>' + esc(c.tab) + '</li>'; }).join('') + '</ol>' + CHEV + '</div>'
-   : '<div class="cta-mini" style="margin-top:20px"><div class="price">' + price() + '<small>' + T('svPriceUnit') + '</small></div>' + ctaBtns() + '</div>') +
+ var hint = function () { return '<div class="hint">' + T('svScrollHint', 'b') + '<ol class="chips">' + CH_V.slice(0, 4).map(function (c, i) { return '<li' + (i < 4 ? ' data-k="svCh' + (i + 1) + 'Tab"' : '') + '><span>' + (i + 1) + '</span>' + esc(c.tab) + '</li>'; }).join('') + '</ol>' + CHEV + '</div>'; };
+ var buy = function () { return '<div class="cta-mini" style="margin-top:20px"><div class="price">' + price() + '<small>' + T('svPriceUnit') + '</small></div>' + ctaBtns() + '</div>'; };
+ return '<section class="hero"><div class="wrap">' + eyebrowV() + '<h1>' + T('svTitle') + '<span class="hl">' + T('svTitleHl') + '</span></h1>' + T('svLead', 'p') +
+  (mob === 'both' ? '<div class="pre-m">' + hint() + '</div><div class="pre-d">' + buy() + '</div>' : mob ? hint() : buy()) +
   '</div></section>';
 };
 /* 2026-12-22 大正：手機版後半的完整說明跟前面的動畫重複、頁面太長 → 收成一排標題，點開才看內容（電腦版不變） */
 var FOLD_T = { get: 'svGetTitle', call: 'svCallTitle', prep: 'svPrepTitle', how: 'svHowTitle', refund: 'svRefundTitle', rules: 'svRulesTitle' };
 function fold(k) {
+ if (k === 'compare') {   // 比較表預設打開，客人不用點就看得到
+  var c = cmpHTML(); if (!c) return '';
+  return cmpTitle() ? '<details class="fold" data-fold="compare" id="compare" open><summary>' + cmpTitle() + '</summary><div class="fin">' + c + '</div></details>' : '<div class="foldx">' + c + '</div>';
+ }
  var h = strip(SV[k]()).replace(/<h2 class="sec-title">[\s\S]*?<\/h2>/, '');
  if (!on(FOLD_T[k])) return '<div class="foldx">' + h + '</div>';   // 標題清空了就沒有東西可點，直接攤開
  return '<details class="fold" data-fold="' + k + '"' + (k === 'rules' ? ' id="rules"' : '') + '><summary>' + T(FOLD_T[k]) + '</summary><div class="fin">' + h + '</div></details>';
@@ -152,7 +164,7 @@ function renderVM() {
  var panes = [0, 1, 2, 3].map(function (i) { return '<div class="sm pane" data-ch="' + i + '"><div class="phead"><div class="smtop"><span>' + (i + 1) + '／4</span>' + D(i) + '</div>' + T('svCh' + (i + 1) + 'T', 'h2') + T('svCh' + (i + 1) + 'S', 'p').replace('<p ', '<p class="sh" ') + '</div><div class="nxt">繼續往下滑，下一段：' + esc(CH_V[i + 1].tab) + CHEV + '</div></div>'; });
  panes.push('<div class="sm pane" data-ch="4"><div class="phead"><div class="smtop"><span>準備好了</span></div>' + T('svReadyTitle', 'h2') + '<p class="sh">' + price() + T('svPricePer') + '</p></div><div class="nxt">想看完整的文字說明，繼續往下' + CHEV + '</div></div>');
  return heroV(true) + pinHTML('pinvoice', '<div class="mini"></div>', panes) + '<div class="sm-end"></div>' +
-  '<div class="folds" id="folds"><div class="wrap"><div class="divider">想看細節，點開來看</div>' + ['get', 'call', 'prep', 'how', 'refund', 'rules'].map(fold).join('') + '</div></div>' + SV.cta();
+  '<div class="folds" id="folds"><div class="wrap"><div class="divider">想看細節，點開來看</div>' + ['get', 'call', 'prep', 'how', 'refund', 'compare', 'rules'].map(fold).join('') + '</div></div>' + SV.cta();
 }
 var strip = function (h) { return h.replace(/^<section[^>]*>/, '').replace(/<\/section>$/, '').replace('<div class="wrap">', '').replace(/<\/div>$/, ''); };
 var SS = function (ch, html, noMini) { return '<div class="ssec" data-ch="' + ch + '">' + (noMini ? '' : '<div class="mini" data-mini="' + ch + '"></div>') + html + '</div>'; };
@@ -163,7 +175,7 @@ function storyCols(withReady) {
 }
 var storyHTML = function (withReady) { return '<div class="wrap"><div class="story"><div class="stick" id="stC"><div class="ph"></div><div class="cap2"></div></div><div class="col">' + storyCols(withReady) + '</div></div></div>'; };
 function renderVD() {
- return heroV(false) + storyHTML(true) + ['rules', 'cta'].map(function (k) { return SV[k](); }).join('');
+ return heroV(false) + storyHTML(true) + ['compare', 'rules', 'cta'].map(function (k) { return SV[k](); }).join('');
 }
 var stages = [];
 /* ===== 釘住的介紹（2026-12-22 大正：動畫不動，文字跟著滾輪換）=====
@@ -310,11 +322,14 @@ var ST = {
  refund: function () { return '<section class="sec paper tref"><div class="wrap">' + title('txRefundTitle') + '<div class="refund" style="margin-top:18px">' + [1, 2].map(function (n) { return '<div class="card"><b style="font-size:19px" data-k="txRefund' + n + 'T">' + br(V['txRefund' + n + 'T']) + '</b><p style="font-size:16.5px;color:var(--body);margin-top:6px" data-k="txRefund' + n + 'D">' + br(V['txRefund' + n + 'D']) + '</p></div>'; }).join('') + '</div><p class="lead" style="margin:18px 0 0" data-k="txRefundHow">' + br(V.txRefundHow) + '</p></div></section>'; },
  cta: ctaBand
 };
-function renderT() {
+var heroT = function () {
  return '<section class="thero"><div class="wrap">' + T('txEyebrow', 'div').replace('<div ', '<div class="eyebrow" ') +
   '<div class="pr"><b>' + price() + '</b><small data-k="txPriceUnit">' + br(V.txPriceUnit) + '</small>' + (V.txPriceTag ? '<em data-k="txPriceTag">' + br(V.txPriceTag) + '</em>' : '') + '</div><h1>' + T('txTitle') + '<span class="hl">' + T('txTitleHl') + '</span></h1>' +
   '<div class="cta-mini">' + ctaBtns() + '</div>' +
-  '<div class="feat">' + card('nocal', 'txFeat1T', 'txFeat1D', 'star') + card('nophone', 'txFeat2T', 'txFeat2D') + card('line', 'txFeat3T', 'txFeat3D') + '</div></div></section>' +
+  '<div class="feat">' + card('nocal', 'txFeat1T', 'txFeat1D', 'star') + card('nophone', 'txFeat2T', 'txFeat2D') + card('line', 'txFeat3T', 'txFeat3D') + '</div></div></section>';
+};
+function renderT() {
+ return heroT() +
   pinHTML('pintext', TPHONE(), [TP(1, 'A'), TP(2, 'B'), TP(3, 'C')]) + '<div class="sm-end"></div>' +
   ['how', 'notes', 'refund', 'cta'].map(function (k) { return ST[k](); }).join('');
 }
@@ -398,14 +413,24 @@ if (CFG.mode === 'home') {
  return;
 }
 
+/* 建置時先寫進原始碼的版本（scripts/prerender-home.js，2026-12-23）：不靠動畫、從上到下都讀得到，給搜尋引擎、AI 和關掉程式的人看。
+   第一屏跟程式畫的一樣，打開網頁時不會跳；程式一跑起來就換成下面 render() 的動畫版 */
+function renderPlain() {
+ if (KIND === 'text') return heroT() + '<section class="sec"><div class="wrap">' + [1, 2, 3].map(function (n) { return T('txPg' + n + 'T', 'h2') + lead('txPg' + n + 'D'); }).join('') + '</div></section>' + ['how', 'notes', 'refund', 'cta'].map(function (k) { return ST[k](); }).join('');
+ return heroV('both') + ['get', 'call', 'prep', 'how', 'refund'].map(function (k) { return SV[k](); }).join('') +
+  '<section class="sec"><div class="wrap">' + title('svReadyTitle') + '<p class="lead">' + price() + T('svPricePer') + '</p>' + ctaBtns() + '</div></section>' + ['compare', 'rules', 'cta'].map(function (k) { return SV[k](); }).join('');
+}
+if (CFG.prerender) { CFG.prerender = { html: function (d) { if (d) apply(d); return renderPlain(); }, keys: KEYS }; return; }
+if (CFG.pre) apply(CFG.pre);   // 建置當時的後台文字：先用這份畫，後台最新資料回來沒有不同就不用重畫
+
 var app = $('#sp'), sbar = $('#sbar');
 if (KIND === 'text') document.documentElement.classList.add('pg');   // 文字版：整頁吸附，一頁一頁滑
 function render() {
  stages.forEach(function (s) { s.alive = false; }); stages = [];
  var mob = mq.matches; lastMob = mob;
- var open = $$('details.fold[open]', app).map(function (d) { return d.dataset.fold; });   // 後台資料晚到要重畫：客人已經點開的不要關回去
+ var folds = $$('details.fold', app).map(function (d) { return [d.dataset.fold, d.open]; });   // 後台資料晚到要重畫：客人點開、關上的都照原樣
  app.innerHTML = KIND === 'text' ? renderT() : (mob ? renderVM() : renderVD());
- open.forEach(function (k) { var d = $('details.fold[data-fold="' + k + '"]', app); if (d) d.open = true; });
+ folds.forEach(function (f) { var d = $('details.fold[data-fold="' + f[0] + '"]', app); if (d) d.open = f[1]; });
  if (location.hash === '#rules' && !render.hashDone) { var ru = document.getElementById('rules'); if (ru) { if (ru.tagName === 'DETAILS') ru.open = true; setTimeout(function () { var x = document.getElementById('rules'); if (x) x.scrollIntoView(); }, 60); } }   // 從首頁舊連結 /#rules 過來：打開並捲到預約規則
  if (KIND === 'text') mountT(); else mountV(mob);
  /* 底部浮出欄（11/27 大正）：只放「最快可約時間」＋預約鈕，不放價格；文字版不用約時間，所以不放 */
