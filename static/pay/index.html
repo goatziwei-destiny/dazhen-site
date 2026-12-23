@@ -58,6 +58,10 @@ button:disabled{opacity:.55;cursor:default}
 .va{border:1.5px solid #c99a3f;border-radius:14px;padding:16px 14px;text-align:center;margin:0 0 12px}.va small{display:block;font-size:14px;color:var(--muted)}
 .va-bank{font-weight:700;font-size:17px;margin:0}.va-no{font-size:clamp(20px,6.4vw,26px);font-weight:700;color:var(--ink);letter-spacing:.04em;margin:2px 0 10px;line-height:1.4;white-space:nowrap;font-variant-numeric:tabular-nums}
 .va-amt{border-top:1px solid var(--line);margin:14px 0 0;padding:12px 0 0;font-size:15.5px}.va-amt b{font-size:19px}
+.bk{border:0;padding:0;margin:14px 0 8px;min-width:0}.bk legend{font-weight:700;color:var(--ink);font-size:16px;padding:0;margin:0 0 6px}
+.bk-r{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.bk-r label{position:relative;margin:0;font-size:16px;font-weight:700;text-align:center;cursor:pointer}
+.bk-r input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}.bk-r span{display:block;border:1.5px solid var(--line);border-radius:12px;padding:11px 2px;background:#fff;color:var(--ink)}
+.bk-r input:checked+span{border-color:var(--ink);background:var(--ink);color:#fff}.bk-r input:focus-visible+span{outline:3px solid rgba(204,136,84,.45);outline-offset:2px}
 .txtbtn{background:none;border:0;color:var(--ink);text-decoration:underline;text-underline-offset:4px;font-size:15px;font-weight:400;padding:10px;margin:4px auto 0;display:block;width:auto}
 .demo{background:#8f3a4a;color:#fff;border-radius:12px;padding:10px 14px;font-size:13.5px;margin:0 0 14px}
 /* 文字排版規則：避頭尾（標點不在行首）、中文詞語不拆開、中英數字自動留間距、標題與短說明平均斷行、段落避免句尾孤字 */
@@ -80,7 +84,8 @@ p,li,small,.note,.pay-bank,.method-note,.notice-box{text-wrap:pretty}
     <div class="sum" id="sum"></div>
     <div class="info hide" id="stateNote"></div>
     <form id="payBox" class="hide" method="post" action="/api/pay/start">
-      <div class="pm"><label for="pm">選擇付款方式</label><p class="pm-can" id="pmCan"></p><div class="sel"><select id="pm" name="m"></select></div></div>
+      <div class="pm"><label for="pm">選擇付款方式</label><p class="pm-can" id="pmCan"></p><div class="sel"><select id="pm" name="m"></select></div>
+        <fieldset class="bk hide" id="bkBox"><legend>你用哪家銀行轉帳？</legend><div class="bk-r"><label><input type="radio" name="b" value="822"><span>中國信託</span></label><label><input type="radio" name="b" value="013"><span>國泰世華</span></label><label><input type="radio" name="b" value="" checked><span>其他銀行</span></label></div></fieldset></div>
       <input type="hidden" name="o" id="payO"><input type="hidden" name="t" id="payT">
       <button class="gold" id="btnPay" type="submit"></button>
       <p class="note" id="payNote"></p>
@@ -170,9 +175,9 @@ p,li,small,.note,.pay-bank,.method-note,.notice-box{text-wrap:pretty}
     $('pmCan').innerHTML = '可以用：' + list.map(function (k) { return '<span>' + METHODS[k].replace(/（.*/, '') + '</span>'; }).join('、');
     $('pm').innerHTML = list.map(function (k) { return '<option value="' + k + '">' + METHODS[k] + '</option>'; }).join('');
     function sync() {
-      var bank = $('pm').value === 'bank'; $('btnPay').disabled = false;
+      var bank = $('pm').value === 'bank'; $('btnPay').disabled = false; show('bkBox', bank);
       $('btnPay').textContent = (bank ? '取得匯款帳號 ' : '前往付款 ') + money(info.amount);
-      $('payNote').textContent = bank ? '這組帳號只給這張訂單用，匯款後系統會自動確認，不用回報末五碼。' : '會前往統一金流的安全付款頁，卡號不會經過我們的網站。';
+      $('payNote').textContent = bank ? '用中國信託或國泰世華轉帳，選同一家銀行，免跨行手續費。其他銀行也都可以轉，手續費依你的銀行規定。' : '會前往統一金流的安全付款頁，卡號不會經過我們的網站。';
     }
     $('pm').onchange = sync; sync();
     $('payBox').onsubmit = function (e) {
