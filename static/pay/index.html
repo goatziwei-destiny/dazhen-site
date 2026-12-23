@@ -59,6 +59,7 @@ button:disabled{opacity:.55;cursor:default}
 .va-bank{font-weight:700;font-size:17px;margin:0}.va-no{font-size:clamp(20px,6.4vw,26px);font-weight:700;color:var(--ink);letter-spacing:.04em;margin:2px 0 10px;line-height:1.4;white-space:nowrap;font-variant-numeric:tabular-nums}
 .va-amt{border-top:1px solid var(--line);margin:14px 0 0;padding:12px 0 0;font-size:15.5px}.va-amt b{font-size:19px}
 .bk{border:0;padding:0;margin:14px 0 16px;min-width:0}.bk legend{font-weight:700;color:var(--ink);font-size:16px;padding:0;margin:0 0 6px}
+.bk-n{font-size:14px;color:var(--muted);line-height:1.7;margin:0 0 10px}.bk-n span{white-space:nowrap}
 .bk-r{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.bk-r label{position:relative;margin:0;font-size:16px;font-weight:700;text-align:center;cursor:pointer}
 .bk-r input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}.bk-r span{display:block;border:1.5px solid var(--line);border-radius:12px;padding:11px 2px;background:#fff;color:var(--ink)}
 .bk-r input:checked+span{border-color:var(--ink);background:var(--ink);color:#fff}.bk-r input:focus-visible+span{outline:3px solid rgba(204,136,84,.45);outline-offset:2px}
@@ -85,10 +86,10 @@ p,li,small,.note,.pay-bank,.method-note,.notice-box{text-wrap:pretty}
     <div class="info hide" id="stateNote"></div>
     <form id="payBox" class="hide" method="post" action="/api/pay/start">
       <div class="pm"><label for="pm">選擇付款方式</label><p class="pm-can" id="pmCan"></p><div class="sel"><select id="pm" name="m"></select></div>
-        <fieldset class="bk hide" id="bkBox"><legend>想轉到哪家銀行？</legend><div class="bk-r"><label><input type="radio" name="b" value="822"><span>中國信託</span></label><label><input type="radio" name="b" value="013" checked><span>國泰世華</span></label><label><input type="radio" name="b" value="004"><span>台灣銀行</span></label></div></fieldset></div>
+        <fieldset class="bk hide" id="bkBox"><legend>請選擇轉帳銀行</legend><p class="bk-n">有三家可以選，<span>用同一家銀行轉帳免手續費。</span></p><div class="bk-r"><label><input type="radio" name="b" value="822"><span>中國信託</span></label><label><input type="radio" name="b" value="013" checked><span>國泰世華</span></label><label><input type="radio" name="b" value="004"><span>台灣銀行</span></label></div></fieldset></div>
       <input type="hidden" name="o" id="payO"><input type="hidden" name="t" id="payT">
       <button class="gold" id="btnPay" type="submit"></button>
-      <p class="note" id="payNote"></p>
+      <p class="note" id="payNote" style="white-space:pre-line"></p>
     </form>
     <div id="vaBox" class="hide">
       <div class="va"><small>請匯款到這個帳號</small><p class="va-bank" id="vaBank"></p><p class="va-no" id="vaNo"></p><button type="button" class="gold" id="vaCopy">複製帳號</button>
@@ -177,7 +178,7 @@ p,li,small,.note,.pay-bank,.method-note,.notice-box{text-wrap:pretty}
     function sync() {
       var bank = $('pm').value === 'bank'; $('btnPay').disabled = false; show('bkBox', bank);
       $('btnPay').textContent = (bank ? '取得匯款帳號 ' : '前往付款 ') + money(info.amount);
-      $('payNote').textContent = bank ? '不管你用哪家銀行，都可以轉到這三家。匯款後系統會自動確認，不用回報末五碼。' : '會前往統一金流的安全付款頁，卡號不會經過我們的網站。';
+      $('payNote').textContent = bank ? '用其他銀行也可以轉，選哪一家都行。\n匯款後系統會自動確認，不用回報末五碼。' : '會前往統一金流的安全付款頁，卡號不會經過我們的網站。';
     }
     $('pm').onchange = sync; sync();
     $('payBox').onsubmit = function (e) {
