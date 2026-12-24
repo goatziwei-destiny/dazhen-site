@@ -47,7 +47,16 @@ const T = {
     has('link-dup', { body: '[甲](/blog/a/)、[乙](/blog/a/)、[丙](https://starrygoat.com/blog/a/)' }); no('link-dup', { body: '[甲](/blog/a/)、[乙](/blog/b/)、[丙](/blog/c/)' });
     has('cta', { body: '[預約](/booking/)，或看[服務](/services/)。' }); no('cta', { body: '可以[預約](/booking/)。' });
     has('alt', { body: '![IMG_2034.jpg](/images/a.webp)' }); no('alt', { body: '![命盤的夫妻宮標示](/images/a.webp)' });
-    assert(C.ASK.every((q) => q[0] && q[2]) && new Set(C.ASK.map((q) => q[2])).size === C.ASK.length); assert.equal(C.AFTER.length, 3);
+assert.equal(C.RULES.length, 7); assert.equal(C.AFTER.length, 3);
+  },
+  '7 條規則在提示詞、規範和 AI 檢查裡': () => {
+    const a = { title: '夫妻宮怎麼看', description: '摘要文字', body: '內文文字', faq: [{ q: '問一', a: '答一' }], seo: { keyword: '夫妻宮' } }, b = C.brief(a, index, {}), f = C.proof(a), g = fs.readFileSync(path.join(__dirname, '../docs/writing-guide.md'), 'utf8');
+    C.RULES.forEach((r) => { const m = r[1].replace('寫你在', '寫我在'); assert(b.includes(m), r[0]); assert(f.includes(m), r[0]); assert(g.includes(r[1].replace(/寫你|你在/g, (m) => m.replace('你', '大正')).replace(/。$/, '')), '規範 ' + r[0]); });
+    assert(b.includes('【大正補：你在諮詢裡看到的情況】') && b.includes('【大正補：讀者看完可以先做什麼】')); ['夫妻宮怎麼看', '摘要文字', '內文文字', '問一', '答一', '第 5 條你沒辦法判斷真假'].forEach((x) => assert(f.includes(x), x));
+  },
+  '從要求建立索引那天算 4 週': () => {
+    const s = 'how-to-read-wealth-in-chart', go = (m, i, d) => P.advise({ pages: [], prev: [], queries: [] }, index, d || '2026-12-23', m, i).rows.find((r) => r.slug === s);
+    assert(/^12\/10 要求建立索引/.test(go(null, { [s]: '2026-12-10' }).text)); assert(/^12\/20 改過/.test(go({ [s]: '2026-12-20' }, { [s]: '2026-12-10' }).text)); assert.equal(go(null, { [s]: '2026-11-01' }).kind, 'none');
   },
   '近期熱門和時節': () => { assert(C.recent('夫妻宮', kw)); assert(C.recent('流年', kw)); assert.equal(C.recent('紫微斗數 免費', kw), null); assert.equal(C.season('2026-12-23')[0].name, '農曆新年'); assert.deepEqual(C.season('2030-01-01'), []); },
   '標題和架構': () => ['我想寫 2027 的感情運', '2027年工作運勢', '夫妻宮怎麼看', '正緣什麼時候出現', '紫微斗數和八字差在哪', '宮位沒有主星（空宮）怎麼辦', '化忌', '要不要結婚'].forEach((q) => { const p = P.plan(q, '', '2026-12-23'); assert(p.sections.length >= 5 && p.sections.length <= 6, q); p.titles.forEach((t) => { const bad = failed({ title: t, body: P.skeleton(p), seo: { keyword: p.keyword } }).filter((x) => /^(title-len|title-hype|kw-title|kw-h2|h2|skip)$/.test(x)); assert.deepEqual(bad, [], t); }); assert(failed({ title: 'x', body: P.skeleton(p) }).includes('hole')); }),

@@ -183,20 +183,19 @@
     "faq-dup": "把內文裡的那一題刪掉，留常見問題那份。",
     "tags": "用頓號隔開，寫這篇講到的主題。",
     "body": "從稿紙開始寫，或把寫好的文章貼上來。"};
-  // 程式判斷不了、要你自己回答的
-  var ASK = [
-    ['在 Google 搜過這個關鍵字，前幾篇也是文章，而且這篇補得上它們沒講到的事。', '教練', 'serp'],
-    ['標題答應要講的事，內文都有講到。', '教練', 'promise'],
-    ['前兩段就先回答了標題的問題。', '教練', 'answer'],
-    ['每個大標題底下，第一句就先回答那個標題。', '教練', 'lead'],
-    ['有寫到別人沒寫的事，例如你在諮詢裡看到的情況。', 'Google、Threads', 'unique'],
-    ['案例、經驗和命理說法都是真的，沒有編造。', '教練', 'true'],
-    ['第一次看命理文章的人也讀得懂，專有名詞有解釋。', '教練', 'plain'],
-    ['讀者看完，知道下一步可以做什麼。', '教練', 'next']
+  // 要讀懂意思才知道有沒有做到。程式只會數字數、比對字，所以放進提示詞和寫作規則，舊文章用 proof() 請 AI 讀
+  var RULES = [
+    ['answer', '開頭兩段先回答標題的問題，從讀者的處境說起。'],
+    ['lead', '每個大標題底下，第一句先回答那個標題。'],
+    ['promise', '標題答應要講的事，內文都要講到。'],
+    ['unique', '至少有一段寫你在諮詢裡看到的情況，那是別人沒寫的。'],
+    ['true', '案例、經驗和命理說法都是真的，不編造。'],
+    ['plain', '命理名詞第一次出現時，用一句白話解釋。'],
+    ['next', '最後告訴讀者，看完可以先做哪一件事。']
   ];
   // 發布之後要做的
   var AFTER = [
-    '到 Search Console 最上面貼這篇的網址，按「要求建立索引」。',
+    '馬上到 Search Console 按「要求建立索引」。工作台最上面會提醒，並幫你複製網址。',
     '找一兩篇相關的舊文章，加上連到這篇的連結。',
     '滿 4 週再看成效：先看有沒有出現，再看排名，最後才看點擊。還沒滿 4 週先不要急著改。'
   ];
@@ -389,14 +388,24 @@
   function safe(t) { return String(t || '').replace(/^>\s?/gm, '').replace(/"([^"\n]*)"/g, '「$1」').replace(/"/g, '”').replace(/'/g, '’').replace(/&(?![^()\s]*\))/g, '＆').replace(/</g, '＜').replace(/>/g, '＞'); }
   function newUrl(title, keyword, more) { more = more || {}; var q = [['title', title], ['seo.keyword', keyword], ['description', more.description], ['body', more.body]].filter(function (x) { return x[1]; }); return '/admin/#/collections/blog/new?' + q.map(function (x) { return x[0] + '=' + encodeURIComponent(safe(x[1])); }).join('&'); }
   /* ── 給 Muse（或其他 AI）的寫作指示 ── 重點：只能用大正自己發過的內容，不夠就留空給大正補 */
+  // 貼文裡找不到的，留給大正補
+  var MISS = { unique: '貼文裡沒有的話，寫【大正補：你在諮詢裡看到的情況】。', next: '貼文裡沒有的話，寫【大正補：讀者看完可以先做什麼】。' };
+  // 請 AI 讀一遍寫好的文章，逐條看規則有沒有做到
+  function proof(input) {
+    var a = normalize(input);
+    return ['請讀完下面這篇部落格文章，逐條告訴我有沒有做到。先不要改寫整篇。', ''].concat(RULES.map(function (r, i) { return (i + 1) + '. ' + r[1].replace('寫你在', '寫我在'); }),
+      ['', '回答的方式：', '- 每一條寫「做到」或「沒做到」，並引用文章裡的一句話當依據。', '- 沒做到的，說在哪一段，再建議一句可以怎麼改。需要我的經驗才寫得出來的，直接問我，不要自己編。', '- 文章裡的「我」就是我本人。第 ' + (RULES.map(function (r) { return r[0]; }).indexOf('true') + 1) + ' 條你沒辦法判斷真假，請把案例、經驗、數字和命理說法列成清單，讓我自己確認。', '- 最後告訴我最該先改的 1～3 個地方。',
+        '', '標題：' + a.title, '主要關鍵字：' + (a.keyword || '（還沒填）'), '摘要：' + (a.description || '（還沒填）'), '', '內文：', a.body], a.faq.length ? ['', '常見問題：'].concat(a.faq.map(function (f) { return '問：' + f.q + '\n答：' + f.a; })) : []).join('\n');
+  }
   function brief(input, index, plan) {
     var a = normalize(input), ov = overlap(a, index).filter(function (o) { return o.level !== 'low'; }).slice(0, 2), li = linkIdeas(a, index).out.filter(function (l) { return !ov.some(function (o) { return o.slug === l.slug; }); }).slice(0, 3);
     return ['請用我自己在 Threads 發過的貼文，幫我整理一篇部落格文章的草稿。', '', '題目：' + (a.title || '【先跟我確認題目】'), '主要關鍵字：' + (a.keyword || '【先跟我確認】'),
       '', '內容怎麼來：', '- 觀點和例子只用我發過的貼文，寫完在草稿外面列出用了哪幾則。', '- 貼文裡沒有的觀點、案例、數字和好評都不要自己編。缺的地方寫【大正補：缺什麼】。', '- 客人的姓名、生辰、職業等看得出是誰的細節都拿掉。',
-      '', '怎麼寫：', '- 用繁體中文，稱呼讀者「你」，自稱「我」。', '- 開頭兩段先回答題目的問題，從讀者的處境說起。', '- 用 3～6 個大標題（##），底下需要才用小標題（###），不要用 #。', '- 每段 2～4 句，不要一句一段。最後一段「整理一下」放 3～5 點重點。', '- 不說「注定」「一定會」，不用「財庫」，不寫開運改運，不判斷疾病、壽命和投資。談到健康、法律或金錢，提醒找專業人員。', '- 關鍵字自然出現就好，不要一直重複。']
+      '', '怎麼寫：', '- 用繁體中文，稱呼讀者「你」，自稱「我」。', '- 用 3～6 個大標題（##），底下需要才用小標題（###），不要用 #。', '- 每段 2～4 句，不要一句一段。最後一段「整理一下」放 3～5 點重點。', '- 不說「注定」「一定會」，不用「財庫」，不寫開運改運，不判斷疾病、壽命和投資。談到健康、法律或金錢，提醒找專業人員。', '- 關鍵字自然出現就好，不要一直重複。',
+        '', '這 ' + RULES.length + ' 條一定要做到：'].concat(RULES.map(function (r, i) { return (i + 1) + '. ' + r[1].replace('寫你在', '寫我在') + (MISS[r[0]] || ''); }))
       .concat(plan && plan.heads && plan.heads.length ? ['', '大標題照這個順序，字可以微調：'].concat(plan.heads.map(function (x) { return '## ' + x; })) : [], plan && plan.sug && plan.sug.length ? ['', '大家也會搜這些，內文或常見問題自然回答到 2～3 個，不用全部：'].concat(plan.sug.map(function (x) { return '- ' + x; })) : [], plan && plan.notes && plan.notes.length ? ['', '注意：'].concat(plan.notes.map(function (x) { return '- ' + x; })) : [])
       .concat(ov.length ? ['', '我已經寫過這些，角度要不同，內文可以連過去：'].concat(ov.map(function (o) { return '- [' + o.title + '](' + o.url + ')'; })) : [], li.length ? ['', '內文請自然連到其中 1～2 篇：'].concat(li.map(function (l) { return '- [' + l.title + '](' + l.url + ')'; })) : [],
         ['', '最後請用 Markdown 給我：標題（32 字以內）、摘要（80～120 字）、內文、2～5 題常見問題。']).join('\n');
   }
-  return { TOPIC: TOPIC, ASK: ASK, AFTER: AFTER, AUTO: AUTO, badAlt: badAlt, FILLER: FILLER, CLAIM: CLAIM, ALONE: ALONE, CTA: CTA, HOW: HOW, check: check, hot: hot, hotList: hotList, overlap: overlap, linkIdeas: linkIdeas, series: series, seriesOf: seriesOf, gaps: gaps, covered: covered, next: next, newUrl: newUrl, heat: heat, shorter: shorter, brief: brief, recent: recent, season: season, seriesIssues: seriesIssues, suggestSlug: suggestSlug, guessSub: guessSub, parseImport: parseImport, covered: covered, normalize: normalize, norm: norm, terms: terms };
+  return { TOPIC: TOPIC, RULES: RULES, proof: proof, AFTER: AFTER, AUTO: AUTO, badAlt: badAlt, FILLER: FILLER, CLAIM: CLAIM, ALONE: ALONE, CTA: CTA, HOW: HOW, check: check, hot: hot, hotList: hotList, overlap: overlap, linkIdeas: linkIdeas, series: series, seriesOf: seriesOf, gaps: gaps, covered: covered, next: next, newUrl: newUrl, heat: heat, shorter: shorter, brief: brief, recent: recent, season: season, seriesIssues: seriesIssues, suggestSlug: suggestSlug, guessSub: guessSub, parseImport: parseImport, covered: covered, normalize: normalize, norm: norm, terms: terms };
 });
