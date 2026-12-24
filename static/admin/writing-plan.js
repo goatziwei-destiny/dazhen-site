@@ -14,7 +14,7 @@
   var HUA = ['廉貞祿、破軍權、武曲科、太陽忌', '天機祿、天梁權、紫微科、太陰忌', '天同祿、天機權、文昌科、廉貞忌', '太陰祿、天同權、天機科、巨門忌', '貪狼祿、太陰權、右弼科、天機忌', '武曲祿、貪狼權、天梁科、文曲忌', '太陽祿、武曲權、太陰科、天同忌', '巨門祿、太陽權、文曲科、文昌忌', '天梁祿、紫微權、左輔科、武曲忌', '破軍祿、巨門權、太陰科、貪狼忌'];
   function ganzhi(y) { var i = ((y - 4) % 60 + 60) % 60; return { name: '甲乙丙丁戊己庚辛壬癸'.charAt(i % 10) + '子丑寅卯辰巳午未申酉戌亥'.charAt(i % 12), hua: HUA[i % 10] }; }
   function clean(q) { return String(q || '').replace(/[？?。！!]+$/, '').replace(/^(我)?(想要?|要)?寫(一篇)?(關於|有關)?/, '').replace(/(20\d\d)\s*年?\s*的?\s*/, '$1 ').replace(/的?(文章|部落格)$/, '').replace(/運勢$/, function (m, at, all) { return /(工作|感情|事業|愛情|財)運勢$/.test(all) ? '運' : m; }).replace(/\s+/g, ' ').trim(); }
-  var SUM = { h: '整理一下', n: '3～5 點重點' };
+  var SUM = { h: '整理一下', n: '3～5 點重點，加一件讀者可以先做的事' };
   function plan(query, keyword, today) {
     var q = clean(query), t = q + ' ' + (keyword || ''), y = (t.match(/20\d\d/) || [])[0], pal = Object.keys(PALACE).filter(function (p) { return t.indexOf(p) >= 0; }), k = String(keyword || '').trim(), type, T, S, F, notes = [], ai = [];
     var bare = q.replace(/(要|應該)?(怎麼看|怎麼樣|是什麼|代表什麼|什麼意思)$/, '').trim() || q;
@@ -68,7 +68,7 @@
   var MIN = 50, WAIT = 28;
   var slugOf = function (u) { var m = String(u).split(/[?#]/)[0].match(/\/blog\/([^/]+)\/?$/); if (!m) return ''; try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; } };
   function group(rows) { var m = {}; arr(rows).forEach(function (r) { var s = slugOf(r.page); if (!s) return; var x = m[s] || (m[s] = { c: 0, i: 0, w: 0 }); x.c += r.clicks; x.i += r.impressions; x.w += r.position * r.impressions; }); Object.keys(m).forEach(function (s) { m[s].p = m[s].i ? m[s].w / m[s].i : 0; }); return m; }
-  function advise(data, index, today, touched) {
+  function advise(data, index, today, touched, asked) {
     var now = group(data.pages), old = group(data.prev), Q = {}, days = function (d) { return Math.floor((new Date(today) - new Date(d)) / 864e5); };
     arr(data.queries).forEach(function (r) { var s = slugOf(r.page); if (s) (Q[s] = Q[s] || []).push({ q: r.query, i: r.impressions, c: r.clicks, p: r.position }); });
     var top = { c: 0, i: 0 }; Object.keys(now).forEach(function (s) { if (now[s].p <= 10) { top.c += now[s].c; top.i += now[s].i; } }); var own = top.c >= 20 ? top.c / top.i : 0;
@@ -76,8 +76,9 @@
       var n = now[p.slug] || { c: 0, i: 0, p: 0 }, o = old[p.slug] || { c: 0, i: 0, p: 0 }, qs = (Q[p.slug] || []).sort(function (a, b) { return b.i - a.i; }), r = { slug: p.slug, title: p.title, c: n.c, i: n.i, p: n.p, kind: 'ok', act: false, text: '', how: [] };
       var head = [p.title, p.keyword].concat(arr(p.headings), arr(p.faq)).join(' '), miss = qs.filter(function (x) { return x.i >= 5 && !has(head, x.q); }).slice(0, 3), big = qs[0];
       var fill = miss.map(function (x) { return '有人搜「' + x.q + '」看到這篇，' + (has(p.text || '', x.q) ? '內文有提到，但沒有大標題。可以加一個。' : '文章沒有回答到。合適的話加一段或一題常見問題。'); });
-      var mod = touched && touched[p.slug];
-      if (mod && days(mod) < WAIT) { r.kind = 'wait'; r.text = mod.slice(5).replace('-', '/') + ' 改過，滿 4 週再看結果'; }
+      var mod = touched && touched[p.slug], idx = asked && asked[p.slug];
+      if (idx && days(idx) < WAIT && !(mod && mod > idx)) { r.kind = 'wait'; r.text = idx.slice(5).replace('-', '/') + ' 要求建立索引，滿 4 週再看結果'; }
+      else if (mod && days(mod) < WAIT) { r.kind = 'wait'; r.text = mod.slice(5).replace('-', '/') + ' 改過，滿 4 週再看結果'; }
       else if (days(p.date) < WAIT) { r.kind = 'wait'; r.text = '上線不到 4 週，再等等'; }
       else if (!n.i) { r.kind = 'none'; r.act = true; r.rank = 2; r.text = '這 4 週沒有出現在 Google'; r.how = ['先到 Search Console 貼上這篇的網址，看有沒有被收錄。', '從相關的文章連到這篇。']; }
       else if (o.c >= 10 && n.c <= o.c * 0.6) { r.kind = 'drop'; r.act = true; r.rank = 5; r.text = '點擊從 ' + o.c + ' 次掉到 ' + n.c + ' 次'; r.how = [n.i <= o.i * 0.6 ? '出現的次數也少了，可能是搜的人變少，先搜一次看看現在排在前面的文章寫了什麼。' : '出現的次數差不多，是點的人變少，先看標題和摘要。'].concat(fill); }

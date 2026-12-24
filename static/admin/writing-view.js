@@ -2,19 +2,19 @@
 (function () {
   'use strict';
   var C = window.WritingCore;
-  var CSS = '.wd{font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color:#1b2845;line-height:1.7;font-size:15px;text-align:left}.wd *{box-sizing:border-box}' +
-    '.wd p{margin:0 0 8px}.wd a{color:#2f6c8c}.wd ul{list-style:none;margin:0;padding:0}.wd-row{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid #e5e1da}.wd ul>.wd-row:first-child{border-top:0}.wd-row>div{flex:1;min-width:0;overflow-wrap:anywhere}' +
-    '.wd-tag{flex:none;font-size:12.5px;line-height:1.5;padding:2px 8px;border-radius:6px;background:#ece8e0;color:#4b4a45;font-weight:700}.wd-tag.must{background:#8f3a4a;color:#fff}.wd-tag.should{background:#f3dfc9;color:#6f3f12}'+
-    '.wd-tag.hot{background:#1b2845;color:#fff}.wd-tag.ok{background:#dcebe1;color:#1f5a38}' +
-    '.wd-sub{font-size:13px;color:#5d6470}.wd-sum{font-weight:700;font-size:17px;margin:14px 0 4px}' +
-    '.wd button,.wd .wd-btn{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #1b2845;border-radius:8px;background:#fff;color:#1b2845;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;flex:none}.wd button:hover,.wd .wd-btn:hover{background:#ece8e0}.wd button.main{background:#1b2845;color:#fff;font-weight:700;min-height:44px;font-size:16px}.wd button.main:hover{background:#2c3d63}' +
-    '.wd button:focus-visible,.wd a:focus-visible,.wd summary:focus-visible,.wd input:focus-visible,.wd select:focus-visible,.wd textarea:focus-visible{outline:3px solid #cc8854;outline-offset:2px}' +
-    '.wd details{border-top:1px solid #e5e1da}.wd summary{cursor:pointer;padding:10px 0;font-weight:700}.wd details>:last-child{margin-bottom:10px}.wd-bar{height:6px;border-radius:3px;background:#e5e1da;overflow:hidden;margin:2px 0 8px}.wd-bar i{display:block;height:100%;background:#1f7a4a}' +
-    '.wd input,.wd select{font:inherit;font-size:16px;min-height:42px;padding:6px 10px;border:1px solid #9aa0aa;border-radius:8px;background:#fff;color:#1b2845;min-width:0}' +
-    '.wd-find{display:flex;gap:8px;margin:0 0 10px}.wd-find input,.wd-find select{flex:1;width:100%}.wd-find button{min-height:42px}.wd iframe.wd-chart{width:100%;height:330px;border:1px solid #e5e1da;border-radius:8px;background:#fff}' +
-    '.wd-open.wd-open{position:fixed;right:16px;bottom:16px;z-index:9998;background:#1b2845;color:#fff;font-weight:700;font-size:15px;min-height:46px;padding:8px 18px;box-shadow:0 2px 10px rgba(27,40,69,.28)}.wd-open.wd-open:hover{background:#2c3d63}.wd-open.warn{background:#8f3a4a}' +
-    '.wd-panel{position:fixed;right:16px;bottom:16px;z-index:9999;width:390px;max-width:calc(100vw - 20px);max-height:min(76vh,720px);display:flex;flex-direction:column;background:#fff;border:1px solid #cfc8bb;border-radius:12px;box-shadow:0 8px 30px rgba(27,40,69,.22);overflow:hidden}.wd-panel[hidden],.wd-open[hidden]{display:none!important}' +
-    '.wd-head{display:flex;gap:8px;padding:10px 12px;background:#f5f3ef;border-bottom:1px solid #ddd7cc}.wd-head select{flex:1;font-weight:700}.wd-head button{min-height:42px}.wd-body{padding:12px 16px 16px;overflow-y:auto;overscroll-behavior:contain}' +
+  var CSS = '.wd{font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;color:#234149;line-height:1.7;font-size:15px;text-align:left}.wd *{box-sizing:border-box}' +
+    '.wd p{margin:0 0 8px}.wd a{color:#1f4b66}.wd ul{list-style:none;margin:0;padding:0}.wd-row{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid #e4dcc6}.wd ul>.wd-row:first-child{border-top:0}.wd-row>div{flex:1;min-width:0;overflow-wrap:anywhere}' +
+    '.wd-tag{flex:none;font-size:12.5px;line-height:1.5;padding:1px 10px;border-radius:999px;background:#dbe7ee;color:#1f4b66;font-weight:700}.wd-tag.must{background:#b3412f;color:#fff}.wd-tag.should{background:#f6e3c4;color:#7a4a0c}'+
+    '.wd-tag.hot{background:#234149;color:#fff}.wd-tag.ok{background:#e3efe6;color:#245b3a}' +
+    '.wd-sub{font-size:13px;color:#6b6657}.wd-sum{font-weight:700;font-size:17px;margin:14px 0 4px}' +
+    '.wd button,.wd .wd-btn{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #e4dcc6;border-radius:999px;background:#fffdf6;color:#234149;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;flex:none}.wd button:hover,.wd .wd-btn:hover{border-color:#c9a14a}.wd button.main{background:#234149;color:#fff;font-weight:700;min-height:44px;font-size:16px}.wd button.main:hover{background:#2f5660}' +
+    '.wd button:focus-visible,.wd a:focus-visible,.wd summary:focus-visible,.wd input:focus-visible,.wd select:focus-visible,.wd textarea:focus-visible{outline:2px solid #c9a14a;outline-offset:2px}' +
+    '.wd details{border-top:1px solid #e4dcc6}.wd summary{cursor:pointer;padding:10px 0;font-weight:700}.wd details>:last-child{margin-bottom:10px}.wd-bar{height:6px;border-radius:3px;background:#e4dcc6;overflow:hidden;margin:2px 0 8px}.wd-bar i{display:block;height:100%;background:#c9a14a}' +
+    '.wd input,.wd select{font:inherit;font-size:16px;min-height:42px;padding:6px 10px;border:1px solid #a89f86;border-radius:10px;background:#fffdf6;color:#234149;min-width:0}' +
+    '.wd-find{display:flex;gap:8px;margin:0 0 10px}.wd-find input,.wd-find select{flex:1;width:100%}.wd-find button{min-height:42px}.wd iframe.wd-chart{width:100%;height:330px;border:1px solid #e4dcc6;border-radius:8px;background:#fff}' +
+    '.wd-open.wd-open{position:fixed;right:16px;bottom:16px;z-index:9998;background:#234149;color:#fff;font-weight:700;font-size:15px;min-height:46px;padding:8px 18px;box-shadow:0 2px 10px rgba(20,23,31,.28)}.wd-open.wd-open:hover{background:#2f5660}.wd-open.warn{background:#b3412f}' +
+    '.wd-panel{position:fixed;right:16px;bottom:16px;z-index:9999;width:390px;max-width:calc(100vw - 20px);max-height:min(76vh,720px);display:flex;flex-direction:column;background:#fffdf6;border:1px solid #e4dcc6;border-radius:16px;box-shadow:0 8px 30px rgba(20,23,31,.22);overflow:hidden}.wd-panel .wd-head button{background:transparent;color:#f4ecd6;border-color:rgba(255,255,255,.32)}.wd-panel[hidden],.wd-open[hidden]{display:none!important}' +
+    '.wd-head{display:flex;gap:8px;padding:10px 12px;background:#234149;border-bottom:1px solid #1a3238}.wd-head select{flex:1;font-weight:700}.wd-head button{min-height:42px}.wd-body{padding:12px 16px 16px;overflow-y:auto;overscroll-behavior:contain}' +
     '@media(max-width:560px){.wd-panel{right:10px;bottom:10px;max-height:72vh}.wd-open.wd-open{right:10px;bottom:10px}}';
   function el(tag, props) {
     var n = document.createElement(tag), kids = [].slice.call(arguments, 2);
@@ -63,7 +63,7 @@
     return box;
   }
   var fold = function (title, kids, open) { return h('details', { open: !!open }, h('summary', null, title), h('div', null, kids)); };
-  var FIELD = { title: 'title', slug: 'slug', topic: 'topics', description: 'description', 'description-len': 'description', keyword: 'keyword', 'title-unique': 'title', 'title-len': 'title', 'title-hype': 'title', 'kw-title': 'title', cover: 'image', 'cover-alt': 'imageAlt', faq: 'faq', 'faq-full': 'faq', 'faq-dup': 'faq', tags: 'tags' };
+  var FIELD = { title: 'title', slug: 'slug', topic: 'topics', description: 'description', 'description-len': 'description', keyword: 'keyword', 'title-unique': 'title', 'title-len': 'title', 'title-hype': 'title', 'title-year': 'title', 'title-stuff': 'title', 'description-unique': 'description', 'kw-title': 'title', cover: 'image', 'cover-alt': 'imageAlt', faq: 'faq', 'faq-full': 'faq', 'faq-dup': 'faq', tags: 'tags' };
 
   /* 題目本身：熱不熱門、有沒有撞題（只有標題也能看） */
   function topicView(a, index, kw) {
@@ -88,7 +88,8 @@
       if (li.out.length) out.push(fold('可以連過去的文章', h('ul', null, li.out.map(function (l) { return h('li', { className: 'wd-row' }, h('div', null, l.title, h('div', { className: 'wd-sub' }, l.tag)), h('button', { type: 'button', onClick: function (e) { copy('[' + l.title + '](' + l.url + ')', e); } }, '複製連結')); }))));
       C.seriesOf(a, index).forEach(function (s) { out.push(fold('系列：' + s.name + '（' + s.done + '／' + s.items.length + '）', seriesList(s))); });
     }
-    out.push(fold('要你自己回答的 ' + C.ASK.length + ' 題', h('ul', null, C.ASK.map(function (q) { return h('li', { className: 'wd-row' }, h('div', null, q[0], h('span', { className: 'wd-sub' }, '　' + q[1]))); }))));
+    out.push(fold('寫作規則 ' + C.RULES.length + ' 條', h('ul', null, C.RULES.map(function (q) { return h('li', { className: 'wd-row' }, h('div', null, q[1])); }))));
+    out.push(h('p', { className: 'wd-sub', style: { marginTop: '10px' } }, '發布後記得到 Search Console 按「要求建立索引」。寫作工作台會幫你複製網址。'));
     if (ok.length) out.push(fold('已經做到的 ' + ok.length + ' 項', h('ul', null, ok.map(row))));
     return out;
   }

@@ -33,6 +33,49 @@ const T = {
     assert.equal(by('夫妻宮').state, 'live'); assert.equal(by('四化').state, 'draft'); assert.equal(by('流年').state, 'new'); L.forEach((r, i) => { assert.equal(r.rank, i + 1); assert(!i || r.v <= L[i - 1].v, r.w); });
   },
   '每一項都有寫怎麼改': () => { const src = require('fs').readFileSync(require('path').join(__dirname, '../static/admin/writing-core.js'), 'utf8'), ids = [...src.matchAll(/add\('(?:must|should)', '([\w-]+)'/g)].map(m => m[1]); assert(ids.length > 30); ids.forEach(i => assert(C.HOW[i], i)); },
+  'SEO Coach 的檢查': () => {
+    const long = '這一段是用來湊長度的正常內文，說明夫妻宮看的是相處方式。'.repeat(14), f = (d) => failed(Object.assign({ title: '夫妻宮怎麼看', seo: { keyword: '夫妻宮' } }, d)), has = (id, d) => assert(f(d).includes(id), '該抓到 ' + id), no = (id, d) => assert(!f(d).includes(id), '誤報 ' + id);
+    has('title-year', { title: '2020 流年怎麼看' }); no('title-year', { title: new Date().getFullYear() + 1 + ' 流年怎麼看' }); no('title-year', {});
+    has('title-stuff', { title: '夫妻宮怎麼看？夫妻宮推薦' }); no('title-stuff', {});
+    has('description-unique', { description: index.posts[0].description }); no('description-unique', { slug: index.posts[0].slug, description: index.posts[0].description });
+    has('empty-h', { body: '## 甲\n\n## 乙\n\n有內容。' }); has('empty-h', { body: '## 甲\n\n有內容。\n\n## 乙' }); no('empty-h', { body: '## 甲\n\n### 小標\n\n有內容。' });
+    has('dup-h', { body: '## 甲乙\n\n內容。\n\n## 甲乙\n\n內容。' }); no('dup-h', { body: '## 甲\n\n內容。\n\n## 乙\n\n內容。' });
+    has('own', { body: long }); no('own', { body: long + '我在諮詢裡常看到這件事。' });
+    has('filler', { body: '每個人的狀況不同，選擇非常重要的事。\n\n總而言之，要多看。' }); no('filler', { body: '總而言之，先看命宮。' });
+    has('source', { body: '研究顯示多數人會後悔。' }); has('source', { body: '有 70% 的人這樣想。' }); no('source', { body: '[研究](https://example.org/a)顯示多數人會後悔。' }); no('source', { body: '我研究命盤很多年。' });
+    has('link-alone', { body: '前文。\n\n[夫妻宮怎麼看](/blog/a/)\n\n後文。' }); no('link-alone', { body: '**延伸閱讀**\n\n- [夫妻宮怎麼看](/blog/a/)' });
+    has('link-dup', { body: '[甲](/blog/a/)、[乙](/blog/a/)、[丙](https://starrygoat.com/blog/a/)' }); no('link-dup', { body: '[甲](/blog/a/)、[乙](/blog/b/)、[丙](/blog/c/)' });
+    has('cta', { body: '[預約](/booking/)，或看[服務](/services/)。' }); no('cta', { body: '可以[預約](/booking/)。' });
+    has('alt', { body: '![IMG_2034.jpg](/images/a.webp)' }); no('alt', { body: '![命盤的夫妻宮標示](/images/a.webp)' });
+assert.equal(C.RULES.length, 7); assert.equal(C.AFTER.length, 3);
+  },
+  '7 條規則在提示詞、規範和 AI 檢查裡': () => {
+    const a = { title: '夫妻宮怎麼看', description: '摘要文字', body: '內文文字', faq: [{ q: '問一', a: '答一' }], seo: { keyword: '夫妻宮' } }, b = C.brief(a, index, {}), f = C.polish(a), g = fs.readFileSync(path.join(__dirname, '../docs/writing-guide.md'), 'utf8');
+    C.RULES.forEach((r) => { const m = r[1].replace('寫你在', '寫我在'); assert(b.includes(m), r[0]); assert(f.includes(m), r[0]); assert(g.includes(r[1].replace(/寫你|你在/g, (m) => m.replace('你', '大正')).replace(/。$/, '')), '規範 ' + r[0]); });
+    assert(b.includes('【大正補：你在諮詢裡看到的情況】') && b.includes('【大正補：讀者看完可以先做什麼】')); ['夫妻宮怎麼看', '摘要文字', '內文文字', '問一', '答一', '第 5 條你沒辦法判斷真假'].forEach((x) => assert(f.includes(x), x));
+  },
+  '從要求建立索引那天算 4 週': () => {
+    const s = 'how-to-read-wealth-in-chart', go = (m, i, d) => P.advise({ pages: [], prev: [], queries: [] }, index, d || '2026-12-23', m, i).rows.find((r) => r.slug === s);
+    assert(/^12\/10 要求建立索引/.test(go(null, { [s]: '2026-12-10' }).text)); assert(/^12\/20 改過/.test(go({ [s]: '2026-12-20' }, { [s]: '2026-12-10' }).text)); assert.equal(go(null, { [s]: '2026-11-01' }).kind, 'none');
+  },
+  '先寫哪一篇：先看期限，再照排行': () => {
+    const add = (k) => ({ ...index, posts: index.posts.concat(k.map((x, i) => ({ slug: 'n' + i, title: x, keyword: x, url: '/x/' }))) }), f = (k, d) => C.first(add(k), kw, d || '2026-12-24');
+    assert.deepEqual([f([]).keyword, f([]).by, f([]).rank], ['2027 流年', 'due', 2]); const n = f(['2027 流年']); assert.deepEqual([n.keyword, n.by], ['夫妻宮', 'rank']); assert.notEqual(f(['2027 流年', '夫妻宮']).keyword, '夫妻宮'); assert.equal(f([], '2027-03-01').by, 'rank');
+  },
+  '同行標題': () => {
+    const W = kw.peers.words, L = C.hotList(index, kw).map((x) => x.w); Object.keys(W).forEach((w) => { assert(L.includes(w), w); assert(/^(text|mixed|tool|star)$/.test(W[w].fit) && W[w].note && W[w].q, w); assert(W[w].list.length >= 2); W[w].list.forEach((x) => assert(x.length === 3 && /^https?:\/\//.test(x[2]), w)); });
+    assert.equal(C.peers('2027 流年', kw).w, '2027 運勢'); assert.equal(C.peers('紫微斗數 夫妻宮', kw).w, '夫妻宮'); assert.equal(C.peers('天氣', kw), null); assert(C.brief({ title: '夫妻宮', keyword: '夫妻宮' }, index, {}, kw).includes(W['夫妻宮'].list[0][0]));
+  },
+  'AI 校正': () => {
+    const a = { title: '夫妻宮怎麼看', description: '舊摘要', keyword: '夫妻宮', body: '第一段有[連結](/blog/a/)。\n\n## 大標\n\n- 甲\n- 乙\n\n第四段注定會好。\n\n第五段【大正補：例子】。' }, go = (t) => C.matchPolish(a, C.parsePolish(t));
+    assert(C.polish(a).includes('[4]\n第四段注定會好。')); assert(/只改第 4 段/.test(C.polish(a, [4])) && !/\[建議\]/.test(C.polish(a, [4])));
+    const r = go('好的：\n```\n[標題]\n夫妻宮怎麼看？\n原因：加問號\n\n**[4]**\n第四段比較容易好。\n\n**原因：** 太滿\n\n[建議]\n- 第 1 段缺例子\n```'); assert.deepEqual(r.items.map((x) => [x.k, x.text, x.why]), [['title', '夫妻宮怎麼看？', '加問號'], [4, '第四段比較容易好。', '太滿']]); assert.deepEqual(r.tips, ['第 1 段缺例子']);
+    [['[1]\n第一段沒有連結。', 1], ['[1]\n第一段有[連結](/blog/b/)。', 1], ['[2]\n大標', 1], ['[5]\n第五段補好了。', 1], ['[99]\n沒有這段。', 1], ['[4]\n第四段注定會好。', 0]].forEach(([t, n]) => { const x = go(t); assert.equal(x.items.length, 0, t); assert.equal(x.skip, n, t); });
+    assert.equal(go('[4]\n有 70% 會好。').items[0].num, '70'); assert.equal(go('看不懂的回覆').items.length, 0);
+    const y = C.applyPolish({ ...a, body: '新加的一段。\n\n' + a.body }, r.items); assert.equal(y.done, 2); assert(y.body.startsWith('新加的一段。') && y.body.includes('第四段比較容易好。') && y.title === '夫妻宮怎麼看？'); assert.equal(C.applyPolish({ ...a, body: '全部重寫。' }, r.items).miss, 1);
+    [['一樣', '一樣'], ['夫妻宮注定好', '夫妻宮比較容易好'], ['', '新'], ['舊', '']].forEach(([p, q]) => { const d = C.diff(p, q); assert.equal(d.filter((x) => x[0] < 1).map((x) => x[1]).join(''), p); assert.equal(d.filter((x) => x[0] > -1).map((x) => x[1]).join(''), q); });
+  },
+  '現有文章切成段落再接回去不變': () => index.posts.forEach((p) => { const f = path.join(root, 'content/blog', p.file), b = fs.readFileSync(f, 'utf8').replace(/\r/g, '').replace(/^---\n[\s\S]*?\n---\n/, '').trim(); assert.equal(C.blocks(b).join('\n\n'), b.replace(/\n[ \t]*\n+/g, '\n\n').replace(/[ \t]+(?=\n\n|$)/g, ''), p.slug); }),
   '近期熱門和時節': () => { assert(C.recent('夫妻宮', kw)); assert(C.recent('流年', kw)); assert.equal(C.recent('紫微斗數 免費', kw), null); assert.equal(C.season('2026-12-23')[0].name, '農曆新年'); assert.deepEqual(C.season('2030-01-01'), []); },
   '標題和架構': () => ['我想寫 2027 的感情運', '2027年工作運勢', '夫妻宮怎麼看', '正緣什麼時候出現', '紫微斗數和八字差在哪', '宮位沒有主星（空宮）怎麼辦', '化忌', '要不要結婚'].forEach((q) => { const p = P.plan(q, '', '2026-12-23'); assert(p.sections.length >= 5 && p.sections.length <= 6, q); p.titles.forEach((t) => { const bad = failed({ title: t, body: P.skeleton(p), seo: { keyword: p.keyword } }).filter((x) => /^(title-len|title-hype|kw-title|kw-h2|h2|skip)$/.test(x)); assert.deepEqual(bad, [], t); }); assert(failed({ title: 'x', body: P.skeleton(p) }).includes('hole')); }),
   '年份天干': () => { assert.equal(P.ganzhi(2027).name, '丁未'); assert.equal(P.ganzhi(2024).name, '甲辰'); assert(/^太陰祿、天同權、天機科、巨門忌/.test(P.ganzhi(2027).hua)); assert.equal(P.plan('我想寫 2027 的感情運', '').keyword, '2027 感情運'); },
