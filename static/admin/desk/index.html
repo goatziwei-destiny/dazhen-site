@@ -11,9 +11,8 @@
 <header class="top">
   <h1>寫作工作台</h1>
   <form id="find" role="search"><input id="q" type="search" maxlength="40" autocomplete="off" placeholder="查題目或關鍵字，例如：夫妻宮" aria-label="查題目或關鍵字"><div id="found" hidden></div></form>
-  <button type="button" id="import">匯入文章</button>
-  <button type="button" id="chk">發布前檢查</button>
-  <button type="button" id="save" class="go">存成草稿</button>
+  <button type="button" id="ai1" hidden>AI 校正</button>
+  <button type="button" id="chk" class="go" hidden>檢查並存檔</button>
 </header>
 <div class="cols">
   <nav id="left" aria-label="我的文章"></nav>
@@ -43,7 +42,7 @@
   <aside id="right" aria-label="提醒"></aside>
 </div>
 <div id="fixbar" role="region" aria-label="正在改的地方" hidden></div>
-<footer class="dock"><button type="button" data-side="left">我的文章</button><button type="button" data-side="right" id="dockr">提醒</button><button type="button" id="chk2">檢查</button><button type="button" id="save2" class="go">存成草稿</button></footer>
+<footer class="dock"><button type="button" data-side="left">我的文章</button><button type="button" data-side="right" id="dockr">提醒</button><button type="button" id="ai2" hidden>AI 校正</button><button type="button" id="chk2" class="go" hidden>檢查並存檔</button></footer>
 <dialog id="box" aria-labelledby="boxh"><h2 id="boxh">匯入文章</h2>
   <p>把整篇貼在下面。Word、Google 文件、ChatGPT 或 Muse 寫的都可以，標題、摘要和常見問題會自動放到對的位置。</p>
   <div id="paste" contenteditable="true" role="textbox" aria-multiline="true" aria-label="貼上文章"></div>
@@ -51,6 +50,7 @@
   <div class="row"><button type="button" id="doimport" class="go">匯入並檢查</button><button type="button" id="cancel">取消</button></div>
 </dialog>
 <dialog id="res" aria-labelledby="resh"><h2 id="resh"></h2><div id="resb"></div><div class="row"><button type="button" id="ressave" class="go">存成草稿</button><button type="button" id="resx">回去改</button></div></dialog>
+<dialog id="ai" aria-labelledby="aih"><h2 id="aih">AI 校正</h2><div id="aib"></div></dialog>
 <script src="/admin/vendor/js-yaml.min.js"></script><script src="/admin/writing-core.js"></script><script src="/admin/writing-plan.js"></script><script src="/admin/writing-view.js"></script><script src="/admin/writing-doc.js"></script><script src="/admin/writing-save.js"></script><script src="/admin/desk/desk.js"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 /*
  * 工作台直接存成後台草稿。格式和 Decap CMS 3.20（publish_mode: editorial_workflow）一樣：
- *   分支 cms/<collection>/<slug>、一個開著的 PR、標籤 decap-cms/draft。所以在後台「工作流程」打得開、發布也在那裡按。
- * 這裡只會寫到 cms/ 開頭的分支，永遠不碰 main，也沒有發布功能。登入沿用後台的 GitHub 登入。
+ *   分支 cms/<collection>/<slug>、一個開著的 PR、標籤 decap-cms/draft。所以在後台「工作流程」也打得開。
+ * 存檔只寫到 cms/ 開頭的分支。只有 publish() 會動到網站：大正按「發布上線」並確認後，照 Decap 的做法合併那個 PR。登入沿用後台的 GitHub 登入。
  */
 (function () {
   'use strict';
@@ -67,7 +67,32 @@
   // 已上線文章的原稿（公開的，沒登入也讀得到）
   function read(path) { return file(path, 'main').then(function (c) { if (!c) throw err('404', '找不到這篇的原稿，請重新整理再試。'); return { path: path, sha: c.sha, text: unb64(c.content) }; }); }
   var merged = function (n) { return api('GET', '/pulls/' + n).then(function (p) { return !!p.merged_at; }, function () { return false; }); };
+  /* 發布上線：合併這份草稿的 PR。草稿在別處改過、或跟網站現在的版本合不起來，就停下來 */
+  function publish(r) {
+    if (String(r.branch).indexOf('cms/blog/') !== 0 || !r.pr) return Promise.reject(err('bad', '這份還沒存成草稿，不能發布。'));
+    if (!token()) return Promise.reject(err('login', '請先登入後台，再回來按一次。'));
+    return Promise.all([api('GET', '/pulls/' + r.pr), file(r.path, r.branch)]).then(function (x) {
+      var p = x[0]; if (p.merged_at) return null; if (p.state !== 'open' || p.head.ref !== r.branch || p.base.ref !== 'main') throw err('bad', '後台找不到這份草稿了，請重新整理再看一次。');
+      if (!x[1] || x[1].sha !== r.sha) throw err('newer', '後台那份草稿比較新，沒有發布。請從左邊重新打開那篇，看過再發布。');
+      return api('PUT', '/pulls/' + r.pr + '/merge', { merge_method: 'merge', sha: p.head.sha, commit_title: p.title }).catch(function (e) { throw e.code === 'login' || e.code === 'busy' || e.code === 'net' ? e : err('merge', '沒有發布成功。可能網站上這篇剛被改過，請到後台「作業流程」看一下。草稿還在。'); });
+    }).then(function () { return api('DELETE', '/git/refs/heads/' + enc(r.branch)).catch(function () { return null; }); });
+  }
+  /* AI 校正：網站自己的程式去問 Claude，金鑰不會到瀏覽器。邊收邊回報收到幾個字 */
+  function polish(prompt, tick) {
+    var t = token(), H = { 'Content-Type': 'application/json' }; if (t) H.Authorization = 'Bearer ' + t; var bad = function (c) { var e = new Error(c); e.code = c; return e; };
+    return fetch('/api/cms/polish', { method: 'POST', headers: H, body: JSON.stringify({ prompt: prompt }), cache: 'no-store' }).catch(function () { throw bad('net'); }).then(function (r) {
+      if (!/event-stream/.test(r.headers.get('content-type') || '')) return r.json().catch(function () { return {}; }).then(function (d) { throw bad(d.error || (r.status === 404 || r.status === 405 ? 'setup' : 'busy')); });
+      var rd = r.body.getReader(), dec = new TextDecoder(), buf = '', out = '', stop = '';
+      return (function next() {
+        return rd.read().catch(function () { throw bad('net'); }).then(function (x) {
+          buf += x.done ? dec.decode() + '\n' : dec.decode(x.value, { stream: true }); var L = buf.split('\n'); buf = L.pop();
+          L.forEach(function (l) { if (l.indexOf('data:') !== 0) return; var d; try { d = JSON.parse(l.slice(5)); } catch (e) { return; } if (d.type === 'error') throw bad('busy'); if (d.type === 'content_block_delta' && d.delta.type === 'text_delta') { out += d.delta.text; if (tick) tick(out.length); } if (d.type === 'message_delta' && d.delta.stop_reason) stop = d.delta.stop_reason; });
+          if (!x.done) return next(); if (stop === 'refusal') throw bad('refuse'); if (!stop) throw bad('net'); return { text: out, cut: stop === 'max_tokens' };
+        });
+      })();
+    });
+  }
   // Search Console 的數字：由網站自己的程式去拿，金鑰不會到瀏覽器
   function gsc() { var t = token(); return fetch('/api/cms/gsc', { headers: t ? { Authorization: 'Bearer ' + t } : {}, cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return { error: 'net' }; }); }
-  window.WritingSave = { read: read, merged: merged, gsc: gsc, token: token, drafts: drafts, save: save, preview: preview };
+  window.WritingSave = { read: read, merged: merged, gsc: gsc, token: token, drafts: drafts, save: save, preview: preview, publish: publish, polish: polish };
 })();
