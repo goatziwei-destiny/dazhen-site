@@ -11,6 +11,10 @@
 /library/*.mp3
   Cache-Control: public, max-age=31536000, immutable
 
+# 文章後台：只有自己的網站可以把它包進來（給 /office/ 工作後台用）
+/admin/*
+  X-Frame-Options: SAMEORIGIN
+
 # 後台寫作工作台用的文章清單：不給搜尋引擎收錄
 /blog/writing-index.json
   X-Robots-Tag: noindex

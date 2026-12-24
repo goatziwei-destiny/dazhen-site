@@ -7,12 +7,32 @@
   'use strict';
   var REPO = 'goatziwei-destiny/dazhen-site', OWNER = REPO.split('/')[0], API = 'https://api.github.com', LABEL = 'decap-cms/';
   function token() { try { return (JSON.parse(localStorage.getItem('decap-cms-user') || '{}') || {}).token || ''; } catch (e) { return ''; } }
+  /* 登入：跟舊後台同一個 GitHub 登入視窗、存同一份登入資料，在哪邊登入都算。要在按下去的當下呼叫，瀏覽器才不會擋視窗 */
+  function login() {
+    var w = window.open('/api/cms/auth', 'cms-login', 'width=640,height=760'); if (!w) return Promise.reject(err('popup', '瀏覽器擋住了登入視窗，請允許彈出視窗後再按一次。'));
+    try { w.focus(); } catch (e) { /* 視窗已經在前面 */ }
+    return new Promise(function (ok, no) {
+      var gone = 0, tick = setInterval(function () { var c = false; try { c = w.closed; } catch (e) { c = false; } if (c && ++gone > 2) end(no, err('closed', '登入視窗關掉了，還沒登入。')); }, 500);
+      function end(f, v) { clearInterval(tick); window.removeEventListener('message', on); f(v); }
+      function on(e) {
+        if (e.origin !== location.origin || e.source !== w || typeof e.data !== 'string') return;
+        if (e.data === 'authorizing:github') return w.postMessage(e.data, location.origin);
+        var m = e.data.match(/^authorization:github:(success|error):([\s\S]*)$/), d; if (!m) return; try { d = JSON.parse(m[2]); } catch (x) { d = {}; }
+        if (m[1] === 'error' || !d.token) return end(no, err('login', d.message || '沒有登入成功，請再試一次。'));
+        end(ok, d.token);
+      }
+      window.addEventListener('message', on);
+    }).then(function (t) {
+      return fetch(API + '/user', { headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + t }, cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { throw err('net', '登入後連不上 GitHub，請再試一次。'); })
+        .then(function (u) { localStorage.setItem('decap-cms-user', JSON.stringify({ backendName: 'github', token: t, login: u.login, name: u.name || u.login, avatar_url: u.avatar_url })); });
+    });
+  }
   function err(code, text) { var e = new Error(text); e.code = code; return e; }
   function api(method, path, body) {
     var t = token(), H = { Accept: 'application/vnd.github+json' }; if (t) H.Authorization = 'Bearer ' + t; if (body) H['Content-Type'] = 'application/json';
     return fetch(API + '/repos/' + REPO + path, { method: method, headers: H, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }).then(function (r) {
       if (r.ok) return r.status === 204 ? null : r.json();
-      if (r.status === 401) throw err('login', '後台登入過期了，請重新登入後台再存。');
+      if (r.status === 401) throw err('login', '登入過期了，請重新登入再存。');
       if (r.status === 404) throw err('404', '找不到');
       if (r.status === 409 || (r.status === 422 && method === 'PUT')) throw err('newer', '後台那份比較新，沒有存。請從左邊重新打開那篇草稿，再把這次改的補上。');
       if (r.status === 403 || r.status === 429) throw err('busy', 'GitHub 暫時不讓存，過幾分鐘再試一次。內容還在這台電腦。');
@@ -94,5 +114,5 @@
   }
   // Search Console 的數字：由網站自己的程式去拿，金鑰不會到瀏覽器
   function gsc() { var t = token(); return fetch('/api/cms/gsc', { headers: t ? { Authorization: 'Bearer ' + t } : {}, cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return { error: 'net' }; }); }
-  window.WritingSave = { read: read, merged: merged, gsc: gsc, token: token, drafts: drafts, save: save, preview: preview, publish: publish, polish: polish };
+  window.WritingSave = { read: read, merged: merged, gsc: gsc, token: token, drafts: drafts, save: save, preview: preview, publish: publish, polish: polish, login: login };
 })();
