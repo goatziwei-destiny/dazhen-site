@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex">
   <title>內容管理後台</title>
+  <!-- 2026-12-24：直接打 /admin/（工作後台的「文章」也是連到這裡）就開寫作工作台；這個舊畫面從工作台左下角「其他設定」進來 -->
+  <script>if (/^#?\/?$/.test(location.hash)) location.replace('/admin/desk/');</script>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&amp;family=Noto+Serif+TC:wght@600;700&amp;display=swap" referrerpolicy="no-referrer">
   <link rel="stylesheet" href="/admin/theme.css">
