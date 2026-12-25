@@ -23,6 +23,9 @@ iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
 (function () {
   var url = 'https://script.google.com/macros/s/AKfycbx3aDlFDBayTKgvGtQMrWrpDMx3WuU5Yd3Uh4c6BJK5kmKpZnBsXH7fK97yrkQkgx9fkQ/exec?page=admin';
   document.getElementById('raw').href = url;
+  // 手機、平板：直接去原本的後台。iPhone 會擋「包在別的網站裡」的 Google 登入，等再久也打不開（大正 12/25 用 iPhone 實測）
+  var ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod|Android/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) { location.replace(url); return; }
   var w = document.getElementById('w'), slow = setTimeout(function () { document.getElementById('slow').hidden = false; }, 12000);
   // 後台開好會說一聲；只收 Google 那個框傳來的這一句
   addEventListener('message', function (e) {
