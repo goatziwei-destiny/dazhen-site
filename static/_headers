@@ -15,3 +15,9 @@
 /blog/writing-index.json
   X-Robots-Tag: noindex
   Cache-Control: no-cache
+
+# 後台入口：不給搜尋引擎收錄、不讓別人的網站把它包起來
+/office/*
+  X-Robots-Tag: noindex, nofollow
+  X-Frame-Options: DENY
+  Cache-Control: no-cache
