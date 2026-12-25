@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>大正後台</title>
+<link rel="icon" href="/favicon.ico">
+<!-- 後台入口（2026-12-24）：把 Google 上的後台包進這一頁，Google 的「這個應用程式是由…建立」橫條就不會出現。
+     這一頁沒有任何資料、也不經手登入；誰能進後台，照舊由 Google 帳號決定。 -->
+<style>
+html,body{margin:0;height:100%;background:#1d2f36;color:#f3ead9;font:16px/1.7 "Noto Sans TC","Microsoft JhengHei",sans-serif}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
+#w{position:fixed;inset:0;display:grid;place-content:center;gap:10px;text-align:center;padding:24px;background:#1d2f36}
+#w a{color:#e3c38f}#w[hidden],#slow[hidden]{display:none}
+</style>
+</head>
+<body>
+<iframe id="f" title="大正後台" allow="clipboard-read; clipboard-write; microphone; fullscreen; autoplay"></iframe>
+<div id="w"><div>後台開啟中…</div><div id="slow" hidden>等很久還沒出來的話，<a id="raw" href="#" rel="noreferrer">用 Google 原本的網址開</a><br><small>（有些手機瀏覽器不讓網頁裡的 Google 帳號登入，要用這個）</small></div></div>
+<script>
+(function () {
+  var url = 'https://script.google.com/macros/s/AKfycbx3aDlFDBayTKgvGtQMrWrpDMx3WuU5Yd3Uh4c6BJK5kmKpZnBsXH7fK97yrkQkgx9fkQ/exec?page=admin';
+  document.getElementById('raw').href = url;
+  // 手機、平板：直接去原本的後台。iPhone 會擋「包在別的網站裡」的 Google 登入，等再久也打不開（大正 12/25 用 iPhone 實測）
+  var ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod|Android/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) { location.replace(url); return; }
+  var w = document.getElementById('w'), slow = setTimeout(function () { document.getElementById('slow').hidden = false; }, 12000);
+  // 後台開好會說一聲；只收 Google 那個框傳來的這一句
+  addEventListener('message', function (e) {
+    if (e.data !== 'dz-admin-ready' || !/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)) return;
+    clearTimeout(slow); w.hidden = true;
+  });
+  document.getElementById('f').src = url;
+})();
+</script>
+</body>
+</html>

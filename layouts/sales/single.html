@@ -29,7 +29,7 @@ window.SALES = {
   api: {{ site.Params.webAppUrl }},
   rules: {{ site.Data.sales.rules | jsonify | safeJS }},
   showText: {{ if site.Params.showTextService }}true{{ else }}false{{ end }},   /* 比較表：文字版沒開就只比兩種 */
-  bookUrl: {{ if eq $kind "text" }}"/booking/?svc=text"{{ else }}"/booking/"{{ end }}
+  bookUrl: {{ if eq $kind "text" }}"/booking/?svc=text"{{ else }}"/booking/?svc=live"{{ end }}
 };
 </script>
 {{ if eq $kind "voice" }}<script src="/js/compare.js?v=20261223a"></script>{{ end }}

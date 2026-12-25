@@ -1,5 +1,5 @@
 {{- /* 「立即預約」類按鈕要去哪裡（2026-12-22 大正：現在只有一對一語音，少一層服務頁）。
-  文字版開放（config.toml 的 showTextService = true）後自動改回 /services/ 讓客人選服務；人已經在 /voice/ 時直接進表單。 */ -}}
+  文字版開放（config.toml 的 showTextService = true）後自動改回 /services/ 讓客人選服務；人已經在 /voice/、/text/ 時直接進那個服務的表單，不用再選（12/24）。 */ -}}
 {{- $u := "/voice/" -}}
-{{- if site.Params.showTextService }}{{ $u = "/services/" }}{{ else if eq .RelPermalink "/voice/" }}{{ $u = "/booking/" }}{{ end -}}
+{{- if eq .RelPermalink "/voice/" }}{{ $u = "/booking/?svc=live" }}{{ else if eq .RelPermalink "/text/" }}{{ $u = "/booking/?svc=text" }}{{ else if site.Params.showTextService }}{{ $u = "/services/" }}{{ end -}}
 {{- return $u -}}
