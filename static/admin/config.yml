@@ -1,6 +1,12 @@
+# 登入方式寫在 static/admin/index.html（GitHub 登入，網址跟著目前網站）；這裡留同樣設定給人看
 backend:
-  name: git-gateway
+  name: github
+  repo: goatziwei-destiny/dazhen-site
   branch: main
+  auth_endpoint: api/cms/auth
+
+# 2026-12-23：儲存先變成草稿（GitHub 上一個還沒合併的 PR），按「發布」才會上線
+publish_mode: editorial_workflow
 
 media_folder: "static/images/uploads"
 public_folder: "/images/uploads"
@@ -56,6 +62,7 @@ collections:
       - { label: "摘要（80～120 字，會顯示在列表頁、Google 搜尋結果，也會當作文章開頭的「快速解答」）", name: "description", widget: "text", required: true }
       - { label: "快速解答（選填，不填就用上面的摘要）", name: "quickAnswer", widget: "text", required: false, hint: "2～3 句話直接回答文章標題的問題，放在文章最上面。" }
       - { label: "封面圖片", name: "image", widget: "image", required: false }
+      - { label: "封面圖片說明（選填，寫圖片在畫什麼）", name: "imageAlt", widget: "string", required: false, hint: "例如「兩個人在餐桌前看帳單」。看不到圖的人和搜尋引擎會讀這段，不要塞關鍵字。" }
       - { label: "標籤", name: "tags", widget: "list", required: false }
       - { label: "延伸閱讀（選填，挑幾篇相關文章）", name: "furtherReading", widget: "relation", collection: "blog", search_fields: ["title"], value_field: "{{slug}}", display_fields: ["title"], multiple: true, max: 5, required: false, hint: "會顯示在文章最後面。不選就不顯示，下方仍會有系統自動推薦的「你可能喜歡」。" }
       - label: "常見問題（選填，2～5 題，會出現在文章最後，也會給搜尋引擎看）"
@@ -67,7 +74,7 @@ collections:
           - { label: "問題", name: "q", widget: "string" }
           - { label: "回答（2～4 句）", name: "a", widget: "text" }
       - { label: "放進「第一次來？從這幾篇開始」", name: "featured", widget: "boolean", default: false, required: false }
-      - { label: "草稿", name: "draft", widget: "boolean", default: false }
+      - { label: "隱藏這篇（打勾後，發布了網站上也看不到）", name: "draft", widget: "boolean", default: false }
       - label: "SEO 設定（選填，不填也能發布）"
         name: "seo"
         widget: "object"
@@ -84,6 +91,31 @@ collections:
         buttons: ["bold", "italic", "link", "heading-two", "heading-three", "heading-four", "quote", "bulleted-list", "numbered-list"]
         editor_components: ["image"]
         hint: "【標題】工具列的 Headings：Heading 2＝大標題、Heading 3＝中標題、Heading 4＝小標題。【圖片】點工具列「＋」→「Image」，可以插入很多張，放在想出現的段落之間，Alt 會變成圖片說明。【貼上 AI 寫好的文章】點這個欄位右上角切換成「Markdown」，整篇貼上，再切回「Rich Text」檢查。"
+
+  - name: "writing"
+    label: "文章系列"
+    files:
+      - label: "系列與還沒寫的題目"
+        name: "series"
+        file: "data/writing.json"
+        fields:
+          - label: "系列"
+            name: "series"
+            widget: "list"
+            summary: "{{fields.name}}"
+            fields:
+              - { label: "系列名稱", name: "name", widget: "string" }
+              - { label: "主題", name: "topic", widget: "select", options: [{ label: "感情與婚姻", value: "love" }, { label: "家庭與親子", value: "family" }, { label: "工作與財運", value: "career" }, { label: "紫微斗數入門", value: "basics" }, { label: "羊的手札", value: "notes" }] }
+              - { label: "這個系列想說什麼", name: "goal", widget: "string", required: false }
+              - label: "題目（照閱讀順序）"
+                name: "items"
+                widget: "list"
+                summary: "{{fields.title}}"
+                fields:
+                  - { label: "題目", name: "title", widget: "string" }
+                  - { label: "主要關鍵字", name: "keyword", widget: "string", required: false, hint: "文章的「主要關鍵字」寫得和這裡一樣，就會自動算進這個系列。" }
+                  - { label: "已經寫好的文章網址代稱（選填）", name: "slug", widget: "string", required: false }
+                  - { label: "最好哪天前上線（選填）", name: "due", widget: "string", required: false, hint: "有時間性的題目才填，例如 2027-02-05。" }
 
   - name: "topics"
     label: "文章主題頁"

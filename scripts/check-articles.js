@@ -91,7 +91,7 @@ function checkFile(file) {
   [['注定', '不說「注定」'], ['一定會', '不說「一定會」'], ['開運', '不寫開運'], ['改運', '不寫改運']].forEach(([w, why]) => { if (body.includes(w)) warns.push('出現「' + w + '」：' + why + '（引用或否定句可以忽略）'); });
   if (/點這裡|按這裡|click here/i.test(body)) warns.push('連結文字寫「點這裡」，要寫清楚連去哪');
   if (/<!--|display\s*:\s*none|visibility\s*:\s*hidden/i.test(body)) errs.push('內文有隱藏文字或註解（不要放給 AI／搜尋引擎看的隱藏內容）');
-  const internal = (body.match(/\]\((\/blog\/|\/topics\/|https:\/\/dazhen-site\.netlify\.app\/)/g) || []).length;
+  const internal = (body.match(/\]\((\/blog\/|\/topics\/|https:\/\/(?:starrygoat\.com|dazhen-site\.netlify\.app)\/)/g) || []).length;
   if (internal < 1) warns.push('沒有內部連結（至少連 1 篇同主題文章或總綱）');
   if (/\d\s*(分鐘|小時|天|歲|元)/.test(body) && /[一-鿿]\d|\d[一-鿿]/.test(body.replace(/NT\$\d[\d,]*/g, ''))) warns.push('中文和數字之間建議留一個半形空格（例：60 分鐘）');
   faq.forEach(x => { if (x.q && body.includes(String(x.q).slice(0, 12))) warns.push('常見問題「' + String(x.q).slice(0, 16) + '…」也寫進內文了（faq 欄位就好）'); });

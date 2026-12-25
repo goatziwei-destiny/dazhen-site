@@ -1,14 +1,17 @@
+{{- /* 網頁描述：/services/ 在文字版開放前後不同（content/services.md 的 description／descriptionText） */ -}}
+{{- $desc := site.Params.description -}}
+{{- if ne $.page "home" }}{{ $desc = $.ctx.Description }}{{ if site.Params.showTextService }}{{ with $.ctx.Params.descriptionText }}{{ $desc = . }}{{ end }}{{ end }}{{ end -}}
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ if eq $.page "home" }}{{ site.Title }}{{ else }}{{ $.ctx.Title }}｜大正命理諮詢{{ end }}</title>
-<meta name="description" content="{{ if eq $.page "home" }}{{ site.Params.description }}{{ else }}{{ $.ctx.Description }}{{ end }}">
+<meta name="description" content="{{ $desc }}">
 <link rel="canonical" href="{{ $.ctx.Permalink }}">
 {{ with site.Params.googleSiteVerification }}<meta name="google-site-verification" content="{{ . }}">{{ end }}
 <meta property="og:title" content="{{ if eq $.page "home" }}{{ site.Title }}{{ else }}{{ $.ctx.Title }}｜大正命理諮詢{{ end }}">
-<meta property="og:description" content="{{ site.Params.description }}">
+<meta property="og:description" content="{{ $desc }}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{{ $.ctx.Permalink }}">
 <meta property="og:image" content="{{ "/images/og-default.png" | absURL }}">
@@ -22,7 +25,7 @@
 {"@context":"https://schema.org","@graph":[
  {"@type":"WebSite","@id":{{ printf "%s#website" $base }},"url":{{ $base }},"name":"大正命理諮詢","inLanguage":"zh-Hant","publisher":{"@id":{{ printf "%s#person" $about }}}},
  {"@type":"Person","@id":{{ printf "%s#person" $about }},"name":"大正","jobTitle":"紫微斗數命理師","url":{{ $about }},"image":{{ "/images/avatar-goat.webp" | absURL }},"knowsAbout":["紫微斗數","命盤","流年運勢","大限"],"sameAs":{{ $same }}},
- {"@type":"Service","@id":{{ printf "%s#consultation" $base }},"name":"一對一線上紫微斗數諮詢","serviceType":"紫微斗數命理諮詢","description":{{ site.Params.description }},"provider":{"@id":{{ printf "%s#person" $about }}},"areaServed":{"@type":"Country","name":"台灣"},"availableChannel":{"@type":"ServiceChannel","serviceUrl":{{ "/booking/" | absURL }},"name":"Google Meet 或 LINE 語音（只用語音）"}}
+ {"@type":"Service","@id":{{ printf "%s#consultation" $base }},"name":"一對一語音諮詢","url":{{ "/voice/" | absURL }},"serviceType":"紫微斗數命理諮詢","description":{{ site.Params.description }},"provider":{"@id":{{ printf "%s#person" $about }}},"areaServed":{"@type":"Country","name":"台灣"},"availableChannel":{"@type":"ServiceChannel","serviceUrl":{{ "/booking/" | absURL }},"name":"Google Meet 或 LINE 語音（只用語音）"}}
 ]}
 </script>{{ end }}
 <link rel="stylesheet" href="/fonts/huninn.css?v=20261125">
@@ -113,7 +116,7 @@ h1,h2,h3,h4{text-wrap:balance}p,li{text-wrap:pretty}
 .about-lead{color:var(--body);line-height:2;margin-bottom:22px;max-width:40em}
 .dd,.fit{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .dd>div{border-radius:12px;padding:18px 20px}.dd .do{background:rgba(98,146,171,.09)}.dd .dont{background:rgba(204,136,84,.09)}
-.dd h4,.fit h4{font-size:15px;margin-bottom:8px}.dd .do h4{color:var(--accent-d)}.dd .dont h4{color:var(--warm-d)}
+.dd h3,.fit h3{font-size:15px;margin-bottom:8px}.dd .do h3{color:var(--accent-d)}.dd .dont h3{color:var(--warm-d)}
 .dd ul{list-style:none;font-size:14px;color:var(--body);line-height:1.9}
 .dd .do li::before{content:"✓ ";color:var(--accent);font-weight:700}.dd .dont li::before{content:"✗ ";color:var(--warm);font-weight:700}
 .fit{margin-top:16px}.fit>div{border:1px solid var(--line);background:#fff;border-radius:12px;padding:16px 20px}
@@ -250,7 +253,7 @@ h1,h2,h3,h4{text-wrap:balance}p,li{text-wrap:pretty}
 .first-title{font-size:18px}
 .dd,.fit{gap:28px}
 .dd>div,.fit>div{background:none!important;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 0 0}
-.dd .do h4,.dd .dont h4,.fit h4{color:var(--navy)}
+.dd .do h3,.dd .dont h3,.fit h3{color:var(--navy)}
 .dd .do li::before{color:var(--navy)}.dd .dont li::before{color:var(--warm-d)}
 .fit ul{font-size:14.5px}
 .step-label{font-size:12px;color:#6b7280}
@@ -266,6 +269,8 @@ h1,h2,h3,h4{text-wrap:balance}p,li{text-wrap:pretty}
 /* 底部預約列（手機）：細一點、不做滑入動畫，出現後就固定在原位 */
 @media(max-width:767px){.sticky-cta{transition:none;padding:7px 12px calc(7px + env(safe-area-inset-bottom,0px))}.sticky-cta:not(.show){display:none}.cta-night .btn-gold{padding:9px 16px;font-size:14px}.cta-night .when b{font-size:14px}body{padding-bottom:58px}}
 @media(prefers-reduced-motion:reduce){.btn:hover{transform:none}}
+/* 2026-12-22 手機首頁：底部預約列在的時候，選單變一行、只留一顆金色預約按鈕 */
+@media(max-width:767px){.bar-on .nav .nav-cta,.bar-on .sp-proc .pgo{display:none}.bar-on .nav-inner{flex-wrap:nowrap;height:52px;padding-top:0;padding-bottom:0;gap:14px}.bar-on .nav-links{order:0;width:auto;margin-left:auto;padding:0;gap:16px;-webkit-mask-image:none;mask-image:none}.bar-on [id]{scroll-margin-top:64px}.bar-on .sp-proc{padding-bottom:28px}}
 /* ===== 2026-11-25 風格改版（粉圓字體＋問題卡片＋STEP 虛線時間線＋打勾卡片＋螢光筆底線）（圓潤風格） ===== */
 body{letter-spacing:.02em}
 .hero-paper .hero-desc{font-size:18px}.about-lead{font-size:17.5px}.fit ul,.dd ul{font-size:15.5px}.first-desc{font-size:15.5px;line-height:1.8}.first-title{font-size:17px}
@@ -287,8 +292,8 @@ body{letter-spacing:.02em}
 .dd .do li::before,.fit>div:first-child li::before{content:"";position:absolute;left:3px;top:17px;width:13px;height:7px;border-left:2.5px solid var(--navy);border-bottom:2.5px solid var(--navy);transform:rotate(-45deg)}
 .dd .dont li::before,.fit>div:last-child li::before{content:"×";position:absolute;left:3px;top:7px;color:#9a8f84;font-size:19px;font-weight:400;line-height:1.6;transform:none;width:auto;height:auto;border:0}
 .dd .dont li,.fit>div:last-child li{color:#6b635b}
-.dd .dont h4,.fit>div:last-child h4{color:#7a7068!important}
-.dd h4,.fit h4{font-size:17px;margin-bottom:6px}
+.dd .dont h3,.fit>div:last-child h3{color:#7a7068!important}
+.dd h3,.fit h3{font-size:17px;margin-bottom:6px}
 /* 預約流程：STEP 圓圈＋虛線 */
 .proc-line{gap:0}
 .proc-line li{grid-template-columns:68px minmax(0,1fr);gap:18px;padding-bottom:28px}
@@ -331,40 +336,18 @@ body{letter-spacing:.02em}
 .ch-rows{list-style:none;padding:0;margin:4px 0 0}.ch-rows li{position:relative;padding:10px 0 10px 30px;border-top:1px dashed var(--line);font-size:16px}.ch-rows li:first-child{border-top:0}
 .ch-rows li::before{content:"";position:absolute;left:3px;top:18px;width:13px;height:7px;border-left:2.5px solid var(--navy);border-bottom:2.5px solid var(--navy);transform:rotate(-45deg)}
 @media(max-width:760px){.ch-cmp.ch-n2{grid-template-columns:1fr}.ch-card{padding:22px 20px 18px}}
-/* 比較表（2026-11-26）：電腦是表格（左邊項目、大正兩欄深色字、AI 一欄淡色）；手機每個項目一塊，三種方式往下排 */
-.cp{margin-top:44px}
-.cp-title{font-size:22px;color:var(--navy);margin:0 0 14px;line-height:1.4}
-.cp-tbl{background:#fff;border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:0 12px 30px -24px rgba(27,40,69,.5)}
-.cp-row{display:grid;grid-template-columns:150px repeat(3,minmax(0,1fr));border-top:1px dashed var(--line)}
-.cp-n2 .cp-row{grid-template-columns:150px repeat(2,minmax(0,1fr))}
-.cp-row:first-child{border-top:0}
-.cp-k{padding:16px 18px;font-weight:700;font-size:15px;color:var(--navy);background:#f6f1e6;display:flex;align-items:center}
-.cp-c{padding:16px 18px;font-size:15px;line-height:1.7;color:var(--body);text-wrap:pretty;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.cp-c em{display:none}
-.cp-ai{color:#8b8579;background:#fbfaf7}
-.cp-head .cp-k{background:var(--navy)}
-.cp-head .cp-c{background:var(--navy);color:#fff;padding:16px 18px 14px;text-align:center}
-.cp-head .cp-c b{display:block;font-size:16px}
-.cp-head .cp-c small{display:block;font-size:14px;color:#e3c38f;font-weight:700;margin-top:2px}
-.cp-head .cp-ai{background:#3a4560;color:#cfd4de}.cp-head .cp-ai small{color:#cfd4de;font-weight:400}
-@media(max-width:760px){
-  .cp-head{display:none}
-  .cp-row,.cp-n2 .cp-row{grid-template-columns:1fr;padding:14px 16px 12px}
-  .cp-k{background:none;padding:0 0 6px;font-size:16px}
-  .cp-c{padding:6px 0 6px 12px;border-left:3px solid var(--brass);margin:4px 0;font-size:15px;background:none;text-align:left;display:block}
-  .cp-c em{display:block;font-style:normal;font-size:13px;font-weight:700;color:var(--clay)}
-  .cp-ai{border-left-color:#d8d3c8;color:#8b8579}.cp-ai em{color:#a09a8e}
-}
 </style>
-{{ if eq $.page "home" }}<link rel="stylesheet" href="/css/sales.css?v=20261201a">{{ end }}
+{{ if eq $.page "home" }}<link rel="stylesheet" href="/css/sales.css?v=20261223a">{{ end }}
+{{ if eq $.page "services" }}<link rel="stylesheet" href="/css/compare.css?v=20261223a"><script src="/js/compare.js?v=20261223a"></script><link rel="stylesheet" href="/css/pull.css?v=20261222g"><script src="/js/pull.js?v=20261222g"></script>{{ end }}
 {{ partial "analytics.html" $.ctx }}
+{{ partial "preview-bar.html" $.ctx }}
 </head>
 <body>
 <div id="app"></div>
 {{- if eq $.page "home" }}{{- $defs := dict -}}{{- range index site.Data.sales "home" }}{{ $defs = merge $defs (dict (index . 0) (index . 3)) }}{{ end }}
-<script>window.SALES = { mode: "home", kind: "voice", defaults: {{ $defs | jsonify | safeJS }}, fee: 3600, lineUrl: {{ site.Params.lineUrl }}, lineId: {{ site.Params.lineBasicId }}, bookUrl: "/booking/" };</script>
-<script src="/js/sales.js?v=20261211a"></script>{{ end }}
-<script src="/booking-bridge.js?v=20261108"></script>
+<script>window.SALES = { mode: "home", kind: "voice", defaults: {{ $defs | jsonify | safeJS }}, fee: 3600, lineUrl: {{ site.Params.lineUrl }}, lineId: {{ site.Params.lineBasicId }}, bookUrl: "/booking/", goBook: {{ partial "book-url.html" $.ctx }} };</script>
+<script src="/js/sales.js?v=20261223a"></script>{{ end }}
+<script src="/booking-bridge.js?v=20261224"></script>
 <script src="/line-qr.js?v=20261011" defer></script>
 <script>
 // ╔═══════════════════════════════════════════════════════════════════════════╗
@@ -375,6 +358,7 @@ const LATEST_POSTS = [{{ range $i, $p := first 3 (where site.RegularPages "Secti
 const TESTIMONIALS_URL = {{ with site.GetPage "/testimonials" }}{{ .RelPermalink }}{{ else }}""{{ end }};
 const PAGE = {{ $.page }};   // home＝首頁、services＝預約服務諮詢頁（/services/），兩頁共用這一份程式和文字（2026-11-26）
 const SHOW_TEXT_SERVICE = {{ if site.Params.showTextService }}true{{ else }}false{{ end }};
+let GO_BOOK = {{ partial "book-url.html" $.ctx }};   // 預約按鈕的去處：文字版開放前直接到 /voice/，開放後回到 /services/ 選服務（partials/book-url.html）
 const SITE = {
 
   // ── 基本資訊（SEO、社群分享會用到）──
@@ -456,25 +440,30 @@ const SITE = {
   chLead: "點一下，先看這個服務怎麼進行，看完就能直接預約。",
   chVoiceBtn: "點擊看詳細方案",
   chTextBtn: "點擊看詳細方案",
-  cmpColVoice: "一對一語音諮詢",
-  cmpColText: "文字版諮詢",
-  cmpColAi: "AI 算命網站",
-  cmpColAiSub: "各網站不同",
-  serviceLabel: "一對一線上諮詢",
-  servicePrice: "NT$3,600",
+  chTabVoice: "語音諮詢",
+  chTabText: "文字版諮詢",
+  chPullText: "拉過來，看文字版",
+  chPullVoice: "推回去，看語音諮詢",
+  chCmpBtn: "三種方式差在哪裡",
+  cmpColVoice: {{ site.Data.compare.cmpColVoice }},
+  cmpColText: {{ site.Data.compare.cmpColText }},
+  cmpColAi: {{ site.Data.compare.cmpColAi }},
+  cmpColAiSub: {{ site.Data.compare.cmpColAiSub }},
+  serviceLabel: "一對一語音諮詢",
+  servicePrice: {{ site.Data.compare.servicePrice }},
   servicePriceUnit: "每次 60 分鐘",
 
   // ── 文字版諮詢（config.toml 的 showTextService 控制是否顯示）──
   textServiceLabel: "文字版諮詢",
   textServiceTitle: "用文字慢慢問，回覆可以反覆看",
   textServiceDesc: "適合不方便通話、講話會緊張，或想把回答留下來慢慢看的人。你用文字寫下想問的事，我看完命盤後，用文字一題一題回覆。",
-  textServicePrice: "NT$990",
-  textServicePriceUnit: "每次最多 2 題，每題 3000 字內",
-  serviceRows: '60 分鐘，時間內不限題數\n可加看面相，不另收費\n先定盤，對上才開始計時',
-  compareTitle: '三種方式，差在哪裡',
-  compareRows: '誰幫你看盤｜大正本人｜大正本人｜程式自動產生\n怎麼進行｜60 分鐘語音通話，不開鏡頭｜寫下 2 個問題，收到文字回覆｜輸入生日，馬上出結果\n多久拿到｜約好的時段當天｜確認收款後 7–10 個工作天｜幾秒鐘\n最大的好處｜當下就能問清楚｜回覆隨時拿出來反覆讀｜馬上就有結果\n事後回看｜重點整理成文字，會員中心可讀，可下載 PDF｜會員中心可讀，可下載 PDF｜看各網站\n退費｜無法定盤全額退；開始前 24 小時取消全額退｜付款 7 天內還沒開始寫，或超過 10 個工作天沒寄出｜看各網站\n適合誰｜想一次問清楚、來回討論的人｜預算有限、不喜歡電話對談的人｜好奇，想先玩玩看',
-  textServiceRows: '2 個問題，每題 3000 字內\n不用約時間、不用講電話\n寫好用 LINE 和 Email 通知你',
-  textServiceDetail: "✍️ 在預約表單寫下問題（最多 2 題，每題 3000 字內），不用約時段、不通話<br>⏳ 確認收款後 7-10 個工作天內，用文字回覆到你的 Email<br>📲 預約後掃描 QR Code 綁定 LINE，匯款末五碼在網頁或 LINE 都能回報，完成會同步通知<br>🕐 要填確定的出生時間（文字版不核對過去發生的事）<br>↩️ 付款後 7 天內、我還沒開始撰寫，可以退款；沒有改約、遲到的問題",
+  textServicePrice: {{ site.Data.compare.textServicePrice }},
+  textServicePriceUnit: "2 個問題",
+  serviceRows: '60 分鐘，時間內不限題數\n可加看面相，不另收費\n先定盤，對上才開始計時\n諮詢後整理成重點，可以回看',
+  compareTitle: {{ site.Data.compare.compareTitle }},
+  compareRows: {{ site.Data.compare.compareRows }},
+  textServiceRows: '大正本人看盤，一題一題回覆\n不用約時間、不用講電話\n確認收款後 7–10 個工作天寫好\nLINE 和 Email 通知，隨時回看',
+  textServiceDetail: "✍️ 在預約表單寫下 2 個問題，不用約時段、不通話<br>⏳ 確認收款後 7-10 個工作天內，用文字回覆到你的 Email<br>📲 預約後掃描 QR Code 綁定 LINE，匯款末五碼在網頁或 LINE 都能回報，完成會同步通知<br>🕐 要填確定的出生時間（文字版不核對過去發生的事）<br>↩️ 付款後 7 天內、我還沒開始撰寫，可以退款；沒有改約、遲到的問題",
 
 
   // ── 排盤體驗（iframe 嵌入）──
@@ -574,13 +563,16 @@ if (typeof document !== 'undefined' && document.addEventListener) document.addEv
 
 
 // ── 預約服務諮詢（2026-11-26 大正：取代「諮詢服務」，放在常見問題下面；選精簡款 C，每張卡三行重點；點卡片先到 /voice/、/text/ 動畫介紹頁，那裡的預約按鈕才進表單；下面一張比較表）──
-// 三行重點在後台「設定 → 網站 → 預約服務諮詢」改（serviceRows／textServiceRows，一行一項）。Netlify 預覽網址上文字版卡片先顯示，正式網站照 showTextService
+// 三行重點在後台「設定 → 網站 → 預約服務諮詢」改（serviceRows／textServiceRows，一行一項）。只有一個服務時是一張卡片；文字版開放後改成「拉門」（12/22 大正，css/pull.css、js/pull.js）。
+// 文字版沒開放前，只有後台預覽、和分支預覽網址加 ?text=1 看得到拉門（2026-12-23：分支預覽預設跟正式站一樣，才看得到「兩種方式」）
 // 舊連結的錨點搬家了（11/26 首頁改版）：#choose／#service → /services/（#faq 首頁又有了），#rules／#first-time → /voice/
 (function () { try { if (PAGE !== 'home') return; var h = location.hash; var m = { '#choose': '/services/', '#service': '/services/', '#rules': '/voice/#rules', '#first-time': '/voice/' }; if (m[h]) location.replace(m[h]); } catch (e) {} })();
-var PV_TEXT = (function () { try { return /^deploy-preview-/.test(location.hostname); } catch (e) { return false; } })();
+var PV_TEXT = DZ_PREVIEW || (function () { try { return /\.dazhen-site\.pages\.dev$/.test(location.hostname) && /[?&]text=1(&|$)/.test(location.search); } catch (e) { return false; } })();
+if (PV_TEXT && !DZ_PREVIEW && GO_BOOK === '/voice/') { GO_BOOK = '/services/'; if (window.SALES) window.SALES.goBook = GO_BOOK; }   // 分支預覽：照文字版開放後的路線走
 function chooseBlock_(S) {
   var list = [{ label: S.serviceLabel, lk: 'serviceLabel', price: S.servicePrice, pk: 'servicePrice', unit: S.servicePriceUnit, uk: 'servicePriceUnit', rows: lines_(S.serviceRows), rk: 'serviceRows', go: '/voice/', btn: S.chVoiceBtn, bk: 'chVoiceBtn' }];
   if (SHOW_TEXT_SERVICE || PV_TEXT) list.push({ label: S.textServiceLabel, lk: 'textServiceLabel', price: S.textServicePrice, pk: 'textServicePrice', unit: S.textServicePriceUnit, uk: 'textServicePriceUnit', rows: lines_(S.textServiceRows), rk: 'textServiceRows', go: '/text/', btn: S.chTextBtn, bk: 'chTextBtn', pv: !SHOW_TEXT_SERVICE });
+  if (list.length > 1) return pullBlock_(S, list);
   return '<section id="choose" class="sec section-light choose"><div class="container">' +
     (on_(S.chTitle) ? '<h1 class="section-title"' + dk('chTitle') + '><span class="hl">' + tx(S.chTitle) + '</span></h1>' : '') +   /* 這頁唯一的 H1（SEO）；樣式沿用 section-title，畫面不變 */
     (on_(S.chLead) ? '<p class="ch-lead"' + dk('chLead') + '>' + tx(S.chLead) + '</p>' : '') +
@@ -593,6 +585,27 @@ function chooseBlock_(S) {
         (on_(c.btn) ? '<a class="btn btn-primary ch-go" href="' + c.go + '"' + dk(c.bk) + '>' + tx(c.btn) + '</a>' : '') + '</div>';
     }).join('') + '</div>' + compareBlock_(S, list.length > 1) + '</div></section>';
 }
+// 拉門：左邊語音、右邊文字版；羊蹄抓著門邊拉。下面接原本的比較表
+function pullBlock_(S, list) {
+  function side(c, cls, tab, tk) {
+    return '<div class="pull-p ' + cls + '"><div class="pull-tab">' + (on_(tab) ? '<b' + dk(tk) + '>' + esc(tab) + '</b>' : '') + '</div><div class="pull-c"><div class="pull-top"><div>' +
+      (on_(c.label) ? '<h2' + dk(c.lk) + '>' + tx(c.label) + '</h2>' : '') +
+      (on_(c.price) ? '<p class="pull-pr"' + dk(c.pk) + '>' + tx(c.price) + '</p>' : '') +
+      (on_(c.unit) ? '<p class="pull-un"' + dk(c.uk) + '>' + tx(c.unit) + '</p>' : '') + '</div>' +
+      (on_(c.btn) ? '<a class="btn btn-primary" draggable="false" href="' + c.go + '"' + dk(c.bk) + '>' + tx(c.btn) + '</a>' : '') + '</div>' +
+      (c.rows.length ? '<ul class="pull-ls"' + dk(c.rk) + '>' + c.rows.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>' : '') + '</div></div>';
+  }
+  var cmp = compareBlock_(S, true);
+  return '<section id="choose" class="sec section-light choose pull-sec"><div class="container">' +
+    (on_(S.chTitle) ? '<h1 class="section-title"' + dk('chTitle') + '><span class="hl">' + tx(S.chTitle) + '</span></h1>' : '') +
+    (on_(S.chLead) ? '<p class="ch-lead"' + dk('chLead') + '>' + tx(S.chLead) + '</p>' : '') +
+    (cmp && on_(S.chCmpBtn) ? '<a class="cmp-jump" href="#compare"' + dk('chCmpBtn') + '>' + esc(window.DZCompare.words(S.chCmpBtn, true)) + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a>' : '') +
+    (list[1].pv ? '<span class="ch-pv pull-badge">預覽：文字版開放後才會出現</span>' : '') +
+    '<div class="pull"><div class="pull-door">' + side(list[0], 'pull-v', S.chTabVoice, 'chTabVoice') + side(list[1], 'pull-t', S.chTabText, 'chTabText') + '</div>' +
+    '<p class="pull-hint" data-pull="' + esc(S.chPullText || '') + '" data-back="' + esc(S.chPullVoice || '') + '"></p>' +
+    '<button type="button" class="pull-h" role="switch" aria-checked="false" aria-label="' + esc(S.chTabText || '文字版諮詢') + '"><img src="/images/pull-hoof.webp" alt="" width="393" height="1059" draggable="false"></button>' +
+    '</div></div></section>' + (cmp ? '<section id="compare" class="sec section-white pull-after"><div class="container">' + cmp + '</div></section>' : '');
+}
 // 常見問題：只放首頁（後台「常見問題」；12/01 /services/ 拿掉）
 function faqBlock_(S) {
   if (!(S.faqItems || []).length) return '';   // 一題都沒有：整段不顯示
@@ -604,19 +617,8 @@ function faqBlock_(S) {
   }).join('') + '</div>' +
 '</div></section>';
 }
-// 比較表：後台 compareRows 一行一列，用「｜」分成：項目｜一對一語音｜文字版｜AI 算命。文字版沒開放時那一欄不顯示
-function compareBlock_(S, withText) {
-  var rows = lines_(S.compareRows).map(function (l) { return l.split(/[｜|]/).map(function (x) { return x.trim(); }); }).filter(function (r) { return r.length >= 4 && r[0]; });
-  if (!rows.length) return '';
-  var cols = [{ i: 1, name: S.cmpColVoice || '', nk: 'cmpColVoice', sub: S.servicePrice || '', me: true }];
-  if (withText) cols.push({ i: 2, name: S.cmpColText || '', nk: 'cmpColText', sub: S.textServicePrice || '', me: true });
-  cols.push({ i: 3, name: S.cmpColAi || '', nk: 'cmpColAi', sub: S.cmpColAiSub || '', sk: 'cmpColAiSub', ai: true });
-  var head = '<div class="cp-row cp-head"><div class="cp-k"></div>' + cols.map(function (c) { return '<div class="cp-c' + (c.ai ? ' cp-ai' : '') + '"><b' + dk(c.nk) + '>' + tx(c.name) + '</b>' + (on_(c.sub) ? '<small' + dk(c.sk) + '>' + tx(c.sub) + '</small>' : '') + '</div>'; }).join('') + '</div>';
-  var body = rows.map(function (r) {
-    return '<div class="cp-row"><div class="cp-k">' + esc(r[0]) + '</div>' + cols.map(function (c) { return '<div class="cp-c' + (c.ai ? ' cp-ai' : '') + '"><em>' + esc(c.name) + '</em>' + esc(r[c.i] || '—') + '</div>'; }).join('') + '</div>';
-  }).join('');
-  return '<div class="cp"' + dk('compareRows') + '>' + (on_(S.compareTitle) ? '<h3 class="cp-title"' + dk('compareTitle') + '>' + tx(S.compareTitle) + '</h3>' : '') + '<div class="cp-tbl cp-n' + cols.length + '">' + head + body + '</div></div>';
-}
+// 比較表：畫法和「兩種／三種」的切換在 js/compare.js（/voice/ 也用同一份）
+function compareBlock_(S, withText) { return window.DZCompare ? window.DZCompare.html(S, withText) : ''; }
 // ── 「你是不是也卡在這邊？」問題卡片（2026-11-25 大正：參考別人網站的問題卡片）──
 // 文字在後台「首頁：你是不是也卡在這邊」改；後台沒送來時用下面的預設
 var STUCK_DEFAULT = [
@@ -643,7 +645,7 @@ function navLinks_(S) {
   return [['navAbout', '/about/'], ['navBlog', '/blog/'], ['navMember', '/member/'], ['navReviews', TESTIMONIALS_URL]].filter(function (n) { return n[1] && on_(S[n[0]]); })
     .map(function (n) { return '<a href="' + n[1] + '"' + dk(n[0]) + '>' + esc(S[n[0]]) + '</a>'; }).join('');
 }
-function h4_(S, k) { return on_(S[k]) ? '<h4' + dk(k) + '>' + tx(S[k]) + '</h4>' : ''; }
+function h4_(S, k) { return on_(S[k]) ? '<h3' + dk(k) + '>' + tx(S[k]) + '</h3>' : ''; }
 // 頁尾：版權那行（正式頁面照舊可放連結）＋隱私權政策；兩個都清空就只剩社群圖示
 function footerLine_(S) {
   var a = on_(S.footerText) ? '<span' + dk('footerText') + '>' + (DZ_PREVIEW ? tx(S.footerText) : S.footerText) + '</span>' : '';
@@ -672,7 +674,7 @@ function renderSite(S) {
 '<nav class="nav"><div class="container nav-inner">' +
   '<a class="nav-brand" href="/">' + esc(S.brandName||'') + '<i>·</i>命理諮詢</a>' +
   '<div class="nav-links">' + navLinks_(S) + '</div>' +
-  (on_(S.navCta) ? '<a href="/services/" class="nav-cta"' + dk('navCta') + '>' + esc(S.navCta) + '</a>' : '') +
+  (on_(S.navCta) ? '<a href="' + GO_BOOK + '" class="nav-cta"' + dk('navCta') + '>' + esc(S.navCta) + '</a>' : '') +
 '</div></nav>' +
 
 '<main>' +
@@ -732,8 +734,9 @@ faqBlock_(S) +
   footerLine_(S) +
 '</div></footer>' +
 
-(PAGE === 'services' || !on_(S.stickyBtn) ? '' : '<div class="sticky-cta cta-night" id="stickyCta"><div class="when" id="ctaWhen">' + whenHtml_(S.stickyWait) + '</div><a href="/voice/" class="btn btn-gold"' + dk('stickyBtn') + '>' + esc(S.stickyBtn) + '</a><button type="button" class="x" id="stickyClose" aria-label="關閉預約列">×</button></div>');
+(PAGE === 'services' || !on_(S.stickyBtn) ? '' : '<div class="sticky-cta cta-night" id="stickyCta"><div class="when" id="ctaWhen">' + whenHtml_(S.stickyWait) + '</div><a href="' + GO_BOOK + '" class="btn btn-gold"' + dk('stickyBtn') + '>' + esc(S.stickyBtn) + '</a><button type="button" class="x" id="stickyClose" aria-label="關閉預約列">×</button></div>');
   if (PAGE !== 'services') setupStickyCta_();
+  if (typeof window !== 'undefined' && window.DZPull) window.DZPull.mount();   // 拉門（pull.js）
   if (typeof window !== 'undefined' && window.DZStory) window.DZStory.mount();   // 首頁「預約流程」的動畫（sales.js）
 }
 
@@ -761,11 +764,15 @@ function askNextSlot_() {
 }
 function setupStickyCta_() {
   var bar = document.getElementById('stickyCta'), hero = document.querySelector('.hero');
-  if (!bar || !hero) return;
+  if (!bar || !hero) { if (document.documentElement) document.documentElement.classList.remove('bar-on'); return; }   // 後台把底部預約鈕清空：選單上的按鈕要放回來
   showNextSlot_(); askNextSlot_();
-  document.getElementById('stickyClose').onclick = function () { stickyClosed_ = true; bar.classList.remove('show'); };
+  // 2026-12-22 大正：手機首頁同一個畫面只留一顆金色預約按鈕＝底部這一條，所以一打開就出現；
+  // 選單和流程動畫下面那兩顆在手機先收起來（html.bar-on），客人按 × 關掉這條時再放回來。後台預覽照舊全部顯示，才點得到字
+  var root = document.documentElement;
+  if (!DZ_PREVIEW && !stickyClosed_ && root) root.classList.add('bar-on');
+  document.getElementById('stickyClose').onclick = function () { stickyClosed_ = true; bar.classList.remove('show'); root.classList.remove('bar-on'); };
   // 2026-11-03 大正：手機上預約列跟著捲動一下出現一下消失，會擋視線。改成：捲過開場出現一次之後就固定在底部，不再進進出出（按 × 才收起）
-  var past = function (h) { return h.getBoundingClientRect().bottom < 0; };
+  var past = function (h) { return window.innerWidth < 768 || h.getBoundingClientRect().bottom < 0; };
   var upd = function () { if (!stickyClosed_ && past(hero)) bar.classList.add('show'); };
   // 大正 12/09：電腦版捲到「預約流程」那一段（左邊手機固定、右邊四步疊上來）時，底部預約條會蓋到手機下方的步驟名稱 → 這一段先收起來，捲過去再出現
   var procHide = function () { var b = document.getElementById('stickyCta'), t = document.querySelector('.sp-proc .ptrack'); if (!b) return; var r = t && window.innerWidth > 900 ? t.getBoundingClientRect() : null; b.classList.toggle('off-proc', !!(r && r.top < window.innerHeight && r.bottom > 0)); };
@@ -854,6 +861,7 @@ if (DZ_PREVIEW) {
       var t = document.querySelector('[data-k="' + m.lit.replace(/[^\w]/g, '') + '"]');
       if (t) {
         var fq = t.closest('.faq-item'); if (fq && !fq.classList.contains('open')) { fq.classList.add('open'); var qb = fq.querySelector('.faq-q'); if (qb) qb.setAttribute('aria-expanded', 'true'); }   // 常見問題的答案平常收著，要先展開才看得到
+        if (window.DZPull && t.closest('.pull-p')) window.DZPull.show(!!t.closest('.pull-t'));   // 拉門：把要看的那一邊拉出來
         t.classList.add('dz-lit'); if (m.scroll) t.scrollIntoView({ block: 'center' });
       }
     }

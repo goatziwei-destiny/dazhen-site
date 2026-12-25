@@ -1,13 +1,20 @@
 {{ define "head" }}
 {{- $kind := .Params.salesKind | default "voice" -}}
 {{ if and (eq $kind "text") (not site.Params.showTextService) }}<meta name="robots" content="noindex,nofollow">{{ end }}
-<link rel="stylesheet" href="/css/sales.css?v=20261201a">
+<link rel="stylesheet" href="/css/sales.css?v=20261223a">
+{{ if eq $kind "voice" }}<link rel="stylesheet" href="/css/compare.css?v=20261223a">
+{{/* 服務的結構化資料：只寫頁面上看得到、而且不會被後台改掉的事實。價格後台隨時能改，網站不會同步重建，所以不放（規則/網站與SEO.md） */}}
+{{- $about := "/about/" | absURL }}
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Service","@id":{{ printf "%s#consultation" ("/" | absURL) }},"name":"一對一語音諮詢","serviceType":"紫微斗數一對一語音諮詢","description":"60 分鐘一對一語音通話，不開鏡頭，用 Google Meet 或 LINE 語音，一起看你的紫微斗數命盤。","url":{{ .Permalink }},"provider":{"@type":"Person","@id":{{ printf "%s#person" $about }},"name":"大正","url":{{ $about }}},"availableChannel":{"@type":"ServiceChannel","name":"Google Meet 或 LINE 語音","serviceUrl":{{ "/booking/" | absURL }}}}
+</script>{{ end }}
 {{ end }}
 
 {{ define "main" }}
 {{- $kind := .Params.salesKind | default "voice" -}}
 {{- $defs := dict -}}
 {{- range index site.Data.sales $kind }}{{ $defs = merge $defs (dict (index . 0) (index . 3)) }}{{ end -}}
+{{- if eq $kind "voice" }}{{ $defs = merge $defs site.Data.compare }}{{ end -}}
 <div class="sp" id="sp"></div>
 <div class="sbar" id="sbar"></div>
 <noscript><div style="max-width:720px;margin:40px auto;padding:0 24px"><h1>{{ .Title }}</h1><p>{{ .Description }}</p><p><a href="/booking/">前往預約</a></p></div></noscript>
@@ -21,8 +28,10 @@ window.SALES = {
   lineId: {{ site.Params.lineBasicId }},
   api: {{ site.Params.webAppUrl }},
   rules: {{ site.Data.sales.rules | jsonify | safeJS }},
-  bookUrl: {{ if eq $kind "text" }}"/booking/?svc=text"{{ else }}"/booking/"{{ end }}
+  showText: {{ if site.Params.showTextService }}true{{ else }}false{{ end }},   /* 比較表：文字版沒開就只比兩種 */
+  bookUrl: {{ if eq $kind "text" }}"/booking/?svc=text"{{ else }}"/booking/?svc=live"{{ end }}
 };
 </script>
-<script src="/js/sales.js?v=20261211a"></script>
+{{ if eq $kind "voice" }}<script src="/js/compare.js?v=20261223a"></script>{{ end }}
+<script src="/js/sales.js?v=20261223a"></script>
 {{ end }}

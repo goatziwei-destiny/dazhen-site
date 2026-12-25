@@ -1,0 +1,256 @@
+{
+  "series": [
+    {
+      "name": "十四主星入門",
+      "topic": "basics",
+      "goal": "讓剛接觸的人認識主星和輔星",
+      "items": [
+        {
+          "title": "北斗六星與太陽",
+          "keyword": "十四主星",
+          "slug": "northern-stars-and-sun"
+        },
+        {
+          "title": "南斗六星與太陰",
+          "keyword": "南斗六星與太陰",
+          "slug": "southern-stars-and-moon"
+        },
+        {
+          "title": "六吉星與六煞星",
+          "keyword": "六吉星與六煞星",
+          "slug": "six-auspicious-and-malefic-stars"
+        }
+      ]
+    },
+    {
+      "name": "十二宮怎麼看",
+      "topic": "basics",
+      "goal": "每個宮位一篇，說清楚它在看什麼",
+      "items": [
+        {
+          "title": "命宮、遷移宮、福德宮看性格",
+          "keyword": "紫微斗數看性格",
+          "slug": "how-to-read-personality-in-chart"
+        },
+        {
+          "title": "財帛宮、福德宮、田宅宮看財運",
+          "keyword": "紫微斗數財運",
+          "slug": "how-to-read-wealth-in-chart"
+        },
+        {
+          "title": "子女宮是什麼",
+          "keyword": "子女宮",
+          "slug": "children-palace-guide"
+        },
+        {
+          "title": "夫妻宮怎麼看",
+          "keyword": "夫妻宮",
+          "slug": ""
+        },
+        {
+          "title": "官祿宮怎麼看",
+          "keyword": "官祿宮",
+          "slug": ""
+        },
+        {
+          "title": "父母宮怎麼看",
+          "keyword": "父母宮",
+          "slug": ""
+        },
+        {
+          "title": "兄弟宮怎麼看",
+          "keyword": "兄弟宮",
+          "slug": ""
+        },
+        {
+          "title": "疾厄宮怎麼看",
+          "keyword": "疾厄宮",
+          "slug": ""
+        },
+        {
+          "title": "交友宮怎麼看",
+          "keyword": "交友宮",
+          "slug": ""
+        },
+        {
+          "title": "宮位沒有主星（空宮）怎麼辦",
+          "keyword": "空宮",
+          "slug": ""
+        }
+      ]
+    },
+    {
+      "name": "四化",
+      "topic": "basics",
+      "goal": "用白話講化祿、化權、化科、化忌",
+      "items": [
+        {
+          "title": "四化是什麼",
+          "keyword": "四化",
+          "slug": ""
+        },
+        {
+          "title": "化忌一定不好嗎",
+          "keyword": "化忌",
+          "slug": ""
+        },
+        {
+          "title": "化祿代表什麼",
+          "keyword": "化祿",
+          "slug": ""
+        },
+        {
+          "title": "天梁化祿的例子",
+          "keyword": "天梁化祿",
+          "slug": "tianliang-hualu-teachers-day"
+        }
+      ]
+    },
+    {
+      "name": "大限與流年",
+      "topic": "basics",
+      "goal": "什麼時候適合衝、什麼時候適合守",
+      "items": [
+        {
+          "title": "大限怎麼看",
+          "keyword": "大限",
+          "slug": ""
+        },
+        {
+          "title": "流年怎麼看",
+          "keyword": "流年",
+          "slug": ""
+        },
+        {
+          "title": "2027 流年怎麼看",
+          "keyword": "2027 流年",
+          "slug": "",
+          "due": "2027-02-05"
+        }
+      ]
+    },
+    {
+      "name": "感情裡的選擇",
+      "topic": "love",
+      "goal": "從相處、界線談到分開",
+      "items": [
+        {
+          "title": "正緣也需要呼吸空間",
+          "keyword": "正緣",
+          "slug": "relationship-expectations-and-boundaries"
+        },
+        {
+          "title": "金錢壓力如何影響感情",
+          "keyword": "金錢壓力與感情",
+          "slug": "money-stress-and-relationship"
+        },
+        {
+          "title": "復合儀式有用嗎",
+          "keyword": "復合儀式有用嗎",
+          "slug": "reconciliation-rituals-and-breakup"
+        },
+        {
+          "title": "正緣什麼時候出現",
+          "keyword": "正緣什麼時候出現",
+          "slug": ""
+        },
+        {
+          "title": "要不要結婚",
+          "keyword": "紫微斗數結婚",
+          "slug": ""
+        }
+      ]
+    },
+    {
+      "name": "工作與財運",
+      "topic": "career",
+      "goal": "換工作、賺錢和存錢",
+      "items": [
+        {
+          "title": "財運怎麼看",
+          "keyword": "紫微斗數財運",
+          "slug": "how-to-read-wealth-in-chart"
+        },
+        {
+          "title": "該不該換工作",
+          "keyword": "紫微斗數轉職",
+          "slug": ""
+        },
+        {
+          "title": "適合什麼工作",
+          "keyword": "紫微斗數工作適合",
+          "slug": ""
+        },
+        {
+          "title": "適不適合創業",
+          "keyword": "紫微斗數創業",
+          "slug": ""
+        }
+      ]
+    },
+    {
+      "name": "家人之間",
+      "topic": "family",
+      "goal": "父母、孩子與自己的界線",
+      "items": [
+        {
+          "title": "連假不想回家",
+          "keyword": "連假不想回家",
+          "slug": "holiday-home-family-boundaries"
+        },
+        {
+          "title": "為了孩子不能離婚？",
+          "keyword": "為了孩子不離婚",
+          "slug": "children-and-marriage-decisions"
+        },
+        {
+          "title": "和父母的界線",
+          "keyword": "父母界線",
+          "slug": ""
+        },
+        {
+          "title": "手足比較",
+          "keyword": "兄弟姊妹比較",
+          "slug": ""
+        }
+      ]
+    },
+    {
+      "name": "第一次算命",
+      "topic": "notes",
+      "goal": "預約前的疑問，最接近會來諮詢的人",
+      "items": [
+        {
+          "title": "命盤會決定一生嗎",
+          "keyword": "命盤會決定一生嗎",
+          "slug": "birth-chart-habits-and-change"
+        },
+        {
+          "title": "AI 算命和真人差在哪",
+          "keyword": "AI 陪伴與人際關係",
+          "slug": "ai-companionship-and-real-support"
+        },
+        {
+          "title": "算命要問什麼",
+          "keyword": "算命問什麼",
+          "slug": ""
+        },
+        {
+          "title": "不知道出生時間怎麼辦",
+          "keyword": "不知道出生時間",
+          "slug": ""
+        },
+        {
+          "title": "紫微斗數準嗎",
+          "keyword": "紫微斗數準嗎",
+          "slug": ""
+        },
+        {
+          "title": "紫微斗數和八字差在哪",
+          "keyword": "紫微斗數八字差異",
+          "slug": ""
+        }
+      ]
+    }
+  ]
+}

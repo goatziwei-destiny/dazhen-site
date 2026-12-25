@@ -1,0 +1,14 @@
+/* 後台（Decap）換成跟預約後台、寫作工作台同一套顏色和字體。只改顏色和字，不改位置和大小；
+   Decap 改版後名稱對不上，就會回到它原本的樣子，不影響使用。 */
+html body,html body input,html body textarea,html body select,html body button{font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif}
+html body{background-color:#fcfaf3}
+html body [class*="-AppHeader-"],html body [class$="-AppHeader"]{background-color:#234149}
+html body [class*="AppHeaderNavLink"],html body [class*="AppHeaderButton"]{color:#e9e2cf}
+html body [class*="AppHeaderNavLink"]:hover,html body [class*="AppHeaderButton"]:hover,html body [class*="AppHeaderNavLink"].header-link-active{color:#e6be64}
+html body [class*="AppHeaderNavLink"] span,html body [class*="AppHeaderNavLink"] svg{color:inherit}
+html body header [class*="StyledDropdownButton"]{background-color:#e6be64;color:#1a3238}
+html body [class*="CollectionTopNewButton"]{background-color:#234149;color:#fff}
+html body [class*="SidebarContainer"],html body [class*="CollectionTopContainer"],html body [class*="ListCard-"],html body [class$="-ListCard"],html body [class*="WorkflowTop"]{background-color:#fffdf6}
+html body [class*="SidebarNavLink"].sidebar-active{background-color:#f6e3c4;color:#234149;border-left-color:#c9a14a}
+html body [class*="SearchInput"]{background-color:#f6f2e6}
+html body [class*="CollectionTopHeading"],html body [class*="WorkflowTopHeading"],html body [class*="SidebarHeading"]{color:#234149;font-family:"Noto Serif TC","Songti TC",serif}

@@ -1,0 +1,14 @@
+{{- /* 只在分支預覽網址（*.dazhen-site.pages.dev）出現：最上面一條「預覽版」，附拉門和介紹頁的捷徑，才不會跟正式網站搞混（2026-12-22）。
+  2026-12-23：預覽的內容和按鈕去處都跟正式站一樣（文字版沒開）；要看文字版開放後的拉門，點「看拉門」（/services/?text=1）。正式網址完全不執行。 */ -}}
+<script>
+(function () {
+  if (!/\.dazhen-site\.pages\.dev$/.test(location.hostname) || window.parent !== window) return;
+  document.addEventListener('DOMContentLoaded', function () {
+    var b = document.createElement('div'), p = location.pathname + (/[?&]text=1(&|$)/.test(location.search) ? '?text=1' : '');
+    b.style.cssText = 'background:#8f3a4a;color:#fff;font-family:system-ui,sans-serif;font-size:15px;line-height:1.5;padding:8px 12px;text-align:center;display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:center';
+    var h = '<span>' + (location.pathname === '/booking/' ? '預覽版：下面是正式表單，請不要按送出' : '預覽版，不是正式網站') + '</span>';
+    [['/services/', '服務頁'], ['/services/?text=1', '看拉門（文字版開放後）'], ['/voice/', '語音介紹'], ['/text/', '文字版介紹']].forEach(function (l) { if (l[0] !== p) h += '<a href="' + l[0] + '" style="color:#fff;text-decoration:underline;text-underline-offset:3px;padding:2px 4px">' + l[1] + '</a>'; });
+    b.innerHTML = h; document.body.insertBefore(b, document.body.firstChild);
+  });
+})();
+</script>

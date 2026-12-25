@@ -10,17 +10,21 @@ const fs = require('fs'), path = require('path'), cp = require('child_process');
 const { JSDOM } = require('jsdom');
 const ROOT = path.join(__dirname, '..');
 const SALES = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/sales.json'), 'utf8'));
+const COMPARE = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/compare.json'), 'utf8'));
+const compareSrc = fs.readFileSync(path.join(ROOT, 'static/js/compare.js'), 'utf8');
 let fails = 0;
 const ok = (c, m) => { if (c) console.log('  ok  ' + m); else { fails++; console.log('  FAIL ' + m); } };
 
-function defsOf(kind) { const d = {}; (SALES[kind] || []).forEach((r) => { d[r[0]] = r[3]; }); return d; }
-function appScript(src, page) {
+function defsOf(kind) { const d = {}; (SALES[kind] || []).forEach((r) => { d[r[0]] = r[3]; }); if (kind === 'voice') Object.assign(d, COMPARE); return d; }
+function appScript(src, page, showText) {
   const a = src.indexOf('<script>\n', src.indexOf('/line-qr.js')), b = src.lastIndexOf('</script>');
   return src.slice(a + 9, b)
     .replace(/const LATEST_POSTS = \[[\s\S]*?\];\n/, 'const LATEST_POSTS = [];\n')
     .replace(/const TESTIMONIALS_URL = [^\n]*\n/, 'const TESTIMONIALS_URL = "/testimonials/";\n')
+    .replace(/(const|let) GO_BOOK = [^;]*;/, 'let GO_BOOK = "/services/";')
     .replace(/const PAGE = [^;]*;/, 'const PAGE = ' + JSON.stringify(page) + ';')
-    .replace(/const SHOW_TEXT_SERVICE = [^;]*;/, 'const SHOW_TEXT_SERVICE = true;');
+    .replace(/const SHOW_TEXT_SERVICE = [^;]*;/, 'const SHOW_TEXT_SERVICE = ' + (showText !== false) + ';')
+    .replace(/\{\{ site\.Data\.compare\.(\w+) \}\}/g, (m, k) => JSON.stringify(COMPARE[k]));
 }
 function boot(html, mobile) {
   const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'https://dazhen.example/' });
@@ -31,16 +35,19 @@ function boot(html, mobile) {
   w.scrollTo = () => {};
   return w;
 }
-function home(src, page, salesSrc, data) {
+function home(src, page, salesSrc, data, showText) {
   const w = boot('<!doctype html><html><head><meta name="description" content=""><link rel="canonical" href=""></head><body><div id="app"></div></body></html>');
   if (page === 'home') { w.SALES = { mode: 'home', kind: 'voice', defaults: defsOf('home'), fee: 3600, lineUrl: 'https://lin.ee/x', lineId: '@x', bookUrl: '/booking/' }; w.eval(salesSrc); }
-  w.eval(appScript(src, page));
+  w.eval(compareSrc);
+  w.eval(appScript(src, page, showText));
   if (data) w._siteConfigCb(data);
   return w;
 }
-function sales(salesSrc, kind, mobile, data) {
+function sales(salesSrc, kind, mobile, data, extra) {
   const w = boot('<!doctype html><html><body><div class="sp" id="sp"></div><div class="sbar" id="sbar"></div></body></html>', mobile);
   w.SALES = { kind, defaults: defsOf(kind), fee: kind === 'text' ? 990 : 3600, lineUrl: 'https://lin.ee/x', lineId: '@dazhen', api: 'https://api.invalid/exec', rules: SALES.rules, bookUrl: '/booking/' };
+  Object.assign(w.SALES, extra);
+  w.eval(compareSrc);
   w.eval(salesSrc);
   if (data) w._salesCfgCb(data);
   return w;
@@ -56,7 +63,8 @@ try { old = cp.execSync('git show main:layouts/partials/site-app.html', { cwd: R
 console.log('1. 預設字跟 main 一樣');
 if (old) {
   ['home', 'services'].forEach((pg) => ok(txt(home(old, pg, oldSales)) === txt(home(cur, pg, curSales)), pg + '：沒有後台資料時，字一樣'));
-  const spTxt = (w) => w.document.getElementById('sp').textContent.replace(/\s+/g, ' ').trim();
+  /* 2026-12-23 刻意加的兩樣（標題上面補「紫微斗數」、比較表）不算在內，其他字要跟 main 一樣 */
+  const spTxt = (w) => { qa(w, '#compare').forEach((e) => e.remove()); const e = q(w, '.eyebrow.what'); if (e) e.textContent = e.textContent.replace(/^紫微斗數(?=一對一)/, ''); return w.document.getElementById('sp').textContent.replace(/\s+/g, ' ').trim(); };
   [['voice', true], ['voice', false], ['text', true], ['text', false]].forEach(([k, m]) => ok(spTxt(sales(oldSales, k, m)) === spTxt(sales(curSales, k, m)), k + (m ? ' 手機' : ' 電腦') + '：字一樣'));
 } else console.log('  （沒有 main 分支，略過）');
 
@@ -84,7 +92,7 @@ console.log('3. 新版後台資料（_blank）');
   ok(!q(w, '.hero .btns'), '開場 LINE 按鈕清空就不顯示');
   ok(q(w, '.hero-me span').textContent === '我是大正', '頭像旁邊那行用後台的字');
   ok(q(w, '#about .eyebrow').innerHTML === '關於<br>大正', '按 Enter 換行，網頁上也換行');
-  ok(!q(w, '#about .do h4') && qa(w, '#about .do li').length === 6, '小標清空不顯示，清單 6 項都在');
+  ok(!q(w, '#about .do h3') && qa(w, '#about .do li').length === 6, '小標清空不顯示，清單 6 項都在');
   ok(!q(w, '#about .more'), '「更多關於大正」清空不顯示');
   ok(qa(w, '#about .fit > div').length === 1, '可能不適合的人清空，那一欄不顯示');
   ok(!q(w, '#faq .eyebrow') && q(w, '#faq h2').textContent === '問與答' && qa(w, '.faq-item').length === 10, '常見問題 10 題（超過以前的 8 題）都在');
@@ -100,7 +108,7 @@ console.log('3. 新版後台資料（_blank）');
 {
   const w = home(cur, 'services', curSales, { _blank: 1, chTitle: '', chLead: '先看看', chVoiceBtn: '看語音', chTextBtn: '', cmpColAi: '別人家', cmpColAiSub: '', compareRows: '甲｜乙｜丙｜丁', textServiceLabel: '文字版', textServicePrice: 'NT$990', ctaLineBtn: '', ctaTitle: '還在猶豫' });
   ok(!q(w, '#choose h1') && q(w, '.ch-lead').textContent === '先看看', '服務頁標題清空不顯示、說明用後台的字');
-  const go = qa(w, '.ch-go').map((a) => a.textContent);
+  const go = qa(w, '.ch-go, .pull-c .btn').map((a) => a.textContent);
   ok(go.length === 1 && go[0] === '看語音', '語音卡按鈕用後台的字、文字版按鈕清空不顯示');
   ok(qa(w, '.cp-head b').map((b) => b.textContent).pop() === '別人家' && !q(w, '.cp-head .cp-ai small'), '比較表欄名用後台的字，小字清空不顯示');
   ok(!q(w, '.cta .btns'), '最下面 LINE 按鈕清空不顯示');
@@ -121,6 +129,37 @@ console.log('4. 語音頁／文字版頁');
   ok(!q(t, '.tp[data-pg="B"] .nxt') && /下面是完整說明/.test(q(t, '.tp[data-pg="C"] .nxt').textContent), '「下一頁」清空不顯示，其他頁照舊');
   const o = sales(curSales, 'voice', false, { svFaqLink: '', svCh1T: '' });
   ok(/看常見問題/.test(q(o, '.srules .more').textContent), '舊版資料：空白照舊用預設字');
+}
+
+console.log('4b. 比較表：/services/ 和 /voice/ 同一份、文字版沒開不提文字版（2026-12-23）');
+{
+  const d = { _blank: 1, compareTitle: '三種方式，差在哪裡', chCmpBtn: '三種方式差在哪裡', cmpColVoice: '語音', cmpColText: '文字版諮詢', cmpColAi: 'AI', compareRows: '項目甲｜語音甲｜文字甲｜AI甲\n項目乙｜語音乙｜文字乙｜AI乙', servicePrice: 'NT$3,600' };
+  const tbl = (w) => q(w, '.cp-tbl').textContent;
+  const s0 = home(cur, 'services', curSales, d, false), s1 = home(cur, 'services', curSales, d, true);
+  const m0 = sales(curSales, 'voice', true, d), p0 = sales(curSales, 'voice', false, d), p1 = sales(curSales, 'voice', false, d, { showText: true });
+  ok(tbl(s0) === tbl(m0) && tbl(s0) === tbl(p0) && /語音乙/.test(tbl(s0)), '後台的比較表，兩頁（語音頁手機、電腦）畫出來一樣');
+  ok(tbl(s1) === tbl(p1) && /文字甲/.test(tbl(p1)), '文字版開了，兩頁都多一欄');
+  ok(q(s0, '.cp-title').textContent === '兩種方式，差在哪裡' && !/三種|文字版/.test(txt(s0)), '沒開：服務頁寫「兩種方式」，整頁不提文字版');
+  ok(q(s1, '.cp-title').textContent === '三種方式，差在哪裡' && /^三種方式/.test(q(s1, '.cmp-jump').textContent), '開了：標題和按鈕都是「三種方式」');
+  [m0, p0].forEach((w, i) => ok(/兩種方式/.test(q(w, '#compare').textContent) && !/三種|文字甲|文字版/.test(q(w, '#sp').textContent), '沒開：語音頁' + (i ? '電腦' : '手機') + '寫「兩種方式」，不提文字版'));
+  [m0, p0].forEach((w, i) => ok(!!(q(w, '#compare').compareDocumentPosition(q(w, '#rules')) & 4) && !!(q(w, '.hero').compareDocumentPosition(q(w, '#compare')) & 4), '語音頁' + (i ? '電腦' : '手機') + '：比較表在預約規則上面'));
+  ok(q(m0, '#compare').open, '手機：比較表預設打開');
+  q(m0, '#compare').open = false; m0._salesCfgCb(Object.assign({}, d, { svLead: '改了' }));
+  ok(!q(m0, '#compare').open, '客人關上比較表後，畫面更新不會又打開');
+  ok(!q(sales(curSales, 'voice', false, { _blank: 1, compareRows: '' }), '#compare'), '比較表清空：整段不顯示');
+  ok(q(p0, '.eyebrow').textContent === '紫微斗數一對一語音諮詢' && q(sales(curSales, 'voice', false, { svEyebrow: '紫微斗數諮詢' }), '.eyebrow').textContent === '紫微斗數諮詢', '標題上面那行一定有「紫微斗數」，而且不會重複');
+}
+console.log('4c. 建置時先寫好的內容');
+{
+  const plain = (kind, d) => { const w = boot('<!doctype html><html><body></body></html>'); w.SALES = { kind, prerender: true, defaults: defsOf(kind), fee: 3600, rules: SALES.rules, lineId: '@x' }; w.eval(compareSrc); w.eval(curSales); w.document.body.innerHTML = w.SALES.prerender.html(d); return w; };
+  const w = plain('voice', null), body = w.document.body.textContent;
+  ok(qa(w, 'h1').length === 1 && ['紫微斗數一對一語音諮詢', '有些事，用聊的比較清楚', 'NT$3,600', '60 分鐘這樣聊', '兩種方式，差在哪裡', '預約規則', '只開放兩天後的時段'].every((x) => body.includes(x)), '語音頁：一個大標題，流程、價格、比較表、規則都在');
+  ok(plain('voice', { _blank: 1, feeVoice: 4200, svHowTitle: '改過的流程' }).document.body.textContent.includes('NT$4,200') && plain('voice', { svHowTitle: '改過的流程' }).document.body.textContent.includes('改過的流程'), '語音頁：用後台的字和價格');
+  ok(qa(plain('text', null), 'h1').length === 1, '文字版頁也能用');
+  const a = sales(curSales, 'voice', false, null, { pre: { _blank: 1, svHowTitle: '建置時的字' } });
+  ok(/建置時的字/.test(q(a, '#sp').textContent), '瀏覽器一開始就用建置時的後台文字');
+  a._salesCfgCb({ _blank: 1, svHowTitle: '剛剛改的字' });
+  ok(/剛剛改的字/.test(q(a, '#sp').textContent) && !/建置時的字/.test(q(a, '#sp').textContent), '後台後來改的字會蓋過去');
 }
 
 console.log('5. 其他頁的上方選單和頁尾（文章頁等）');
