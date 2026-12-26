@@ -294,7 +294,8 @@ p,li,small,.note,.pay-bank,.method-note,.notice-box{text-wrap:pretty}
       if (cv[0] === O && !info.va && !info.paid && (info.payOnline || []).indexOf('bank') >= 0) info.va = { bank: cv[1], no: cv[2], exp: cv[3] || '' };
       if (qs.get('back') === '1' && (info.payOnline || []).length && !info.cancelled) { show('loading', false); show('main', true); render(); if (info.paid) paidOk(); else if (!info.va) await waitPaid(); return; }
       render();
-      if (qs.get('err') === '1' && !info.paid && !info.cancelled) { $('stateNote').textContent = '剛才沒有成功打開付款頁，請再試一次；還是不行的話請直接聯絡大正。'; show('stateNote', true); }
+      // 已經有一組還能用的匯款帳號時，預約系統不會再開第二組：回來直接顯示原本那組，不顯示錯誤（12/26）
+      if (qs.get('err') === '1' && !info.paid && !info.cancelled && !info.va) { $('stateNote').textContent = '剛才沒有成功打開付款頁，請再試一次；還是不行的話請直接聯絡大正。'; show('stateNote', true); }
     } catch (e) { fatal('連線失敗，請檢查網路後重新整理頁面。'); }
   })();
 })();
