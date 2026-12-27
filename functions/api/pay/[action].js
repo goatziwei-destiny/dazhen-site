@@ -61,6 +61,8 @@ async function start(request, env, origin) {
   if (!/^GRW?\d{8}-\d{2}$/.test(o) || !/^[0-9a-f]{24}$/.test(t) || !METHOD[m]) return back(origin, o, t, { err: '1' });
   if (!ready(env)) return back(origin, o, t, { err: '1' });
   const r = await gas(env, { a: 'start', o, t, m, sandbox: !live(env) });
+  if (r.code === 'haveVa') return back(origin, o, t, { have: '1' });   // 這張單已經有一組還能用的匯款帳號：回付款頁直接顯示那組（預約 #196）
+  if (r.code === 'vaBusy') return back(origin, o, t, { wait: '1' });   // 剛才的匯款帳號還在產生中：請客人稍等
   if (!r.ok || !(r.amount > 0)) return back(origin, o, t, { err: '1' });   // 已付清、已取消…：回到付款頁，那一頁會顯示訂單目前的狀況
   const q = new URLSearchParams({ o, t }).toString();
   const info = await seal(env, { MerID: val(env, 'PAYUNI_MER_ID'), MerTradeNo: r.no, TradeAmt: r.amount, Timestamp: Math.floor(Date.now() / 1000), ProdDesc: r.desc, ...(r.email ? { UsrMail: r.email } : {}),

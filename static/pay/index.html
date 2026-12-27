@@ -293,7 +293,11 @@ p,li,small,.note,.pay-bank,.method-note,.notice-box{text-wrap:pretty}
       var ck = /(?:^|; )dzva=([^;]+)/.exec(document.cookie), cv = ck ? decodeURIComponent(ck[1]).split('|') : [];
       if (cv[0] === O && !info.va && !info.paid && (info.payOnline || []).indexOf('bank') >= 0) info.va = { bank: cv[1], no: cv[2], exp: cv[3] || '' };
       if (qs.get('back') === '1' && (info.payOnline || []).length && !info.cancelled) { show('loading', false); show('main', true); render(); if (info.paid) paidOk(); else if (!info.va) await waitPaid(); return; }
+      // 刷卡等方式沒打開付款頁：回到選付款方式並顯示錯誤，不要被已有的匯款帳號蓋掉；再選匯款會回到原本那組（Codex #106）
+      if (qs.get('err') === '1' && !info.paid) info.va = null;
       render();
+      // 匯款帳號還在產生中（預約 #196 不開第二組）：請客人稍等；已有帳號（have=1）時 render 已直接顯示那組
+      if (qs.get('wait') === '1' && !info.paid && !info.cancelled && !info.va) { $('stateNote').textContent = '剛才的匯款帳號還在產生中，請稍等幾分鐘再重新整理這一頁；也可以改用其他付款方式。'; show('stateNote', true); }
       if (qs.get('err') === '1' && !info.paid && !info.cancelled) { $('stateNote').textContent = '剛才沒有成功打開付款頁，請再試一次；還是不行的話請直接聯絡大正。'; show('stateNote', true); }
     } catch (e) { fatal('連線失敗，請檢查網路後重新整理頁面。'); }
   })();
