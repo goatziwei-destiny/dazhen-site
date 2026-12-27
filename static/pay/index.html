@@ -90,6 +90,7 @@ p,li,small,.note,.pay-bank,.method-note,.notice-box{text-wrap:pretty}
       <input type="hidden" name="o" id="payO"><input type="hidden" name="t" id="payT">
       <button class="gold" id="btnPay" type="submit"></button>
       <p class="note" id="payNote"></p>
+      <button type="button" class="txtbtn" id="oldPaid">已經照之前信裡的帳戶匯款了？回報末五碼</button>
     </form>
     <div id="vaBox" class="hide">
       <div class="va"><small>請匯款到這個帳號</small><p class="va-bank" id="vaBank"></p><p class="va-no" id="vaNo"></p><button type="button" class="gold" id="vaCopy">複製帳號</button>
@@ -185,7 +186,10 @@ p,li,small,.note,.pay-bank,.method-note,.notice-box{text-wrap:pretty}
       if (DEMO) { e.preventDefault(); $('payNote').textContent = '（預覽）正式版按下去會前往統一金流付款頁。這裡不會收錢。'; return; }
       $('btnPay').textContent = '前往付款頁…'; setTimeout(function () { $('btnPay').disabled = true; }, 0);
     };
-    addEventListener('pageshow', function (e) { if (e.persisted) sync(); });   // 從付款頁按上一頁回來：按鈕要能再按
+    addEventListener('pageshow', function (e) { if (e.persisted) sync(); });
+    // GPT 複核 #197 P1：開關打開前就收到舊信、已經匯到原本帳戶的客人，不要以為只能再付一次
+    $('oldPaid').onclick = function () { $('ttl').textContent = '回報匯款'; show('subT', false); show('payBox', false); show('formBox', true);
+      $('stateNote').textContent = '如果你已經照之前信裡的帳戶匯款，請填匯款帳號末五碼，大正核對後會通知你，不用再付一次。'; show('stateNote', true); $('last5').focus(); };   // 從付款頁按上一頁回來：按鈕要能再按
   }
   // 已經拿到虛擬帳號：直接顯示帳號。客人轉完帳切回來，會自動再問一次有沒有收到
   var BANKS = { '822': '中國信託', '013': '國泰世華', '004': '台灣銀行' }, vaWatch = false;
