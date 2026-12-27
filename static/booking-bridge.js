@@ -45,6 +45,7 @@
     try { if (cd) sessionStorage.setItem('dz_code', cd); else cd = sessionStorage.getItem('dz_code'); } catch (_) {}
     if (cd && /^[A-Za-z0-9]{4,12}$/.test(cd)) url.searchParams.set('code', cd);   // 專屬優惠連結（/booking/?code=XXXXXX）：表單自動套用優惠
     var sv = new URLSearchParams(location.search).get('svc'); if (sv === 'text' || sv === 'live') url.searchParams.set('svc', sv);   // 從 /text/、/voice/ 來的：表單直接是那個服務，不用再選（12/24）
+    var sl = new URLSearchParams(location.search).get('slot'); if (sl && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(sl)) url.searchParams.set('slot', sl);   // LINE 時段卡點的時間：表單直接選好（12/27）
     var rb = new URLSearchParams(location.search).get('rb'); if (rb && /^[A-Za-z0-9.\-]{8,80}$/.test(rb)) url.searchParams.set('rb', rb);   // 信裡「下次預約點這裡」：沿用上次的命盤資料
     return url.href;
   };
