@@ -24,6 +24,9 @@ for (const [m, k] of [['credit', 'Credit'], ['apple', 'ApplePay'], ['google', 'G
 assert.match(await (await post('start', form({ o: ID, t: T, m: 'credit' }), {}, { ...env, PAYUNI_MODE: 'live' })).text(), /action="https:\/\/api\.payuni\.com\.tw\/api\/upp"/);
 for (const [b, want] of [['822', '822'], ['013', '013'], ['004', '004'], ['999', '013']]) assert.equal(open(/name="EncryptInfo" value="([^"]+)"/.exec(await (await post('start', form({ o: ID, t: T, m: 'bank', b }))).text())[1]).AtmBankType, want);   // 客人選的銀行；亂填的用國泰世華
 gasReply = { ok: false }; let r = await post('start', form({ o: ID, t: T, m: 'credit' })); assert.equal(r.status, 303); assert.match(r.headers.get('Location'), /^https:\/\/starrygoat\.com\/pay\/\?.*err=1/);
+gasReply = { ok: false, code: 'haveVa' }; r = await post('start', form({ o: ID, t: T, m: 'bank' })); assert.match(r.headers.get('Location'), /have=1/); assert.doesNotMatch(r.headers.get('Location'), /err=1/);   // 已有匯款帳號：回去顯示那組（Codex #106）
+gasReply = { ok: false, code: 'vaBusy' }; r = await post('start', form({ o: ID, t: T, m: 'bank' })); assert.match(r.headers.get('Location'), /wait=1/); assert.doesNotMatch(r.headers.get('Location'), /err=1/);   // 帳號產生中：請客人稍等
+gasReply = { ok: false, message: '其他原因' }; r = await post('start', form({ o: ID, t: T, m: 'credit' })); assert.match(r.headers.get('Location'), /err=1/);   // 其他失敗照舊顯示錯誤
 r = await post('start', form({ o: ID, t: T, m: 'credit' }), {}, {}); assert.equal(r.status, 303);   // 還沒設金鑰
 r = await post('start', form({ o: 'x', t: T, m: 'zzz' })); assert.equal(r.status, 303);
 
