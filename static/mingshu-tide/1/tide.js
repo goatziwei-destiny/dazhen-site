@@ -1,7 +1,7 @@
 // 《月映潮汐・正面展信》：大正 2026-12-28 定稿的諮詢重點版型（來源：mingshu-drafts 分支 05daed9 的 drafts/mingshu/tide-final/index.html）。
 // 動畫、時間、圖層照定稿。和定稿不同的只有：圖和字型改成外部檔案；內容由 window.TIDE_LETTER 帶入；
 // 條列的長段落可以跨頁、保留原本的編號和粗體、小標題跟著下一段走；沒給農曆就查表換算。
-// 這個資料夾不放任何客人資料。改版請開新資料夾（/mingshu-tide/2/），舊的留著才能退回。
+// 這個資料夾不放任何客人資料。改版請開新資料夾（/mingshu-tide/2/），舊的留著才能退回；只多一個可有可無的欄位時，改這份並把後台載入網址的 ?v= 加一。
 (()=>{
 const BASE=document.currentScript.src.replace(/[^/]*$/,''),letter=window.TIDE_LETTER;
 document.body.insertAdjacentHTML('afterbegin',`<div id="opening"><canvas id="ocean"></canvas><button id="begin" disabled>收下瓶中信</button><button id="skip">直接閱讀　›</button></div><div id="reader"><header><button id="toc" aria-label="目錄"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M3 5h18M3 12h13M3 19h18" stroke="currentColor" stroke-width="1.7"/></svg>目錄</button><div class="brand"><button id="replay">重播開場</button></div><button id="style">看落款</button></header>
@@ -64,7 +64,7 @@ else if(k==='!')node=make('h2','chapter','<b>'+a.split(' ')[0]+'</b>'+a.slice(a.
 else if(k==='?')node=make('div','question','<i>問</i><span>'+a+'</span>');
 else if(k==='+')node=make('p','item','<b>'+itemNumbers[n]+'</b>'+a);
 else if(k==='*')node=make('p','year',a.replace(/^(.+?：)/,'<strong>$1</strong>'));
-else if(k==='@')node=make('p','hello','你好：');
+else if(k==='@')node=make('p','hello',escapeText(letter.hello||'你好：'));
 else if(k==='%')node=make('div','finish',date(mode)+'<div class="endnote">'+a+'</div><div class="star"></div><div class="motto">'+escapeText(letter.motto).replace('，','，<br>')+'</div>');
 else return para(n,0,s.length-1);
 node.dataset.line=n;return node}
