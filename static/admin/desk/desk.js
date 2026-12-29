@@ -119,6 +119,7 @@
         }), DB.series && DB.seriesRemote && DB.seriesRemote.text === JSON.stringify(DB.series) ? h('p', { className: 'sub', style: { marginTop: '10px' } }, '系列的修改已存進後台草稿，發布後網站才會更新。') : DB.series ? h('div', { style: { marginTop: '10px' } }, h('p', { className: 'sub' }, '系列改過了，還沒存進後台。'), h('div', { className: 'row' }, h('button', { type: 'button', className: 'go', onClick: saveSeries }, '存系列'), h('button', { type: 'button', onClick: function () { if (confirm('要放棄這次對系列的修改嗎？')) { DB.series = null; persist(); draw(); } } }, '放棄修改'))) : null));
       var all1 = h('details', { open: opened['*'] }, h('summary', null, '已上線的文章 ', h('span', { className: 'sub' }, index.posts.length + ' 篇')), h('p', { className: 'sub' }, '按一下就拉出來改。觀念類的寫好就不用定期動，只有標出來的要留意。'), h('ul', null, index.posts.map(function (p) { var li = P.life(p, today()); return h('li', null, h('button', { type: 'button', className: 'item', 'aria-current': String(cur.slug === p.slug), onClick: function () { openLive(p); } }, dot('live'), h('span', { className: 't' }, p.title, li.kind === 'ever' ? null : h('small', null, li.text)))); }))); all1.firstChild.addEventListener('click', function () { opened['*'] = !all1.open; }); L.push(h('section', null, all1));
     } else L.push(h('p', { className: 'sub' }, '文章清單讀不到，請重新整理。'));
+    L.push(h('section', null, h('button', { type: 'button', onClick: guide }, '看教學影片')));
     L.push(h('section', null, h('p', { className: 'sub' }, h('a', { href: '/admin/#/collections/blog' }, '其他設定'), '：主題頁介紹、把文章放進「第一次來」、暫時隱藏文章。')));
     var nav = $('left'), at = nav.scrollTop; nav.replaceChildren.apply(nav, L); nav.scrollTop = at;
   }
@@ -239,7 +240,7 @@
     var more = h('details', { open: !!opened.rest }, h('summary', null, '不在排行裡，但系列還缺的 ' + rest.length + ' 個題目'), ys.length ? h('p', { className: 'chips' }, h('span', { className: 'sub' }, '每年要換新的：'), ys.map(function (y) { return h('button', { type: 'button', onClick: function () { pick(y, y); } }, y); })) : null, h('ul', null, rest.map(function (x) { return h('li', { className: 'r' }, h('div', null, h('b', null, x.title), h('div', { className: 'sub' }, x.series + '系列')), h('button', { type: 'button', 'aria-label': '寫這篇：' + x.title, onClick: function () { pick(x.title, x.keyword); } }, '寫這篇')); }))); more.firstChild.addEventListener('click', function () { opened.rest = !more.open; });
     var go = h('section', { className: 'first' }, h('h2', null, '現在該寫什麼'),
       one ? h('div', { className: 'r' }, h('div', null, h('b', { className: 'big' }, one.title), h('p', null, why)), h('button', { type: 'button', className: 'go', onClick: function () { pick(one.title, one.keyword); } }, '寫這篇')) : h('p', null, '排行和系列的題目都寫過了，在下面打一個新的題目。'), f,
-      h('p', { className: 'chips' }, h('button', { type: 'button', onClick: importBox }, '匯入寫好的文章'), h('button', { type: 'button', onClick: function () { writing = true; draw(); $('title').focus(); } }, '開一張空白稿紙')), dueBar());
+      h('p', { className: 'chips' }, h('button', { type: 'button', onClick: importBox }, '匯入寫好的文章'), h('button', { type: 'button', onClick: function () { writing = true; draw(); $('title').focus(); } }, '開一張空白稿紙'), h('button', { type: 'button', onClick: guide }, '看教學影片')), dueBar());
     var T = { hot: function () { return [hotTop(HL), rest.length || ys.length ? more : ''].concat(hotBox()); }, rank: rankTab, view: viewTab, review: reviewTab, check: checkTab }, has1 = document.activeElement && document.activeElement.id;
     var bar1 = h('div', { className: 'tabs', role: 'tablist', 'aria-label': '看明細' }, TABS.map(function (t, n) { var on1 = t[0] === tab, b = h('button', { type: 'button', role: 'tab', id: 'tab-' + t[0], 'aria-selected': String(on1), 'aria-controls': 'tabbox', tabindex: on1 ? '0' : '-1', onClick: function () { openTab(t[0]); } }, t[1]); b.addEventListener('keydown', function (e) { var d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); openTab(TABS[(n + d + TABS.length) % TABS.length][0], true); } }); return b; }));
     box.replaceChildren(go, h('div', { className: 'board' }, rankCell(), viewCell(), checkCell()), bar1, h('div', { id: 'tabbox', role: 'tabpanel', 'aria-labelledby': 'tab-' + tab }, T[tab]()));
@@ -388,6 +389,18 @@
   }
   var subName = function (s) { var o = [].filter.call($('sub').options, function (x) { return x.value === s; })[0]; return o ? o.textContent : s; };
 
+  /* ── 教學影片 ── 用自己的操作畫面錄的，影片和文字版在 guide.mp4、guide.json。按段落就跳到那裡 */
+  var clock = function (t) { t = Math.round(t); return Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2); }, film = null;
+  function guide() {
+    var v = $('vid'), bad = function () { $('vmsg').textContent = '影片讀不到，請重新整理再試一次。下面有文字版。'; }; $('how').showModal(); $('how').scrollTop = 0; if (film) return;
+    fetch('/admin/desk/guide.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (g) {
+      film = g; v.src = g.src; v.addEventListener('error', bad); $('vmsg').textContent = '全長 ' + clock(g.long) + '。想看哪一段，就按那一段。';
+      var B = g.parts.map(function (p, i) { return h('button', { type: 'button', onClick: function () { var go = function () { v.currentTime = p.t; v.play().catch(function () {}); }; if (v.readyState) go(); else { v.addEventListener('loadedmetadata', go, { once: true }); v.load(); } v.scrollIntoView({ block: 'nearest' }); } }, h('span', { className: 'sub' }, clock(p.t)), ' ' + p.name); });
+      v.addEventListener('timeupdate', function () { var n = -1; g.parts.forEach(function (p, i) { if (v.currentTime >= p.t - 0.2) n = i; }); B.forEach(function (b, i) { b.setAttribute('aria-current', String(i === n)); }); });
+      $('vch').replaceChildren(h('div', { className: 'chips' }, B), h('details', null, h('summary', null, '文字版'), g.parts.map(function (p) { return h('div', null, h('h3', null, p.name), p.say.map(function (t) { return h('p', null, t); })); })));
+    }).catch(bad);
+  }
+
   /* ── AI 校正 ── 選了字就只看那幾段，沒選就看整篇。改前改後並排給大正看，勾了才套用 */
   var AIERR = { login: '要先登入，再按一次。', key: 'AI 的金鑰不對或沒有權限，請重新貼一次。', credit: 'AI 的額度用完了，要先到 Anthropic 儲值。', busy: 'AI 現在太忙，等一下再試。', long: '這篇太長，請選起幾段再按。', refuse: 'AI 這次沒有回答，請選起幾段再試。', net: '連線斷了，請再試一次。', ai: 'AI 沒有接受這次的內容，請再試一次。' }, undo = null, aiRun = 0;
   function chosen() {   // 選起來的是第幾段
@@ -406,7 +419,7 @@
   function aiPaste(a, t, only, err) {   // 還沒接上，或接不通：複製給 AI，再把回覆貼回來
     var box = h('textarea', { rows: '7', 'aria-label': '貼上 AI 的回覆', placeholder: '把 AI 的回覆整段貼在這裡' }), note = h('p', { role: 'status', style: { color: 'var(--must)' } }), look = function () { if (!box.value.trim()) return box.focus(); aiResult(a, box.value, false, note); };
     box.addEventListener('paste', function () { setTimeout(look); });
-    aiShow('AI 校正' + (only.length ? '：選起來的 ' + only.length + ' 段' : ''), [err ? h('p', { style: { color: 'var(--must)' } }, err + '也可以先用下面的方法。') : null, h('ol', { className: 'heads' }, h('li', null, h('b', null, '複製給 ChatGPT 或 Claude'), h('div', { style: { margin: '6px 0' } }, h('button', { type: 'button', className: 'go', onClick: function (e) { V.copy(t, e, '複製好了，貼給 AI'); } }, only.length ? '複製這幾段' : '複製整篇'))), h('li', null, h('b', null, '把回覆貼回來'), box, note)), h('p', { className: 'sub' }, '貼上後會列出改前和改後，你勾了才會套用。'),
+    aiShow('AI 校正' + (only.length ? '：選起來的 ' + only.length + ' 段' : ''), [err ? h('p', { style: { color: 'var(--must)' } }, err + '也可以先用下面的方法。') : null, h('ol', { className: 'heads' }, h('li', null, h('b', null, '複製給 Muse、ChatGPT 或 Claude'), h('div', { style: { margin: '6px 0' } }, h('button', { type: 'button', className: 'go', onClick: function (e) { V.copy(t, e, '複製好了，貼給 AI'); } }, only.length ? '複製這幾段' : '複製整篇'))), h('li', null, h('b', null, '把回覆貼回來'), box, note)), h('p', { className: 'sub' }, '貼上後會列出改前和改後，你勾了才會套用。'),
       err ? null : h('details', null, h('summary', null, '接上自動校正，之後按一下就好（要另外付費）'), h('ol', { className: 'heads' }, h('li', null, '到 ', h('a', { href: 'https://platform.claude.com/settings/keys', target: '_blank', rel: 'noopener' }, 'Claude 的開發者網站'), ' 建立帳號、儲值，並設每月上限。這和 Claude 訂閱是分開算錢的。'), h('li', null, '建立一把 API 金鑰。金鑰等於密碼，不要傳給任何人，也不要貼到對話裡。'), h('li', null, '到 ', h('a', { href: 'https://dash.cloudflare.com/', target: '_blank', rel: 'noopener' }, 'Cloudflare'), ' 的 dazhen-site →「設定」→「變數和密碼」，新增 ANTHROPIC_API_KEY，類型選「密碼」，貼上後存檔，再重新部署一次。'), h('li', null, '送出去的文章，Anthropic 會保留 30 天。工作台查到電話、Email 或生辰就不會送。'))),
       h('div', { className: 'row' }, h('button', { type: 'button', onClick: look }, '看改了什麼'), h('button', { type: 'button', onClick: aiClose }, '關閉'))]);
   }
@@ -599,6 +612,7 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { $('found').hidden = true; document.body.classList.remove('left', 'right'); dock(); } if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); store(); } });
   $('upd').addEventListener('change', function () { cur.upd = this.checked; changed(); }); $('chk').addEventListener('click', review); $('chk2').addEventListener('click', review); $('ai').addEventListener('close', function () { aiRun++; }); $('resx').addEventListener('click', function () { $('res').close(); }); $('ressave').addEventListener('click', function () { $('res').close(); if (this.dataset.do === 'pub') publish(); else store(); });
   $('tipon').addEventListener('click', function () { DB.notips = !DB.notips; tips(); persist(); });
+  $('howx').addEventListener('click', function () { $('how').close(); }); $('how').addEventListener('close', function () { $('vid').pause(); });
   $('signin').addEventListener('click', function () { signIn(); });
   if (window.parent !== window) { $('back').hidden = false; $('back').addEventListener('click', function () { window.parent.postMessage('dz-office-back', location.origin); }); }   // 包在工作後台（/office/）裡時，按這顆回去
   $('ai1').addEventListener('click', ai); $('ai2').addEventListener('click', ai); $('ai1').addEventListener('mousedown', function (e) { e.preventDefault(); });   // 不要弄掉選起來的字
