@@ -282,3 +282,10 @@ body.mobile #book{overflow:hidden;background:#f8fbfd}#opening{position:fixed;ins
 .item.continuation b,.year.continuation:before{display:none}
 body[data-font="2"] .sheet p strong{font-weight:400;color:#0f5067;-webkit-text-stroke:.022em currentColor}
 .keep{margin-bottom:.4em}
+/* 落款頁的兩顆按鈕（12/29） */
+.sheet .finish .acts{display:flex;justify-content:center;gap:10px;margin:1.1em auto 0}
+.sheet .finish .acts .act{flex:0 1 auto;min-height:40px;display:flex;align-items:center;justify-content:center;padding:4px 14px;border:1px solid #b9975f;border-radius:22px;background:#fdfcf7d9;color:#1b4d69;font:400 clamp(16px,1.02em,21px)/1.2 var(--script);letter-spacing:.02em;text-decoration:none;text-align:center;white-space:nowrap;cursor:pointer}
+.sheet .finish .acts .act:disabled{opacity:.7;cursor:default}
+.sheet .finish .acts .act:focus-visible{outline:2px solid #856431;outline-offset:2px}
+.finish:has(.acts) .star{margin-block:.7em}
+@media(max-height:640px){.sheet .finish .acts{margin-top:.5em}.sheet .finish .acts .act{min-height:32px;font-size:15px;padding:2px 11px}}
