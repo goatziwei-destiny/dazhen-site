@@ -4,7 +4,7 @@
 // 這個資料夾不放任何客人資料。改版請開新資料夾（/mingshu-tide/2/），舊的留著才能退回；只多一個可有可無的欄位時，改這份並把後台載入網址的 ?v= 加一。
 (()=>{
 const BASE=document.currentScript.src.replace(/[^/]*$/,''),letter=window.TIDE_LETTER;
-document.body.insertAdjacentHTML('afterbegin',`<div id="opening"><canvas id="ocean"></canvas><button id="begin" disabled>收下瓶中信</button><button id="skip">直接閱讀　›</button></div><div id="reader"><header><button id="toc" aria-label="目錄"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M3 5h18M3 12h13M3 19h18" stroke="currentColor" stroke-width="1.7"/></svg>目錄</button><div class="brand"><button id="replay">重播開場</button></div><button id="style">看落款</button></header>
+document.body.insertAdjacentHTML('afterbegin',`<div id="opening"><canvas id="ocean"></canvas><button id="begin" disabled>收下瓶中信</button><button id="skip">直接閱讀　›</button></div><div id="reader"><header><button id="toc" aria-label="目錄"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M3 5h18M3 12h13M3 19h18" stroke="currentColor" stroke-width="1.7"/></svg>目錄</button></header>
 <div id="stage"><main id="book" tabindex="-1" aria-label="諮詢重點"></main></div>
 <nav><div id="hint">←　左右滑動翻頁　→</div><button id="prev">‹　往前翻</button><span id="count" aria-live="polite"></span><button id="next">往後翻　›</button></nav></div>
 <dialog id="menu" aria-label="書頁目錄"><div class="top"><h2>目　錄</h2><button class="x" aria-label="關閉">×</button></div><div id="links"></div></dialog>
@@ -146,7 +146,7 @@ document.documentElement.style.setProperty('--sky',w*1.46/h*100+'%');const props
 for(const k in props)document.documentElement.style.setProperty(k,props[k]);
 paginate();let aim=0;pages.forEach((p,i)=>{const block=p.querySelector('[data-line="'+line+'"]');if(block&&Number(block.dataset.offset||0)<=off)aim=i});jump(atEnd||ending?pages.length-1:aim)
 }
-$('#style').onclick=()=>jump(pages.length-1);$('#toc').onclick=()=>menu.showModal();document.querySelectorAll('.x').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+$('#toc').onclick=()=>menu.showModal();document.querySelectorAll('.x').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 prev.onclick=()=>turn(-1);next.onclick=()=>turn(1);
 let pair=null,drag=null,blockClick=0;
 const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -382,8 +382,8 @@ const still=matchMedia('(prefers-reduced-motion:reduce)').matches;if(still){if(c
 ocean(g,innerWidth,innerHeight,t,artwork,(...a)=>g.drawImage(...a),a);btn.disabled=t<7.05||clicked!==null;btn.style.opacity=Math.max(0,Math.min(1,(t-7.05)/.85))*Math.max(0,1-a*4);op.style.opacity=1-z*z*(3-2*z);id=requestAnimationFrame(frame)}
 function replay(){cancelAnimationFrame(id);clicked=null;op.hidden=false;$('#reader').inert=true;fit();started=performance.now();frame(started)}
 function accept(){if(!btn.disabled&&clicked===null)clicked=performance.now()}
-btn.onclick=accept;el.onclick=accept;$('#skip').onclick=finishIntro;$('#replay').onclick=()=>{if(!busy)art().then(()=>{jump(0);replay()},()=>{})};addEventListener('resize',fit);
-// 看過的（letter.seen）：不播開場、也不先載開場的大圖；按「重播開場」才載
+btn.onclick=accept;el.onclick=accept;$('#skip').onclick=finishIntro;addEventListener('resize',fit);
+// 看過的（letter.seen）：不播開場、也不載開場的大圖
 let arts;const art=()=>arts||(arts=Promise.all(Object.entries(pics).map(async([key,url])=>{let im=new Image();im.crossOrigin='anonymous';im.src=BASE+url;await im.decode();artwork[key]=im})).catch(e=>{arts=null;throw e}));
 if(letter.seen)finishIntro();else art().then(()=>{if(!op.hidden)replay()}).catch(()=>finishIntro());   // 圖載不到就直接給他看內容
 })();
