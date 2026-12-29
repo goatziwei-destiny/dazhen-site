@@ -47,6 +47,8 @@ description: "大正命理諮詢如何蒐集、使用與保護您的個人資料
 
 本網站另使用 Google Analytics（Google 提供的網站流量分析服務）了解整體瀏覽與預約狀況，例如從哪個頁面進入、是否開啟預約表單。Google Analytics 會使用 Cookie 蒐集匿名的瀏覽資料，不包含您在預約表單中填寫的姓名、出生資料或聯絡方式；網址中的訂單編號、憑證等參數也不會送給 Google Analytics。若您不希望被統計，可以在瀏覽器中封鎖 Cookie，或安裝 Google 提供的 [Google Analytics 停用外掛程式](https://tools.google.com/dlpage/gaoptout)。
 
+預約表單送出時，可能會用 Cloudflare 提供的 Turnstile 檢查是不是機器人。Cloudflare 會讀取您的 IP 位址、瀏覽器與裝置的技術資訊來判斷，不包含您在表單裡填寫的內容；處理方式請見 [Cloudflare 的隱私權政策](https://www.cloudflare.com/privacypolicy/)。
+
 ## 四、資料保存期限
 
 您的預約與諮詢紀錄（包含付款紀錄），將於服務關係存續期間及依法令要求的期限內保存，作為業務紀錄與品質追蹤之用。

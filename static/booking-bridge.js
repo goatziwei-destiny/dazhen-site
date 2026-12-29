@@ -95,6 +95,37 @@
     if (o.protocol !== 'https:' || !/^(?:[a-z0-9-]+\.)*googleusercontent\.com$/.test(o.hostname)) return;
     busyOv_(!!d.on, d.title, d.text);
   });
+  // 防機器人（Cloudflare Turnstile，12/29）：表單在 Google 的框裡，驗證要跑在這個網站上，拿到一次性憑證再交給表單。
+  // 後台沒開時表單不會來要，這段完全不動作、也不載入 Cloudflare 的程式。
+  var human = null, humanBox = null, humanId = null, humanNo = 0;
+  function humanLoad_() {
+    if (!human) human = new Promise(function (ok, no) {
+      window.dzHumanReady = function () { ok(window.turnstile); };
+      var s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=dzHumanReady'; s.async = true;
+      s.onerror = function () { human = null; s.remove(); no(new Error('load')); }; document.head.appendChild(s);
+    });
+    return human;
+  }
+  window.addEventListener('message', function (event) {
+    var d = event.data;
+    if (!d || (d.type !== 'dazhen-human-prep' && d.type !== 'dazhen-human-ask') || !nonce || d.nonce !== nonce) return;
+    var o; try { o = new URL(event.origin); } catch (_) { return; }
+    if (o.protocol !== 'https:' || !/^(?:[a-z0-9-]+\.)*googleusercontent\.com$/.test(o.hostname)) return;
+    if (!/^[0-9]x[\w-]{15,60}$/.test(String(d.key))) return;
+    if (d.type === 'dazhen-human-prep') { humanLoad_().catch(function () {}); return; }
+    var no = ++humanNo;
+    var tell = function (state, token) { if (no === humanNo) try { event.source.postMessage({ type: 'dazhen-human', nonce: nonce, state: state, token: token || '' }, event.origin); } catch (_) {} };
+    var end = function (token) { tell('done', token); if (no === humanNo && humanBox) humanBox.style.display = 'none'; };
+    tell('ack');
+    humanLoad_().then(function (ts) {
+      if (no !== humanNo) return;
+      if (!humanBox) { humanBox = document.createElement('div'); humanBox.id = 'dzHuman'; document.body.appendChild(humanBox); }
+      humanBox.style.cssText = 'position:fixed;left:50%;bottom:12%;transform:translateX(-50%);z-index:2147483001';   // 蓋在「處理中」上面，需要點一下時才看得到
+      if (humanId !== null) try { ts.remove(humanId); } catch (_) {}
+      humanId = ts.render(humanBox, { sitekey: d.key, action: 'booking', appearance: 'interaction-only', language: 'zh-tw', retry: 'never',
+        callback: end, 'before-interactive-callback': function () { tell('click'); }, 'error-callback': function () { end(''); return true; }, 'timeout-callback': function () { end(''); } });
+    }).catch(function () { end(''); });
+  });
   // 客人按下送出：把網頁捲到表單頂端，才看得到「預約處理中」
   window.addEventListener('message', function (event) {
     var d = event.data;
