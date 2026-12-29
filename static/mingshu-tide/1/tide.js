@@ -44,6 +44,16 @@ let phone=true,showName=true,addDate=true;
 const modes=['A　明體','B　手寫標題・明體正文','C　全篇手寫'];
 const date=()=>'<div class="date">'+(showName?'<div class="name">大正</div>':'')+'<span>'+escapeText(letter.lunar||'')+'</span>'+(addDate?'<small>'+escapeText(letter.date)+'</small>':'')+'</div>';
 const who=()=>'<div class="who"><time>'+escapeText(letter.date)+'</time></div>';
+// 落款頁的按鈕（12/29）：letter.pdf＝要有「下載 PDF」、letter.line＝LINE 網址；沒帶就沒有按鈕。
+// PDF 由外面那一頁做（這裡只通知）；外面用 postMessage 回報按鈕要顯示的字。LINE 裡面不能下載，改帶 letter.pdfOpen＝用瀏覽器打開的網址
+const act={text:'下載 PDF 備份',off:false};
+function acts(){
+ const open=letter.pdfOpen,pdf=open?'<a class="act" href="'+escapeText(open).replaceAll('"','&quot;')+'" target="_top">開瀏覽器下載 PDF</a>':letter.pdf?'<button class="act" data-act="pdf"'+(act.off?' disabled':'')+'>'+escapeText(act.text)+'</button>':'';
+ const line=/^https:\/\//.test(letter.line||'')?'<a class="act" href="'+escapeText(letter.line).replaceAll('"','&quot;')+'" target="_blank" rel="noopener">在 LINE 跟大正說</a>':'';
+ return pdf||line?'<div class="acts">'+pdf+line+'</div>':''}
+const tell=what=>{if(parent!==window)parent.postMessage({tide:what},'*')};   // 只有動作名稱，沒有客人資料
+addEventListener('message',e=>{if(e.source!==parent||!e.data||typeof e.data.tidePdf!=='string')return;act.text=e.data.tidePdf;act.off=!!e.data.off;
+ [...pages,book].forEach(p=>p.querySelectorAll('[data-act=pdf]').forEach(b=>{b.textContent=act.text;b.disabled=act.off}))});
 function make(tag,cls,markup){let node=document.createElement(tag);node.className=cls;node.innerHTML=markup;return node}
 function sheet(n,forced){let side=forced||(spread===1?'single':n%2?'right':'left');const page=make('article','sheet '+side,'<div class="running">' +escapeText(letter.name)+'諮詢重點<span>'+String(n+1).padStart(2,'0')+'</span></div><div class="content"></div>');page.setAttribute('aria-label','第 '+(n+1)+' 頁');return page}
 // 段落的一截（from～to）：保留粗體
@@ -65,7 +75,7 @@ else if(k==='?')node=make('div','question','<i>問</i><span>'+a+'</span>');
 else if(k==='+')node=make('p','item','<b>'+itemNumbers[n]+'</b>'+a);
 else if(k==='*')node=make('p','year',a.replace(/^(.+?：)/,'<strong>$1</strong>'));
 else if(k==='@')node=make('p','hello',escapeText(letter.hello||'你好：'));
-else if(k==='%')node=make('div','finish',date(mode)+'<div class="endnote">'+a+'</div><div class="star"></div><div class="motto">'+escapeText(letter.motto).replace('，','，<br>')+'</div>');
+else if(k==='%')node=make('div','finish',date(mode)+'<div class="endnote">'+a+'</div><div class="star"></div><div class="motto">'+escapeText(letter.motto).replace('，','，<br>')+'</div>'+acts());
 else return para(n,0,s.length-1);
 node.dataset.line=n;return node}
 function paginate(){
@@ -164,6 +174,7 @@ function settle(dir,from,commit){
  }requestAnimationFrame(frame)
 }
 book.onpointerdown=e=>{
+ if(e.target.closest('.acts'))return;   // 按鈕不要當成翻頁
  if(!e.isPrimary||busy||e.button!==0)return;
  drag={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),p:0};book.setPointerCapture(e.pointerId)
 };
@@ -182,11 +193,11 @@ book.onpointerup=e=>{
  const ok=Math.abs(dx)>Math.abs(dy)*1.2&&Math.abs(dx)>=(dt<270?24:book.clientWidth*.19);
  if(d.p)settle(d.dir,d.p,ok&&d.dir===(dx<0?1:-1));else if(ok)turn(dx<0?1:-1)
 };
-book.onclick=e=>{if(performance.now()<blockClick||getSelection().toString())return;let ratio=(e.clientX-book.getBoundingClientRect().left)/book.clientWidth;turn(ratio<(spread===2?.5:.33)?-1:1)};
+book.onclick=e=>{if(e.target.closest('.acts')){if(e.target.closest('[data-act=pdf]')&&!act.off)tell('pdf');return}if(performance.now()<blockClick||getSelection().toString())return;let ratio=(e.clientX-book.getBoundingClientRect().left)/book.clientWidth;turn(ratio<(spread===2?.5:.33)?-1:1)};
 addEventListener('keydown',e=>{if(!op.hidden||menu.open)return;if(e.key==='ArrowLeft')turn(-1);if(e.key==='ArrowRight')turn(1);if(e.key==='Home')jump(0);if(e.key==='End')jump(pages.length-1)});
 addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>layout(),110)});
 // 字型拆成小檔：這一份用到的字全部先載好再分頁，頁數才會準
-const glyphs=[...new Set(document.body.textContent+JSON.stringify(letter)+'目錄落款年月日初廿問0123456789')].join('');
+const glyphs=[...new Set(document.body.textContent+JSON.stringify(letter)+'目錄落款年月日初廿問0123456789下載備份開瀏覽器正在做請稍候好了按這裡儲存沒成功再次跟大說客人會到 PDFLINE…，')].join('');
 Promise.race([document.fonts.load('36px CY',glyphs),new Promise(r=>setTimeout(r,15000))]).catch(()=>{}).then(()=>{layout();window.ready=true});
 document.fonts.addEventListener('loadingdone',()=>{if(window.ready){clearTimeout(timer);timer=setTimeout(()=>layout(),60)}});
 function ocean(c,W,H,t,im,paint,elapsed=-1){
@@ -365,12 +376,14 @@ function openNote(c,im,t,u,w,h,y,E,bx,by,rot,sc,gather,release,water,ripple){
 
 const op=$('#opening'),el=$('#ocean'),g=el.getContext('2d'),artwork={},btn=$('#begin');let started,clicked,id;
 function fit(){const d=Math.min(devicePixelRatio,2);el.width=innerWidth*d;el.height=innerHeight*d;g.setTransform(d,0,0,d,0,0)}
-function finishIntro(){op.hidden=true;cancelAnimationFrame(id);$('#reader').inert=false;book.focus({preventScroll:true})}
+function finishIntro(){op.hidden=true;tell('seen');cancelAnimationFrame(id);$('#reader').inert=false;book.focus({preventScroll:true})}
 function frame(now){let t=(now-started)/1000,a=clicked===null?-1:(now-clicked)/1000,z=Math.min(1,Math.max(0,(a-10.03)/1.11));if(z>=1)return finishIntro();
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;if(still){if(clicked!==null)return finishIntro();t=7.4}
 ocean(g,innerWidth,innerHeight,t,artwork,(...a)=>g.drawImage(...a),a);btn.disabled=t<7.05||clicked!==null;btn.style.opacity=Math.max(0,Math.min(1,(t-7.05)/.85))*Math.max(0,1-a*4);op.style.opacity=1-z*z*(3-2*z);id=requestAnimationFrame(frame)}
 function replay(){cancelAnimationFrame(id);clicked=null;op.hidden=false;$('#reader').inert=true;fit();started=performance.now();frame(started)}
 function accept(){if(!btn.disabled&&clicked===null)clicked=performance.now()}
-btn.onclick=accept;el.onclick=accept;$('#skip').onclick=finishIntro;$('#replay').onclick=()=>{if(!busy){jump(0);replay()}};addEventListener('resize',fit);
-Promise.all(Object.entries(pics).map(async([key,url])=>{let im=new Image();im.crossOrigin='anonymous';im.src=BASE+url;await im.decode();artwork[key]=im})).then(()=>{if(!op.hidden)replay()}).catch(()=>finishIntro());   // 圖載不到就直接給他看內容
+btn.onclick=accept;el.onclick=accept;$('#skip').onclick=finishIntro;$('#replay').onclick=()=>{if(!busy)art().then(()=>{jump(0);replay()},()=>{})};addEventListener('resize',fit);
+// 看過的（letter.seen）：不播開場、也不先載開場的大圖；按「重播開場」才載
+let arts;const art=()=>arts||(arts=Promise.all(Object.entries(pics).map(async([key,url])=>{let im=new Image();im.crossOrigin='anonymous';im.src=BASE+url;await im.decode();artwork[key]=im})).catch(e=>{arts=null;throw e}));
+if(letter.seen)finishIntro();else art().then(()=>{if(!op.hidden)replay()}).catch(()=>finishIntro());   // 圖載不到就直接給他看內容
 })();
