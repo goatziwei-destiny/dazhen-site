@@ -161,8 +161,8 @@ body.tide{overflow:hidden}body.tide .stage{display:none}
       if (e.data.tide === 'pdf' && pdfRun) pdfRun();
     });
     f.onload = function () { sea.hidden = true; };
-    f.srcdoc = '<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><link rel="stylesheet" href="' + T + 'tide.css?v=4"></head><body><script>window.TIDE_LETTER=' +
-      JSON.stringify(L).replace(/</g, '\\u003c') + '<\/script><script src="' + T + 'tide.js?v=4"><\/script></body></html>';
+    f.srcdoc = '<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><link rel="stylesheet" href="' + T + 'tide.css?v=5"></head><body><script>window.TIDE_LETTER=' +
+      JSON.stringify(L).replace(/</g, '\\u003c') + '<\/script><script src="' + T + 'tide.js?v=5"><\/script></body></html>';
     box.appendChild(f); document.body.appendChild(box); document.body.classList.add('tide');
   }
   function afterBody() {
