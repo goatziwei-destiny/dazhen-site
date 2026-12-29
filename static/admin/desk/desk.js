@@ -394,8 +394,15 @@
   function guide() {
     var v = $('vid'), bad = function () { $('vmsg').textContent = '影片讀不到，請重新整理再試一次。下面有文字版。'; }; $('how').showModal(); $('how').scrollTop = 0; if (film) return;
     fetch('/admin/desk/guide.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (g) {
-      film = g; v.src = g.src; v.addEventListener('error', bad); $('vmsg').textContent = '全長 ' + clock(g.long) + '。想看哪一段，就按那一段。';
-      var B = g.parts.map(function (p, i) { return h('button', { type: 'button', onClick: function () { var go = function () { v.currentTime = p.t; v.play().catch(function () {}); }; if (v.readyState) go(); else { v.addEventListener('loadedmetadata', go, { once: true }); v.load(); } v.scrollIntoView({ block: 'nearest' }); } }, h('span', { className: 'sub' }, clock(p.t)), ' ' + p.name); });
+      film = g; var tip = '全長 ' + clock(g.long) + '。想看哪一段，就按那一段。', busy = false, want = 0; $('vmsg').textContent = tip;
+      // 主機不支援只讀影片的一段，所以按播放時先讀完整支，才能跳段，iPhone 也才播得了
+      var seek = function () { v.currentTime = want; v.play().catch(function () { $('vmsg').textContent = '影片好了，按一下播放。'; }); }, play = function (t) {
+        want = t; if (v.src) return seek(); if (busy) return; busy = true; $('vgo').disabled = true; $('vgo').textContent = '讀取中…';
+        fetch(g.src).then(function (r) { if (!r.ok) throw 0; var n = 0, all = +r.headers.get('Content-Length'), P = [], R = r.body.getReader(); return (function next() { return R.read().then(function (x) { if (x.done) return new Blob(P, { type: 'video/mp4' }); P.push(x.value); n += x.value.length; if (all) $('vgo').textContent = '讀取中 ' + Math.min(99, Math.round(n / all * 100)) + '%'; return next(); }); })(); })
+          .then(function (b) { v.addEventListener('loadedmetadata', function () { if ($('how').open) seek(); }, { once: true }); v.src = URL.createObjectURL(b); v.controls = true; $('vgo').hidden = true; $('vmsg').textContent = tip; }).catch(function () { busy = false; $('vgo').disabled = false; $('vgo').textContent = '再試一次'; bad(); });
+      };
+      $('vgo').addEventListener('click', function () { play(0); });
+      var B = g.parts.map(function (p, i) { return h('button', { type: 'button', onClick: function () { play(p.t); v.scrollIntoView({ block: 'nearest' }); } }, h('span', { className: 'sub' }, clock(p.t)), ' ' + p.name); });
       v.addEventListener('timeupdate', function () { var n = -1; g.parts.forEach(function (p, i) { if (v.currentTime >= p.t - 0.2) n = i; }); B.forEach(function (b, i) { b.setAttribute('aria-current', String(i === n)); }); });
       $('vch').replaceChildren(h('div', { className: 'chips' }, B), h('details', null, h('summary', null, '文字版'), g.parts.map(function (p) { return h('div', null, h('h3', null, p.name), p.say.map(function (t) { return h('p', null, t); })); })));
     }).catch(bad);
