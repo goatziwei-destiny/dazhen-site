@@ -93,5 +93,14 @@
     var tot = data.total || { clicks: 0, impressions: 0 };
     return { rows: rows, dup: dup, clicks: tot.clicks, impressions: tot.impressions, thin: tot.impressions < 200 };
   }
-  return { plan: plan, useful: useful, skeleton: skeleton, life: life, yearIdeas: yearIdeas, advise: advise, ganzhi: ganzhi, clean: clean };
+  /* ── Google 的 AI 回答 ── 只有出現次數和點擊；數字少就不算點擊率、不說變多變少 */
+  var PLACE = { twn: '台灣', hkg: '香港', mac: '澳門', chn: '中國', sgp: '新加坡', mys: '馬來西亞', jpn: '日本', kor: '韓國', usa: '美國', can: '加拿大', aus: '澳洲', gbr: '英國' }, DEV = { MOBILE: '手機', DESKTOP: '電腦', TABLET: '平板' };
+  function aiView(data, index) {
+    var A = data && data.ai; if (!A) return null; var all = (data.total || {}).impressions || 0, byDay = {}, sum = function (rows) { var m = {}; arr(rows).forEach(function (r) { var s = slugOf(r.key), k = s || String(r.key).replace(/^https?:\/\/[^/]+/, '').split(/[?#]/)[0] || '/', x = m[k] || (m[k] = { slug: s, path: k, c: 0, i: 0 }); x.c += r.clicks; x.i += r.impressions; }); return m; }, now = sum(A.pages), old = sum(A.prev), t = A.total, b = A.before;
+    var rows = Object.keys(now).map(function (k) { var x = now[k], p = x.slug && index.posts.filter(function (q) { return q.slug === x.slug; })[0]; return { slug: p ? x.slug : '', title: p ? p.title : ({ '/': '首頁', '/booking/': '預約頁', '/blog/': '文章列表' }[k] || k), i: x.i, c: x.c, was: (old[k] || { i: 0 }).i }; }).sort(function (x, y) { return y.i - x.i || y.c - x.c; });
+    arr(A.days).forEach(function (d) { byDay[d.key] = d.impressions; }); var days = [], r = data.range || {}; if (r.startDate && r.endDate) for (var d = new Date(r.startDate); d <= new Date(r.endDate); d = new Date(+d + 864e5)) { var k = d.toISOString().slice(0, 10); days.push({ d: k, i: byDay[k] || 0 }); }
+    var part = function (list, names) { return arr(list).filter(function (x) { return x.impressions; }).sort(function (x, y) { return y.impressions - x.impressions; }).map(function (x) { return { name: names[x.key] || String(x.key).toUpperCase(), i: x.impressions, c: x.clicks }; }); };
+    return { i: t.impressions, c: t.clicks, ctr: t.impressions >= MIN ? t.clicks / t.impressions : null, share: all >= MIN ? Math.min(1, t.impressions / all) : null, was: b.impressions, trend: b.impressions >= 20 && t.impressions >= 20 ? (t.impressions >= b.impressions * 1.3 ? 'up' : t.impressions <= b.impressions * 0.7 ? 'down' : 'same') : '', rows: rows, days: days, places: part(A.countries, PLACE), devices: part(A.devices, DEV) };
+  }
+  return { aiView: aiView, plan: plan, useful: useful, skeleton: skeleton, life: life, yearIdeas: yearIdeas, advise: advise, ganzhi: ganzhi, clean: clean };
 });

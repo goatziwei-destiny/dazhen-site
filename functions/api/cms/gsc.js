@@ -42,10 +42,14 @@ export async function onRequestGet({ request, env }) {
     if (!site) throw new Stop('access');
     // 最近兩三天的數字還會變，所以只看到 3 天前；和再前面的 28 天比
     const day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), now = { startDate: day(30), endDate: day(3) }, before = { startDate: day(58), endDate: day(31) };
-    const ask = (range, dimensions, rowLimit) => call('/' + encodeURIComponent(site) + '/searchAnalytics/query', { ...range, dimensions, rowLimit, type: 'web', dataState: 'final' }).then((d) => d.rows || []);
+    const ask = (range, dimensions, rowLimit, scope) => call('/' + encodeURIComponent(site) + '/searchAnalytics/query', { ...range, dimensions, rowLimit, type: 'web', dataState: 'final', ...(scope ? { scope } : {}) }).then((d) => d.rows || []);
+    // Google 的 AI 回答（AI 摘要、AI 模式）：只有出現次數和點擊，沒有名次，也沒有大家問了什麼。讀不到不影響其他數字
+    const cut = (r) => ({ key: r.keys ? r.keys[0] : '', clicks: r.clicks, impressions: r.impressions }), askAi = (range, dimensions, rowLimit) => ask(range, dimensions, rowLimit, 'generativeAi').then((rows) => rows.map(cut));
+    const ai = Promise.all([askAi(now, [], 1), askAi(before, [], 1), askAi(now, ['page'], 500), askAi(before, ['page'], 500), askAi(now, ['date'], 31), askAi(now, ['country'], 10), askAi(now, ['device'], 3)])
+      .then(([t, p, pages, prev, days, countries, devices]) => ({ total: t[0] || { clicks: 0, impressions: 0 }, before: p[0] || { clicks: 0, impressions: 0 }, pages, prev, days, countries, devices }), () => null);
     const [total, pages, prev, queries] = await Promise.all([ask(now, [], 1), ask(now, ['page'], 500), ask(before, ['page'], 500), ask(now, ['page', 'query'], 2000)]);
     const num = (r) => ({ clicks: r.clicks, impressions: r.impressions, position: Math.round(r.position * 10) / 10 }), page = (r) => ({ page: r.keys[0], ...num(r) });
-    return send(200, { site, range: now, total: total[0] ? num(total[0]) : { clicks: 0, impressions: 0, position: 0 }, pages: pages.map(page), prev: prev.map(page), queries: queries.map((r) => ({ page: r.keys[0], query: r.keys[1], ...num(r) })) });
+    return send(200, { site, range: now, total: total[0] ? num(total[0]) : { clicks: 0, impressions: 0, position: 0 }, pages: pages.map(page), prev: prev.map(page), queries: queries.map((r) => ({ page: r.keys[0], query: r.keys[1], ...num(r) })), ai: await ai });
   } catch (e) {
     return send(502, { error: e instanceof Stop ? e.code : 'google' });
   }
