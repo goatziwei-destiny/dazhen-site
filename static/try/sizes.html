@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>大小測試</title><style>body{margin:8px;background:#888;display:flex;flex-wrap:wrap;gap:12px}iframe{border:0;background:#fff}</style><body><script>
+var q=new URLSearchParams(location.search),b=q.get('b')||'GR26120101-00';
+if(q.get('seen'))localStorage.setItem('ms-tide-'+b,'1');
+(q.get('s')||'390x780,360x640,320x568').split(',').forEach(function(s){var a=s.split('x'),f=document.createElement('iframe');f.width=a[0];f.height=a[1];f.title=s;f.src='/reply/?b='+b+'&t='+'a'.repeat(32);document.body.appendChild(f)});
+</script>
