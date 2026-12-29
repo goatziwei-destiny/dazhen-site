@@ -58,12 +58,12 @@
   function openLive(p) {
     $('found').hidden = true; var path = 'content/blog/' + p.file, mine = Object.keys(DB.docs).map(function (k) { return DB.docs[k]; }).filter(function (d) { return d.remote && d.remote.path === path; })[0], r = remote.filter(function (x) { return x.path === path; })[0];
     if (mine) return open(mine); if (r) return openRemote(r); say('正在拉出〈' + p.title + '〉…');
-    return S.read(path).then(function (x) { var d = fromDraft(x.text); if (!d) return say('這篇的格式比較特別，工作台打不開，請到後台改。', true); d.slug = d.slug || p.slug; d.remote = { branch: 'cms/blog/' + p.file.replace(/\.md$/, ''), path: path, sha: x.sha, pr: 0, isNew: false, live: true }; open(d); }, function (e) { say(e.message, true); });
+    return S.read(path).then(function (x) { var d = fromDraft(x.text); if (!d) return say('這篇的格式比較特別，工作台打不開，請到後台改。', true); d.slug = d.slug || p.slug; d.remote = { branch: 'cms/blog/' + p.file.replace(/\.md$/, ''), path: path, sha: x.sha, pr: 0, isNew: false, live: true }; open(d); }, function (e) { oops(e, function () { openLive(p); }); });
   }
   var bySlug = function (s) { return index ? index.posts.filter(function (p) { return p.slug === s; })[0] : null; };
   var edit = function (s, t) { var p = bySlug(s); return p ? h('button', { type: 'button', 'aria-label': '拉出來改：' + p.title, onClick: function () { openLive(p); } }, t || '拉出來改') : null; };
   function status() { if (isLive(cur) && !cur.dirty) return say([h('span', null, '這是已上線的文章，直接改就好。存成草稿並發布後，網站才會變。'), ' ', h('a', { href: '/blog/' + cur.slug + '/', target: '_blank', rel: 'noopener' }, '看現在的樣子')]); if (cur.remote && !cur.dirty) say([h('span', null, '已存成草稿，還沒上線。'), ' ', prev(), ' ', pubBtn()]); else if (has(cur)) say(isLive(cur) ? '有修改，還沒存進後台。網站上的文章還沒變。' : cur.remote ? '有新的修改，還沒存進後台。這台電腦已自動保留。' : '已自動留在這台電腦，還沒存進後台。'); else say(''); }
-  function prev() { return h('button', { type: 'button', onClick: function (e) { var b = e.currentTarget; b.disabled = true; b.textContent = '找預覽中…'; S.preview(cur.remote.pr).then(function (u) { b.disabled = false; if (!u) { b.textContent = '預覽還在準備，一兩分鐘後再按'; return; } var a = h('a', { className: 'btn', href: u + '/blog/' + cur.slug + '/', target: '_blank', rel: 'noopener' }, '打開預覽'); b.replaceWith(a); a.focus(); }, function (x) { b.disabled = false; b.textContent = '看預覽'; say(x.message, true); }); } }, '看預覽'); }
+  function prev() { return h('button', { type: 'button', onClick: function (e) { var b = e.currentTarget; b.disabled = true; b.textContent = '找預覽中…'; S.preview(cur.remote.pr).then(function (u) { b.disabled = false; if (!u) { b.textContent = '預覽還在準備，一兩分鐘後再按'; return; } var a = h('a', { className: 'btn', href: u + '/blog/' + cur.slug + '/', target: '_blank', rel: 'noopener' }, '打開預覽'); b.replaceWith(a); a.focus(); }, function (x) { b.disabled = false; b.textContent = '看預覽'; oops(x, status); }); } }, '看預覽'); }
   // 發布：就在這裡按，不用再到後台。必修沒改完、有新修改沒存，都不能發布
   function pubBtn() { return h('button', { type: 'button', className: 'go', onClick: publish }, '發布上線'); }
   function publish(e) {
@@ -73,7 +73,7 @@
       mark(d.slug, { live: Date.now(), title: d.title }); remote = remote.filter(function (r) { return r.branch !== d.remote.branch; });
       if (d.dirty) { d.remote = Object.assign({}, d.remote, { pr: 0, isNew: false, live: true }); persist(); } else delete DB.docs[d.id];
       if (d === cur) { open(d.dirty ? d : blank()); top(); } else draw(); say('〈' + d.title + '〉發布了，網站一兩分鐘後會更新。');
-    }, function (x) { if (x.code === 'login') { S.expired = true; keys(); login(publish); } else { status(); say(x.message, true); } });
+    }, function (x) { status(); oops(x, publish); });
   }
   var top = function () { document.querySelector('main').scrollTop = 0; window.scrollTo(0, 0); };
   function auto() {   // 分類和網址先填好；你改過就不再動
@@ -101,7 +101,7 @@
   function left() {
     var L = [h('button', { type: 'button', className: 'new', onClick: function () { open(blank()); if ($('idea')) $('idea').focus(); } }, '寫新的一篇')], act = live(), docs = Object.keys(DB.docs).map(function (k) { return DB.docs[k]; }).filter(function (d) { return has(d) || d === cur && d.remote; }).sort(function (a, b) { return b.at - a.at; });
     var only = remote.filter(function (r) { return r.doc && !docs.some(function (d) { return d.remote && d.remote.branch === r.branch; }); });
-    L.push(h('section', null, h('h2', null, '寫到一半'), docs.length || only.length ? h('ul', null, docs.map(function (d) { return h('li', null, h('button', { type: 'button', className: 'item', 'aria-current': String(d === cur), onClick: function () { open(d); } }, dot('draft'), h('span', { className: 't' }, d.title || d.keyword || '還沒有標題', h('small', null, d.remote ? (d.dirty ? '有修改還沒存' : '在後台草稿') : '只在這台電腦')))); }), only.map(function (r) { return h('li', null, h('button', { type: 'button', className: 'item', onClick: function () { openRemote(r); } }, dot('draft'), h('span', { className: 't' }, r.doc.title || '還沒有標題', h('small', null, '在後台草稿')))); })) : h('p', { className: 'sub' }, '目前沒有。'), remoteState === 'fail' ? h('p', { className: 'sub' }, '後台的草稿暫時讀不到，這台電腦的都在。') : null));
+    L.push(h('section', null, h('h2', null, '寫到一半'), docs.length || only.length ? h('ul', null, docs.map(function (d) { return h('li', null, h('button', { type: 'button', className: 'item', 'aria-current': String(d === cur), onClick: function () { open(d); } }, dot('draft'), h('span', { className: 't' }, d.title || d.keyword || '還沒有標題', h('small', null, d.remote ? (d.dirty ? '有修改還沒存' : '在後台草稿') : '只在這台電腦')))); }), only.map(function (r) { return h('li', null, h('button', { type: 'button', className: 'item', onClick: function () { openRemote(r); } }, dot('draft'), h('span', { className: 't' }, r.doc.title || '還沒有標題', h('small', null, '在後台草稿')))); })) : h('p', { className: 'sub' }, '目前沒有。'), remoteState === 'login' ? h('p', { className: 'sub' }, '登入過期了，請重新登入，才看得到後台的草稿。這台電腦的都在。') : remoteState === 'fail' ? h('p', { className: 'sub' }, '後台的草稿暫時讀不到，這台電腦的都在。') : null));
     if (act) {
       var dup = C.seriesIssues(all()), busy = docs.concat(only.map(function (r) { return r.doc; }));
       L.push(h('section', null, h('h2', null, '文章系列'), h('div', { className: 'key sub' }, h('span', null, dot('live'), '已上線'), h('span', null, dot('draft'), '草稿'), h('span', null, dot(''), '還沒寫')), h('p', { className: 'sub' }, dup.length ? h('b', { style: { color: 'var(--must)' } }, '有 ' + dup.length + ' 個題目重複，下面用紅字標出來。') : '題目沒有重複。照這個順序寫，讀的人比較好懂。'),
@@ -129,7 +129,7 @@
   var flat = function (x) { return JSON.stringify(x.map(function (s) { return [s.name, s.items.map(function (i) { return [i.title, i.keyword || '', i.slug || '', i.due || '']; })]; })); };
   function saveSeries(e) {
     var b = e.currentTarget; if (!S.token()) return login(function () { draw(); }); b.disabled = true; b.textContent = '存檔中…'; var m = DB.seriesRemote || {};
-    S.save({ branch: 'cms/writing/series', path: 'data/writing.json', text: JSON.stringify({ series: DB.series.map(function (s) { return order(s, ['name', 'topic', 'goal', 'items'], { items: s.items.map(function (i) { return order(i, ['title', 'keyword', 'slug', 'due'], {}); }) }); }) }, null, 2) + '\n', message: 'Update 文章系列 “series”', sha: m.sha, started: m.started, mayExist: true, onStart: function () { DB.seriesRemote = { started: true }; persist(); } }).then(function (r) { DB.seriesRemote = { sha: r.sha, started: true, text: JSON.stringify(DB.series) }; persist(); left(); say([h('span', null, '系列已存進後台草稿。'), ' ', h('a', { href: '/admin/#/workflow', target: '_blank', rel: 'noopener' }, '到後台發布'), '，網站才會更新。']); b.disabled = false; b.textContent = '存系列'; }, function (x) { b.disabled = false; b.textContent = '存系列'; say(x.message, true); });
+    S.save({ branch: 'cms/writing/series', path: 'data/writing.json', text: JSON.stringify({ series: DB.series.map(function (s) { return order(s, ['name', 'topic', 'goal', 'items'], { items: s.items.map(function (i) { return order(i, ['title', 'keyword', 'slug', 'due'], {}); }) }); }) }, null, 2) + '\n', message: 'Update 文章系列 “series”', sha: m.sha, started: m.started, mayExist: true, onStart: function () { DB.seriesRemote = { started: true }; persist(); } }).then(function (r) { DB.seriesRemote = { sha: r.sha, started: true, text: JSON.stringify(DB.series) }; persist(); left(); say([h('span', null, '系列已存進後台草稿。'), ' ', h('a', { href: '/admin/#/workflow', target: '_blank', rel: 'noopener' }, '到後台發布'), '，網站才會更新。']); b.disabled = false; b.textContent = '存系列'; }, function (x) { b.disabled = false; b.textContent = '存系列'; oops(x, function () { draw(); }); });
   }
 
   /* ── 還沒開始寫：可以寫什麼 ── */
@@ -395,10 +395,12 @@
 
   /* ── 存檔 ── */
   function login(again) {
-    say([h('span', null, '要先登入才能存。內容都還在。'), ' ', h('button', { type: 'button', className: 'go', onClick: function () { signIn(again); } }, '用 GitHub 登入')], true);
+    say([h('span', null, S.expired ? '登入過期了，請重新登入。內容都還在。' : '要先登入才能存。內容都還在。'), ' ', h('button', { type: 'button', className: 'go', onClick: function () { signIn(again); } }, S.expired ? '重新登入' : '用 GitHub 登入')], true);
   }
+  // 出錯時都走這裡：登入過期就把「登入」按鈕叫出來，登入後接著做 again；其他錯誤照原本的說明
+  function oops(x, again) { if (x.code !== 'login') return say(x.message, true); S.expired = true; keys(); login(again); }
   function signIn(again) {
-    S.login().then(function () { S.expired = false; keys(); say('登入好了。'); loadGsc(); if (typeof again === 'function') again(); }, function (x) { say([h('span', null, x.message), ' ', h('button', { type: 'button', className: 'go', onClick: function () { signIn(again); } }, '再登入一次')], true); });
+    S.login().then(function () { S.expired = false; keys(); say('登入好了。'); loadGsc(); return (remoteState === 'ok' ? Promise.resolve() : firstDrafts()).then(function () { if (typeof again === 'function' && !S.expired) again(); }); }, function (x) { say([h('span', null, x.message), ' ', h('button', { type: 'button', className: 'go', onClick: function () { signIn(again); } }, '再登入一次')], true); });
   }
   function store() {
     if (!has(cur)) { $('title').focus(); return say('還沒有內容可以存。', true); }
@@ -409,12 +411,14 @@
     var R = d.remote || { branch: 'cms/blog/' + d.slug, path: 'content/blog/' + d.slug + '.md' };
     S.save({ branch: R.branch, path: R.path, sha: R.sha, started: d.started === R.branch, mayExist: R.isNew === false, images: im, text: toFile(d), message: (R.pr || R.isNew === false ? 'Update' : 'Create') + ' 部落格文章 “' + d.slug + '”', onStart: function () { d.started = R.branch; persist(); } }).then(function (r) {
       d.remote = { branch: r.branch, path: r.path, sha: r.sha, pr: r.pr, isNew: R.isNew, live: R.live }; if (R.isNew === false) { DB.touched = DB.touched || {}; DB.touched[d.slug] = today(); advise(); } d.dirty = was !== JSON.stringify([d.body, d.title]); d.autoSlug = false; persist(); if (d === cur) status(); draw();
-    }, function (x) { if (x.code === 'login') { S.expired = true; keys(); login(store); } else if (x.code === 'newer') clash(d); else say(x.message, true); }).then(function () { B.forEach(function (b) { b.disabled = false; }); });
+    }, function (x) { if (x.code === 'newer') clash(d); else oops(x, store); }).then(function () { B.forEach(function (b) { b.disabled = false; }); });
   }
   // 後台那份比較新：兩份都留著，你自己對照
   function clash(d) { var lv = isLive(d) && index && index.posts.filter(function (p) { return 'content/blog/' + p.file === d.remote.path; })[0];
     if (lv) return say([h('span', null, '網站上這篇在你打開之後被改過，所以沒有存。'), ' ', h('button', { type: 'button', onClick: function () { d.remote = null; d.front = null; d.title += '（這台電腦的版本）'; d.dirty = true; persist(); openLive(lv); } }, '打開最新的來對照')], true);
-    say([h('span', null, '後台那份比較新，所以沒有存。'), ' ', h('button', { type: 'button', onClick: function (e) { e.currentTarget.disabled = true; readDrafts().then(function () { var r = remote.filter(function (x) { return d.remote && x.branch === d.remote.branch; })[0]; if (!r) return say('後台找不到這份草稿了，可能已經發布或刪除。這台電腦的還在。', true); d.remote = null; d.front = null; d.title += '（這台電腦的版本）'; d.dirty = true; persist(); openRemote(r); say('已打開後台那份。你剛剛改的那份也留著，在左邊「寫到一半」。'); }, function (x) { say(x.message, true); }); } }, '打開後台那份來對照')], true); }
+    say([h('span', null, '後台那份比較新，所以沒有存。'), ' ', h('button', { type: 'button', onClick: function (e) { e.currentTarget.disabled = true; readDrafts().then(function () { var r = remote.filter(function (x) { return d.remote && x.branch === d.remote.branch; })[0]; if (!r) return say('後台找不到這份草稿了，可能已經發布或刪除。這台電腦的還在。', true); d.remote = null; d.front = null; d.title += '（這台電腦的版本）'; d.dirty = true; persist(); openRemote(r); say('已打開後台那份。你剛剛改的那份也留著，在左邊「寫到一半」。'); }, function (x) { oops(x, function () { clash(d); }); }); } }, '打開後台那份來對照')], true); }
+  // 打開頁面、重新登入後讀草稿：讀不到也不擋寫文章
+  function firstDrafts() { return readDrafts().then(draw, function (x) { remoteState = x.code === 'login' ? 'login' : 'fail'; draw(); if (x.code === 'login') oops(x); }); }
   function readDrafts() { return S.drafts().then(function (rs) { remote = rs.map(function (x) { return Object.assign(x, { doc: fromDraft(x.text) }); }); remoteState = 'ok'; return tidy(); }); }
   // 已經在後台發布的：沒有新修改就從「寫到一半」拿掉，有的話改成修改已上線的那篇
   function tidy() {
@@ -452,13 +456,13 @@
   window.addEventListener('storage', function (e) { if (e.key === KEY && e.newValue) say('你在另一個分頁也開著工作台，請只用一個，免得互相蓋掉。', true); });
 
   // 去後台發布完再回到這一頁，就看有沒有上線
-  var last = Date.now(); document.addEventListener('visibilitychange', function () { if (document.hidden || remoteState !== 'ok' || Date.now() - last < 2e4 || !Object.keys(DB.docs).some(function (k) { return DB.docs[k].remote && DB.docs[k].remote.pr; })) return; last = Date.now(); var was = waiting().length; readDrafts().then(function () { draw(); if (waiting().length > was) { document.querySelector('main').scrollTop = 0; window.scrollTo(0, 0); } }, function () {}); });
+  var last = Date.now(); document.addEventListener('visibilitychange', function () { if (document.hidden || remoteState !== 'ok' || Date.now() - last < 2e4 || !Object.keys(DB.docs).some(function (k) { return DB.docs[k].remote && DB.docs[k].remote.pr; })) return; last = Date.now(); var was = waiting().length; readDrafts().then(function () { draw(); if (waiting().length > was) { document.querySelector('main').scrollTop = 0; window.scrollTo(0, 0); } }, function (x) { if (x.code === 'login') oops(x); }); });
 
   cur = (DB.cur && DB.docs[DB.cur]) || blank();
   Promise.all([V.load().catch(function () { return null; }), V.loadKw()]).then(function (r) {
     index = r[0]; kw = r[1]; if (index) Object.keys(C.TOPIC).forEach(function (t) { subs.appendChild(h('optgroup', { label: C.TOPIC[t] }, index.subtopics.filter(function (s) { return s.topic === t; }).map(function (s) { return h('option', { value: s.slug }, s.title); }))); });
     if (index && DB.series && flat(DB.series) === flat(index.series)) { DB.series = null; DB.seriesRemote = null; }   // 已經發布了
     open(cur); loadGsc();
-    return readDrafts().then(draw, function () { remoteState = 'fail'; draw(); });
+    return firstDrafts();
   });
 })();
