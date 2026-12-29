@@ -195,6 +195,25 @@
     ['plain', '命理名詞第一次出現時，用一句白話解釋。'],
     ['next', '最後告訴讀者，看完可以先做哪一件事。']
   ];
+  // 7 條不用背：從文章裡把每一條該看的句子找出來，大正讀完按「有做到」。key 記住看過的內容，改到那幾句就要再看一次
+  var ZW = /四化|化祿|化權|化科|化忌|自化|飛星|大限|流年|流月|小限|三方四正|空宮|雙星|對宮|身宮|主星|輔星|六吉|六煞|命宮|兄弟宮|夫妻宮|子女宮|財帛宮|疾厄宮|遷移宮|僕役宮|交友宮|官祿宮|田宅宮|福德宮|父母宮|紫微|天機|太陽|武曲|天同|廉貞|天府|太陰|貪狼|巨門|天相|天梁|七殺|破軍/g;
+  var ASK = { answer: '讀完這裡，標題的問題有答案了嗎？', lead: '每一句都有回答它上面的標題嗎？', promise: '標題說要講的，下面這些段落都有講到嗎？', unique: '這裡有寫出你在諮詢裡看到的情況嗎？', 'true': '這些都是真的嗎？', plain: '沒學過命理的人，看得懂這些詞嗎？', next: '讀者看完，知道可以先做哪一件事嗎？' };
+  var NONE = { answer: '開頭還沒有內文。', lead: '還沒有大標題。', promise: '還沒有大標題。', unique: '沒有找到寫諮詢經驗的段落，可以加一段。', 'true': '沒有找到案例或數字。命理說法還是要你自己確認。', plain: '沒有找到需要解釋的命理名詞。', next: '還沒有結尾。' };
+  function read(input) {
+    var a = normalize(input), B = blocks(a.body), end = B.findIndex(function (b) { return /^#{2,4}\s*(參考|資料來源|來源|出處|延伸閱讀)/.test(b); }); if (end > 0) B = B.slice(0, end); var say = function (b) { return plain(b).replace(/^\s*(?:[-+]|\d+[.)])\s+/gm, '').replace(/\s+/g, ' ').trim(); }, isH = function (b) { return /^#{1,6}\s/.test(b); }, cut = function (t) { return (t.match(/[^。！？]+[。！？]*[」』）]*/g) || []).map(function (x) { return x.trim(); }).filter(Boolean); };
+    var P = B.filter(function (b) { return !isH(b) && !/^(---|\*\*\*)/.test(b) && say(b); }).map(say), S = [].concat.apply([], P.map(cut)), row = function (t, h) { return { t: t, h: h || '' }; }, open = [], heads = [], leads = [], plains = [], seen = {};
+    B.some(function (b) { if (isH(b)) return open.length > 0; if (say(b)) open.push(row(say(b))); return open.length > 1; });
+    B.forEach(function (b, i) { if (!/^##\s/.test(b)) return; var h = say(b); heads.push(h); if (WRAP.test(h)) return; var n = B[i + 1]; leads.push(row(n && !/^#{1,2}\s/.test(n) ? cut(say(isH(n) ? B[i + 2] || '' : n))[0] || '' : '', h)); });
+    S.forEach(function (s, i) { (s.match(ZW) || []).forEach(function (w) { if (seen[w]) return; seen[w] = 1; var near = s + (S[i + 1] || ''); plains.push({ t: s, h: w, ok: /是指|指的是|代表|看的是|講的是|就是|意思是|（/.test(near) }); }); });
+    plains.sort(function (x, y) { return x.ok - y.ok; });
+    var show = { answer: open, lead: leads, promise: heads.map(function (h) { return row(h); }), unique: P.filter(function (p) { return /諮詢|客人|來問我|問過我|我(?:常|最常|也常)?(?:看過|看到|遇過|遇到|發現|聽到)/.test(p); }).slice(0, 4).map(function (p) { return row(p); }), 'true': S.filter(function (s) { return /客人|有人|案例|朋友|\d+\s*(?:%|％|位|個人|張|年來|萬|元)|研究|統計|我(?:看過|遇過|自己)/.test(s); }).slice(0, 8).map(function (s) { return row(s); }), plain: plains.slice(0, 8), next: (function (n) { return (n < 0 ? P : P.slice(0, n)).slice(-2); })(P.findIndex(function (p) { return /^(參考|資料來源|來源|出處|延伸閱讀)/.test(p); })).map(function (p) { return row(p); }) };
+    return RULES.map(function (r) { var L = show[r[0]], top = /answer|promise/.test(r[0]) ? a.title : ''; return { id: r[0], rule: r[1], ask: ASK[r[0]], none: L.length ? '' : NONE[r[0]], top: top, show: L, key: hash(top + JSON.stringify(L)) }; });
+  }
+  var WRAP = /整理|總結|結語|結論|重點|常見問題/;
+  function hash(s) { var n = 5381; for (var i = 0; i < s.length; i++) n = (n * 33 ^ s.charCodeAt(i)) >>> 0; return n.toString(36); }
+  // 檢查項目分組，讓大正一組一組看
+  var GROUPS = [['標題和摘要', /^(title|description)/], ['關鍵字', /^(keyword|kw-|stuffing)/], ['分類、網址和標籤', /^(slug|topic|tags)$/], ['內文結構', /^(h1|h2|skip|one-line|long|empty-h|dup-h)$/], ['內容和用詞', /^(own|filler|source|caiku|words|ymyl|hole)$/], ['連結', /^(inner|old-url|anchor|link-|cta|dead)/], ['圖片', /^(alt|cover)/], ['常見問題', /^faq/], ['隱私和隱藏文字', /^(pii|hidden)$/]];
+  function grouped(list) { return GROUPS.map(function (g) { return { name: g[0], list: list.filter(function (x) { return g[1].test(x.id); }) }; }).filter(function (g) { return g.list.length; }); }
   // 發布之後要做的
   var AFTER = [
     '馬上到 Search Console 按「要求建立索引」。工作台最上面會提醒，並幫你複製網址。',
@@ -471,5 +490,5 @@
       .concat(ov.length ? ['', '我已經寫過這些，角度要不同，內文可以連過去：'].concat(ov.map(function (o) { return '- [' + o.title + '](' + o.url + ')'; })) : [], li.length ? ['', '內文請自然連到其中 1～2 篇：'].concat(li.map(function (l) { return '- [' + l.title + '](' + l.url + ')'; })) : [],
         ['', '最後請用 Markdown 給我：標題（32 字以內）、摘要（80～120 字）、內文、2～5 題常見問題。']).join('\n');
   }
-  return { mild: mild, TOPIC: TOPIC, RULES: RULES, polish: polish, parsePolish: parsePolish, matchPolish: matchPolish, applyPolish: applyPolish, blocks: blocks, diff: diff, peers: peers, first: first, AFTER: AFTER, badAlt: badAlt, FILLER: FILLER, CLAIM: CLAIM, ALONE: ALONE, CTA: CTA, HOW: HOW, check: check, hot: hot, hotList: hotList, overlap: overlap, linkIdeas: linkIdeas, series: series, seriesOf: seriesOf, gaps: gaps, covered: covered, next: next, newUrl: newUrl, heat: heat, shorter: shorter, brief: brief, recent: recent, season: season, seriesIssues: seriesIssues, suggestSlug: suggestSlug, guessSub: guessSub, parseImport: parseImport, covered: covered, normalize: normalize, norm: norm, terms: terms };
+  return { read: read, grouped: grouped, WRAP: WRAP, mild: mild, TOPIC: TOPIC, RULES: RULES, polish: polish, parsePolish: parsePolish, matchPolish: matchPolish, applyPolish: applyPolish, blocks: blocks, diff: diff, peers: peers, first: first, AFTER: AFTER, badAlt: badAlt, FILLER: FILLER, CLAIM: CLAIM, ALONE: ALONE, CTA: CTA, HOW: HOW, check: check, hot: hot, hotList: hotList, overlap: overlap, linkIdeas: linkIdeas, series: series, seriesOf: seriesOf, gaps: gaps, covered: covered, next: next, newUrl: newUrl, heat: heat, shorter: shorter, brief: brief, recent: recent, season: season, seriesIssues: seriesIssues, suggestSlug: suggestSlug, guessSub: guessSub, parseImport: parseImport, covered: covered, normalize: normalize, norm: norm, terms: terms };
 });
