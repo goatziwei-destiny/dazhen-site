@@ -36,6 +36,8 @@
   var FILLER = /非常重要的|(?:是|也)非常重要|每個人的(?:狀況|情況)(?:都)?(?:不同|不一樣)|眾所(?:周|皆)知|隨著時代的?(?:進步|發展|變遷)|在(?:現今|當今|現代)社會|值得(?:注意|一提)的是|總而言之|綜上所述|不可或缺的一部分|扮演著?(?:重要|關鍵)的?角色/g;
   var CLAIM = /(?:研究|調查|統計|數據|報告)(?:結果)?(?:顯示|指出|發現|證實|表示)|根據[^，。]{0,16}(?:研究|調查|統計|報告|數據)|[\d.]+\s*(?:%|％)|百分之[\d一二三四五六七八九十]+/;
   var ALONE = /^\[[^\]]*\]\([^)]*\)[。.]?$/, CTA = /\/(?:booking|services|book|reserve)(?:[/?#]|$)|lin\.ee|line\.me|portaly/i;
+  // 「不是說一定會」「一定會準嗎？」不算把話說太滿
+  var mild = function (s) { return /[？?]$|嗎|不是|不能|不會|不要|不用|不代表|不表示|不等於|不保證|未必|不見得|並非|沒有/.test(s); };
   var badAlt = function (t) { t = String(t || '').trim(); return !t || /\.(?:jpe?g|png|webp|gif|avif)$/i.test(t) || /^(?:img|image|dsc|photo|圖片?|封面|照片)[\s_-]*\d*$/i.test(t); };
   function sections(lines) {   // 空的標題、重複的標題
     var o = { empty: [], dup: [] }, last = null, had = true, seen = {}, end = function (lv) { if (last && !had && !(lv > last.lv)) o.empty.push(last.t); };
@@ -114,9 +116,9 @@
       add('must', 'hidden', !/<!--|display\s*:\s*none|visibility\s*:\s*hidden/i.test(body), 'Google', '沒有隱藏文字', '內文有看不見的文字或註解，請拿掉');
       // 用詞與界線
       add('must', 'caiku', !/財庫/.test(body + a.description), '規範', '沒有用「財庫」', '用了「財庫」，你的寫法是用田宅宮講存錢');
-      var tw = text.replace(/不一定會/g, ''), wn = 0, w = ['注定', '一定會', '開運', '改運'].filter(function (x) { var n = tw.split(x).length - 1; wn += n; return n; });
+      var tw = text.replace(/[^。！？\n]+[。！？]?/g, function (s) { return mild(s) ? s.replace(/一定會/g, '') : s.replace(/不一定會/g, ''); }), wn = 0, w = ['注定', '一定會', '開運', '改運'].filter(function (x) { var n = tw.split(x).length - 1; wn += n; return n; });
       add('should', 'words', !w.length, '規範', '沒有太絕對的字', '有 ' + wn + ' 處用了「' + w.join('」「') + '」，語氣太滿');
-      if (/自殺|憂鬱/.test(text) || (text.match(/懷孕|生育|疾病|生病|手術|離婚協議|監護權|官司|法律|股票|投資|貸款/g) || []).length >= 3) add('should', 'ymyl', /醫師|醫生|婦產科|身心科|諮商|律師|理財顧問|專業人員|專業的|找專業|1925|1995/.test(text + JSON.stringify(a.faq)), '規範', '談到健康、法律或金錢，有提醒找專業', '談到健康、法律或金錢，請加一句提醒讀者找專業人員');
+      if (/自殺|憂鬱/.test(text) || (text.match(/懷孕|生育|疾病|生病|手術|離婚協議|監護權|官司|法律|股票|投資|貸款/g) || []).length >= 3) add('should', 'ymyl', /醫師|醫生|婦產科|身心科|諮商|律師|理財顧問|專業人員|專業人士|專業的|找專業|1925|1995/.test(text + JSON.stringify(a.faq)), '規範', '談到健康、法律或金錢，有提醒找專業', '談到健康、法律或金錢，請加一句提醒讀者找專業人員');
     }
     // 個資：草稿放在公開的 GitHub，這一項一定要擋
     var pii = (body + JSON.stringify(a.faq) + a.description).match(/09\d{2}[-\s]?\d{3}[-\s]?\d{3}|[\w.+-]+@[\w-]+\.[\w.]+|(?:19|20)\d{2}\s*[年/.-]\s*\d{1,2}\s*[月/.-]\s*\d{1,2}\s*日?\s*[^，。\n]{0,6}(?:時|生|點)|民國\s*\d{2,3}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日/);
@@ -404,12 +406,13 @@
   var MISS = { unique: '貼文裡沒有的話，寫【大正補：你在諮詢裡看到的情況】。', next: '貼文裡沒有的話，寫【大正補：讀者看完可以先做什麼】。' };
   /* ── AI 校正 ── 一次做兩件事：逐段改寫法、看 7 條規則有沒有做到。AI 只回要改的段落，套不套用由大正決定 */
   var blocks = function (body) { return String(body || '').replace(/\r\n?/g, '\n').split(/\n[ \t]*\n+/).map(function (b) { return b.replace(/^\n+|\s+$/g, ''); }).filter(Boolean); };
-  function polish(input, only, kw) {   // only：只改哪幾段（從 1 開始）；沒給就整篇
+  function polish(input, only, kw, need) {   // only：只改哪幾段（從 1 開始）；沒給就整篇。need：檢查出來還不符合的，請 AI 先改好
     var a = normalize(input), B = blocks(a.body), pe = peers(a.keyword, kw);
     return ['你是繁體中文編輯，幫我校正一篇紫微斗數的部落格文章。讀者大多第一次接觸命理。', '', '怎麼改：',
       '- 錯字、標點、不通順的句子、太長或重複的句子、放在哪篇都成立的空話，直接改成更好讀的寫法。', '- 保留我的語氣。自稱「我」，稱呼讀者「你」。改得更白話，不要更正式，也不要加感嘆或客套話。',
       '- 意思不能變。不要新增案例、經驗、數字、出處或命理說法，也不要刪掉我的觀點。', '- 「注定」「一定會」這類說太滿的話，改得和緩一點。不用「財庫」，不寫開運改運。',
       '- 連結、網址、圖片、開頭的 # 和 -、** 粗體、【】裡的字，原樣留著。', '- 標題改了要保留主要關鍵字，32 字以內。摘要 80～120 字，第一句回答標題。', '- 已經寫得好的不要動，也不要列出來。']
+      .concat(need && need.length ? ['', '檢查出來，下面這幾項不符合。能在不改意思、不替我編內容的前提下改好的，請優先改；改不了的寫在 [建議]：'].concat(need.map(function (x) { return '- ' + x; })) : [])
       .concat(only && only.length ? ['- 這次只改第 ' + only.join('、') + ' 段。標題、摘要和其他段落只是讓你看前後文，不要改，也不用給建議。'] : ['', '改完再看這 ' + RULES.length + ' 條有沒有做到。沒做到的寫在 [建議]，說清楚在第幾段、缺什麼。需要我的經驗才寫得出來的，直接問我，不要替我編：'].concat(RULES.map(function (r, i) { return (i + 1) + '. ' + r[1].replace('寫你在', '寫我在'); }), ['文章裡的「我」就是我本人。第 ' + (RULES.map(function (r) { return r[0]; }).indexOf('true') + 1) + ' 條你沒辦法判斷真假，只要列出需要我自己確認的地方。']),
         pe && !(only && only.length) ? ['', 'Google 前幾名的標題，只用來了解讀者想知道什麼，不要照抄：'].concat(pe.list.map(function (x) { return '- ' + x[0]; })) : [],
         ['', '只用下面的格式回覆，全部放在同一個程式碼區塊裡，前後不要加別的話。[ ] 裡是「標題」「摘要」或段落編號，只列要改的：', '', '[標題]', '改好的標題', '原因：一句話', '', '[3]', '改好的整段', '原因：一句話'], only && only.length ? [] : ['', '[建議]', '- 第幾段缺什麼'],
@@ -468,5 +471,5 @@
       .concat(ov.length ? ['', '我已經寫過這些，角度要不同，內文可以連過去：'].concat(ov.map(function (o) { return '- [' + o.title + '](' + o.url + ')'; })) : [], li.length ? ['', '內文請自然連到其中 1～2 篇：'].concat(li.map(function (l) { return '- [' + l.title + '](' + l.url + ')'; })) : [],
         ['', '最後請用 Markdown 給我：標題（32 字以內）、摘要（80～120 字）、內文、2～5 題常見問題。']).join('\n');
   }
-  return { TOPIC: TOPIC, RULES: RULES, polish: polish, parsePolish: parsePolish, matchPolish: matchPolish, applyPolish: applyPolish, blocks: blocks, diff: diff, peers: peers, first: first, AFTER: AFTER, badAlt: badAlt, FILLER: FILLER, CLAIM: CLAIM, ALONE: ALONE, CTA: CTA, HOW: HOW, check: check, hot: hot, hotList: hotList, overlap: overlap, linkIdeas: linkIdeas, series: series, seriesOf: seriesOf, gaps: gaps, covered: covered, next: next, newUrl: newUrl, heat: heat, shorter: shorter, brief: brief, recent: recent, season: season, seriesIssues: seriesIssues, suggestSlug: suggestSlug, guessSub: guessSub, parseImport: parseImport, covered: covered, normalize: normalize, norm: norm, terms: terms };
+  return { mild: mild, TOPIC: TOPIC, RULES: RULES, polish: polish, parsePolish: parsePolish, matchPolish: matchPolish, applyPolish: applyPolish, blocks: blocks, diff: diff, peers: peers, first: first, AFTER: AFTER, badAlt: badAlt, FILLER: FILLER, CLAIM: CLAIM, ALONE: ALONE, CTA: CTA, HOW: HOW, check: check, hot: hot, hotList: hotList, overlap: overlap, linkIdeas: linkIdeas, series: series, seriesOf: seriesOf, gaps: gaps, covered: covered, next: next, newUrl: newUrl, heat: heat, shorter: shorter, brief: brief, recent: recent, season: season, seriesIssues: seriesIssues, suggestSlug: suggestSlug, guessSub: guessSub, parseImport: parseImport, covered: covered, normalize: normalize, norm: norm, terms: terms };
 });

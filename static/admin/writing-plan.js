@@ -102,5 +102,17 @@
     var part = function (list, names) { return arr(list).filter(function (x) { return x.impressions; }).sort(function (x, y) { return y.impressions - x.impressions; }).map(function (x) { return { name: names[x.key] || String(x.key).toUpperCase(), i: x.impressions, c: x.clicks }; }); };
     return { i: t.impressions, c: t.clicks, ctr: t.impressions >= MIN ? t.clicks / t.impressions : null, share: all >= MIN ? Math.min(1, t.impressions / all) : null, was: b.impressions, trend: b.impressions >= 20 && t.impressions >= 20 ? (t.impressions >= b.impressions * 1.3 ? 'up' : t.impressions <= b.impressions * 0.7 ? 'down' : 'same') : '', rows: rows, days: days, places: part(A.countries, PLACE), devices: part(A.devices, DEV) };
   }
-  return { aiView: aiView, plan: plan, useful: useful, skeleton: skeleton, life: life, yearIdeas: yearIdeas, advise: advise, ganzhi: ganzhi, clean: clean };
+  /* ── 現在的排名 ── Search Console 的平均名次（最近 4 週），不是現在搜尋看到的那一刻；次數太少的字 Google 不給 */
+  var where = function (p) { p = Math.round(p); return p <= 3 ? 'top' : p <= 10 ? 'one' : p <= 20 ? 'two' : 'far'; }, NAME = { '/': '首頁', '/booking/': '預約頁', '/blog/': '文章列表', '/about/': '關於我', '/services/': '服務項目', '/voice/': '文字版頁面', '/privacy-policy/': '隱私權' };
+  function rankView(data, index) {
+    if (!data || !arr(data.pages).length) return { words: [], posts: [], first: 0, few: true };
+    var name = function (u) { var s = slugOf(u), p = s && index.posts.filter(function (x) { return x.slug === s; })[0], path = String(u).replace(/^https?:\/\/[^/]+/, '').split(/[?#]/)[0] || '/'; return p ? { slug: s, title: p.title, post: p } : { slug: '', title: NAME[path] || (/^\/topics\//.test(path) ? '主題頁：' + (((arr(index.topics).filter(function (t) { return '/topics/' + t.slug + '/' === path; })[0]) || {}).title || path) : path) }; }, W = {};
+    arr(data.queries).forEach(function (r) { var k = norm(r.query), x = W[k] || (W[k] = { q: r.query, i: 0, c: 0, w: 0, best: 0, page: '' }); x.i += r.impressions; x.c += r.clicks; x.w += r.position * r.impressions; if (r.impressions > x.best) { x.best = r.impressions; x.page = r.page; } });
+    var words = Object.keys(W).map(function (k) { var x = W[k], n = name(x.page), p = x.w / x.i, post = n.post; return { q: x.q, i: x.i, c: x.c, p: p, at: where(p), slug: n.slug, title: n.title, miss: !!post && x.i >= 5 && !has([post.title, post.keyword].concat(arr(post.headings), arr(post.faq)).join(' '), x.q) }; }).sort(function (a, b) { return b.i - a.i || a.p - b.p; });
+    var now = group(data.pages), old = group(data.prev), posts = Object.keys(now).map(function (s) { var n = now[s], o = old[s], p = index.posts.filter(function (x) { return x.slug === s; })[0]; return p ? { slug: s, title: p.title, i: n.i, c: n.c, p: n.p, at: where(n.p), was: o && o.i >= 10 && n.i >= 10 ? o.p : 0 } : null; }).filter(Boolean).sort(function (a, b) { return a.p - b.p || b.i - a.i; });
+    return { words: words, posts: posts, first: posts.filter(function (x) { return Math.round(x.p) <= 10; }).length, few: ((data.total || {}).impressions || 0) < 200 };
+  }
+  // 每天的次數補滿 28 天
+  function daily(rows, range) { var m = {}, out = []; arr(rows).forEach(function (d) { m[d.key] = d; }); if (range && range.startDate && range.endDate) for (var d = new Date(range.startDate); d <= new Date(range.endDate); d = new Date(+d + 864e5)) { var k = d.toISOString().slice(0, 10); out.push({ d: k, i: (m[k] || {}).impressions || 0, c: (m[k] || {}).clicks || 0 }); } return out; }
+  return { rankView: rankView, daily: daily, aiView: aiView, plan: plan, useful: useful, skeleton: skeleton, life: life, yearIdeas: yearIdeas, advise: advise, ganzhi: ganzhi, clean: clean };
 });
