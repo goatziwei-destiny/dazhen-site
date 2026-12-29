@@ -82,6 +82,11 @@ h1{text-align:center;font-size:clamp(24px,7.2vw,44px);font-weight:900;letter-spa
 .ld{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:60vh;font:15px/1.8 sans-serif;color:var(--ink-2)}
 .ld i{width:30px;height:30px;border:3px solid #d9d2c3;border-top-color:var(--teal);border-radius:50%;animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+/* 諮詢重點（GR）：新版《月映潮汐》放在自己的框裡；內容還沒拿到時先顯示海色的等候畫面。預約系統沒給 letter 就照舊用綠色的書 */
+#sea,#tide{position:fixed;inset:0;z-index:20}#sea{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0b2840;color:#fff3d6;font:16px/1.8 "Dazhen Round","PingFang TC","Microsoft JhengHei",sans-serif;letter-spacing:2px}
+#sea i{width:30px;height:30px;border:3px solid rgba(255,243,214,.25);border-top-color:#f8dfae;border-radius:50%;animation:spin 1s linear infinite}
+#tide{background:#e6eef1;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}#tide iframe{display:block;border:0;width:100%;height:100%}
+body.tide{overflow:hidden}body.tide .stage{display:none}
 .retry{margin-top:6px;font:600 15px sans-serif;color:var(--teal);background:rgba(255,255,255,.7);border:1px solid rgba(27,77,68,.35);border-radius:999px;padding:10px 22px;cursor:pointer}
 </style>
 </head>
@@ -95,6 +100,7 @@ h1{text-align:center;font-size:clamp(24px,7.2vw,44px);font-weight:900;letter-spa
 <div class="rise">
 <main class="book" id="book"><div class="page" id="page"><div class="ld"><i></i>載入中，請稍候…</div></div></main>
 </div></div>
+<div id="sea" role="status" hidden><i></i>正在打開你的諮詢重點…</div>
 <script src="/js/dz-api.js"></script>
 <script src="/js/dz-pdf.js?v=20261125"></script>
 <script>
@@ -102,11 +108,13 @@ h1{text-align:center;font-size:clamp(24px,7.2vw,44px);font-weight:900;letter-spa
   var q = new URLSearchParams(location.search), b = q.get('b') || '', t = q.get('t') || '', k = q.get('k') || '';
   var stage = document.getElementById('stage'), intro = document.getElementById('intro'), bk = document.getElementById('bk'), fr = bk.querySelectorAll(':scope > img'), page = document.getElementById('page');
   var hint = document.getElementById('ttlHint'), timers = [], data = null, wantOpen = false, key = '';
+  var sea = document.getElementById('sea'), voice = /^GR\d/.test(b), pdfRun = null, pdfOpen = '', pdfSay = function () { };
   var show = function (list) { for (var j = 0; j < fr.length; j++) fr[j].classList.toggle('on', list.indexOf(j) > -1); };
   var at = function (ms, fn) { timers.push(setTimeout(fn, ms)); };
   var done = function () { stage.classList.add('under', 'up', 'done'); try { if (key) localStorage.setItem(key, '1'); } catch (e) { } };
   var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var msg = function (title, text, retry) {
+    sea.hidden = true;
     page.innerHTML = '<img class="head" alt="" src="/images/mingshu/emblem2.webp"><div class="msg"><h1 style="font-size:30px;letter-spacing:6px;text-indent:6px">' + title + '</h1><p>' + text + '</p>' + (retry ? '<button class="retry" type="button" id="retry">再試一次</button>' : '') + '</div>';
     if (retry) document.getElementById('retry').onclick = function () { location.reload(); };
     timers.forEach(clearTimeout); key = ''; done();
@@ -119,9 +127,10 @@ h1{text-align:center;font-size:clamp(24px,7.2vw,44px);font-weight:900;letter-spa
   };
   if (!/^GRW?\d{8}-\d{2}$/.test(b) || !/^[0-9a-f]{32}$/.test(k || t)) { msg('這個連結打不開', '連結可能不完整。請回到 LINE、Email 或會員中心，重新按一次打開的按鈕。<br>還是打不開的話，直接在 LINE 跟大正說一聲。'); return; }
   var seen = false; try { seen = localStorage.getItem('ms-seen-' + b) === '1'; } catch (e) { }
+  if (voice) sea.hidden = false;   // 諮詢重點：先等內容，才知道是新版還是綠色的書
   if (seen) done();   // 看過的：不再播開場，內容拿到就直接顯示
   else {
-    at(60, function () { intro.classList.add('go'); });
+    if (!voice) at(60, function () { intro.classList.add('go'); });
     bk.onclick = function () { if (data) play(); else { wantOpen = true; hint.textContent = '內容準備中，馬上好…'; hint.classList.add('wait'); } };
     document.getElementById('skip').onclick = function () { timers.forEach(clearTimeout); done(); };
   }
@@ -131,12 +140,31 @@ h1{text-align:center;font-size:clamp(24px,7.2vw,44px);font-weight:900;letter-spa
     data = d; document.title = d.pageTitle || document.title;
     page.innerHTML = d.body;   // 預約系統產生、已跳脫的內頁
     afterBody();
+    if (d.letter && d.intro) { openTide(d); return; }
+    if (voice) { sea.hidden = true; if (!seen) at(60, function () { intro.classList.add('go'); }); }
     if (!d.intro) { timers.forEach(clearTimeout); done(); return; }   // 連結不對、已取消、已刪除、還在寫：直接顯示說明
     key = d.seenKey || '';
     if (d.name) document.getElementById('ttlName').innerHTML = esc(d.name) + '<br>' + esc(d.book || '紫微斗數文字諮詢');   // 一對一的「諮詢重點」書名不同（預約系統給）
     if (wantOpen) play(); else if (hint.classList.contains('wait')) { hint.textContent = '點一下，翻開'; hint.classList.remove('wait'); }
   }).catch(function () { msg('網路有點慢', '內容沒有載入成功，請按下面的按鈕再試一次。', true); });
 
+  // 新版《月映潮汐》：版型在 /mingshu-tide/1/，內容用 JSON 帶進同網站的框（< 一律轉掉）。原本的內頁留在底下不顯示，下載 PDF 用它來排，跟以前一樣
+  function openTide(d) {
+    var L = d.letter, T = location.origin + '/mingshu-tide/1/', box = document.createElement('div'), f = document.createElement('iframe');
+    try { L.seen = localStorage.getItem('ms-tide-' + b) === '1'; } catch (x) { }   // 新版的開場另外記：看過綠色書的人，第一次打開新版也會播
+    if (pdfOpen) L.pdfOpen = pdfOpen; else L.pdf = !!pdfRun;
+    timers.forEach(clearTimeout); box.id = 'tide'; f.title = document.title;
+    pdfSay = function (text, off) { f.contentWindow.postMessage({ tidePdf: text, off: !!off }, '*'); };
+    window.addEventListener('message', function (e) {
+      if (e.source !== f.contentWindow || !e.data) return;
+      if (e.data.tide === 'seen') { try { localStorage.setItem('ms-tide-' + b, '1'); } catch (x) { } }
+      if (e.data.tide === 'pdf' && pdfRun) pdfRun();
+    });
+    f.onload = function () { sea.hidden = true; };
+    f.srcdoc = '<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><link rel="stylesheet" href="' + T + 'tide.css?v=4"></head><body><script>window.TIDE_LETTER=' +
+      JSON.stringify(L).replace(/</g, '\\u003c') + '<\/script><script src="' + T + 'tide.js?v=4"><\/script></body></html>';
+    box.appendChild(f); document.body.appendChild(box); document.body.classList.add('tide');
+  }
   function afterBody() {
   // 問題太長就先摺起來（量的是實際高度，手機、電腦都準）
   var qs = document.querySelectorAll('.q');
@@ -160,23 +188,23 @@ h1{text-align:center;font-size:clamp(24px,7.2vw,44px);font-weight:900;letter-spa
     var inLine = /\bLine\//i.test(navigator.userAgent || '');
     if (inLine) {   // LINE 裡面不能下載檔案：改用手機的瀏覽器打開同一頁
       var a = document.createElement('a'); a.className = 's'; a.textContent = '用瀏覽器打開，下載 PDF 備份';
-      a.href = location.href + (location.search ? '&' : '?') + 'openExternalBrowser=1';
+      a.href = pdfOpen = location.href + (location.search ? '&' : '?') + 'openExternalBrowser=1';
       acts.insertBefore(a, acts.firstChild);
     } else {
       var pb = document.createElement('button'); pb.type = 'button'; pb.className = 's'; pb.textContent = '下載 PDF 備份';
       var blob = null, busy = false;
       var mobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '') || (/Macintosh/.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1);
-      pb.onclick = function () {
+      pb.onclick = pdfRun = function () {
         if (busy) return;
         if (blob) { DZ_PDF.save(blob, fname); return; }
-        busy = true; pb.disabled = true; pb.textContent = '正在做 PDF，請稍候…'; tip.hidden = true;
+        busy = true; pb.disabled = true; pb.textContent = '正在做 PDF，請稍候…'; tip.hidden = true; pdfSay('正在做 PDF…', true);
         DZ_PDF.make(page, { title: document.title }).then(function (b) {
           blob = b; busy = false; pb.disabled = false;
-          if (mobile) pb.textContent = 'PDF 做好了，按這裡儲存';   // 手機要再按一下才能存（瀏覽器規定）
-          else { pb.textContent = '再下載一次 PDF'; DZ_PDF.save(blob, fname); }
+          if (mobile) { pb.textContent = 'PDF 做好了，按這裡儲存'; pdfSay('做好了，按這裡儲存'); }   // 手機要再按一下才能存（瀏覽器規定）
+          else { pdfSay('再下載一次 PDF'); pb.textContent = '再下載一次 PDF'; DZ_PDF.save(blob, fname); }
         }, function () {
           busy = false; pb.disabled = false; pb.textContent = '下載 PDF 備份';
-          tip.textContent = 'PDF 沒有做成功，請再按一次。還是不行的話，可以先用截圖保存。'; tip.hidden = false;
+          pdfSay('沒做成功，再按一次'); tip.textContent = 'PDF 沒有做成功，請再按一次。還是不行的話，可以先用截圖保存。'; tip.hidden = false;
         });
       };
       acts.insertBefore(pb, acts.firstChild);
