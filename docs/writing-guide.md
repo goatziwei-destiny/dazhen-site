@@ -160,6 +160,9 @@ seo:
 - 「看教學影片」：左邊最下面和首頁都有。影片是 static/admin/desk/guide.mp4，段落和文字版在 guide.json，畫面裡的數字是示範。工作台的按鍵改名或流程大改時，影片要重錄。
 - 「寫作提醒」：7 條直接標在稿紙上，不會存進文章，可以關掉。
 - 「AI 校正」：選了字就只看那幾段，沒選就看整篇。AI 逐段改寫法，並看 7 條規則有沒有做到；改前改後並排，勾了才套用，可以復原。動到連結、【】或標題層級的不採用，多出來的數字會標出來。提示詞和比對在 writing-core.js 的 polish、matchPolish。沒接 API 時，改成複製給 ChatGPT 或 Claude 再貼回來。
+- 「一步一步帶我寫」：在「寫這篇」的標題和架構頁，或稿紙上方的「帶我寫」。一次一段，先回答兩個問題，AI 只負責整理你講的話，看過再放進文章，可以復原。講的話存在那台電腦，不會存進文章。分段、問題和提示詞在 writing-core.js 的 parts、questions、partAsk。
+- 摘要還沒寫時，會照內文先擬一段，按「用這段」才會填。網址代稱照 writing-core.js 的 EN 對照表自動填；對不到的題目，按「AI 校正」會一起想。存過草稿後就不再建議改網址。
+- 交給 Claude 或 Muse 的對話：接上後，「AI 校正」「帶我寫」「寫初稿」都會把文章放在自己的網站等 AI 來讀，AI 交回來的結果會自動出現，看過才會套用。怎麼接看下面「接上 Claude 或 Muse」。
 - 「現在該寫什麼」：先看 90 天內有期限的題目（data/writing.json 的 due），沒有就從近 30 天排行往下找，第一個還沒寫、而且 Google 前幾名是文章的（writing-core.js 的 first）。寫了沒會自動更新，排行和同行標題不會。
 - 「同行怎麼下標題」存在 keywords.json 的 peers：用 `google.com/search?hl=zh-TW&gl=tw&pws=0` 搜，記第一頁的文章標題（不記排盤工具、社群短文），`fit` 是第一頁的樣子（text 文章、mixed 混合、tool 排盤工具、star 星座）。這是排名，不是流量；別人網站的真實流量查不到。跟 hot30 一起更新。
 - 觀念類文章不用定期改；標題有年份的每年寫新的一篇，舊的連到新的。10 月到隔年 3 月會提醒寫年份題目。
@@ -189,6 +192,14 @@ seo:
 4. Cloudflare Pages 的 dazhen-site →「設定」→「變數和密碼」，新增密碼 `GSC_SERVICE_ACCOUNT`，貼上 JSON 全文，重新部署。
 
 **接上「AI 校正」（另外付費，不接也能用複製貼上）**：大正自己在 https://platform.claude.com 建立帳號、儲值、設每月上限，建立一把 API 金鑰；到 Cloudflare Pages 的 dazhen-site →「設定」→「變數和密碼」，新增密碼 `ANTHROPIC_API_KEY`，重新部署。程式在 functions/api/cms/polish.js，用 Claude Opus 5.6，只有能寫入這個 repo 的後台登入才能用。送出去的文章 Anthropic 會保留 30 天。金鑰不要放進 repo 或對話。
+
+**接上 Claude 或 Muse（用原本的方案，不另外收 API 的錢）**：
+
+1. Cloudflare：建立一個 D1 資料庫，再到 Pages 的 dazhen-site →「設定」→「繫結」，在正式環境新增 D1 資料庫，變數名稱 `DESK_DB`，重新部署。
+2. Claude：在 https://claude.ai/customize/connectors 新增自訂連接器，網址 `https://starrygoat.com/api/cms/mcp`，按連接，看完說明頁按同意，用 GitHub 登入。Muse：在對話裡請它建立自訂連接器，用同一個網址，方式選 Streamable HTTP 和 OAuth（還沒實際試過）。
+3. 工作台按「AI 校正」→「打開 Claude」，把複製好的那句話貼上送出。
+
+程式：functions/api/cms/mcp.js（給 AI 用）、link.js（給工作台用）、mcp/ 和 callback/link.js（登入）、lib/desk-link.js（共用）、static/.well-known/（說明檔）。測試：`node tools/desk-link-test.mjs`。這個連接只能讀交辦的那一篇、交回建議或草稿；不能存檔、發布，也碰不到客人資料。文章在 D1 最多放一天，GitHub 的權杖不存。登入完只准回到 desk-link.js 的 APPS 那幾個網址，Muse 的是照第三方資料寫的，不通的話先查這裡。要中斷：「AI 校正」→「固定用同一個對話、中斷連接」。
 
 不想用了：在 Search Console 移除那個使用者，或在 Google Cloud 刪掉金鑰。
 

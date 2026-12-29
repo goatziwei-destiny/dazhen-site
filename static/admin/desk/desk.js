@@ -53,7 +53,7 @@
   function grow() { var t = $('title'); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
   function open(d, focus) {
     if (d !== cur) fix = null; cur = d; plan = null; writing = has(d); if (has(d) && !(isLive(d) && !d.dirty)) DB.docs[d.id] = d; DB.cur = d.id; $('title').value = d.title; $('keyword').value = d.keyword; $('description').value = d.description; $('slug').value = d.slug; $('tags').value = d.tags.join('、'); $('imageAlt').value = d.imageAlt; $('sub').value = d.sub; $('cover').value = ''; $('slug').readOnly = !!(d.remote && d.remote.isNew === false); $('updbox').hidden = !$('slug').readOnly; $('upd').checked = !!d.upd;
-    setBody(d.body); tips(); faq(); cover(); grow(); auto(); persist(); draw(); status(); document.body.classList.remove('left', 'right'); dock(); document.querySelector('main').scrollTop = 0; if (focus) $(focus).focus();
+    setBody(d.body); tips(); lead(); faq(); cover(); grow(); auto(); persist(); draw(); status(); document.body.classList.remove('left', 'right'); dock(); document.querySelector('main').scrollTop = 0; if (focus) $(focus).focus();
   }
   var isLive = function (d) { return !!(d.remote && d.remote.live && !d.remote.pr); };
   // 把已上線的文章拉出來改：先看後台或這台電腦有沒有改到一半的
@@ -83,7 +83,10 @@
   function auto() {   // 分類和網址先填好；你改過就不再動
     if (cur.autoSlug && !cur.remote) { cur.slug = cur.title || cur.keyword ? C.suggestSlug(art(Object.assign({}, cur, { slug: '' })), all(), today()) : ''; $('slug').value = cur.slug; }
     if (cur.autoSub) { var se = index ? C.seriesOf(Object.assign(art(cur), { slug: '' }), live())[0] : null; cur.sub = C.guessSub(art(cur), se && se.topic) || ''; $('sub').value = cur.sub; }
-    var miss = [cur.description ? '' : '摘要', cur.sub ? '' : '分類', cur.slug ? '' : '網址', cur.imageData || cur.image ? '' : '封面', cur.tags.length ? '' : '標籤', cur.faq.length ? '' : '常見問題'].filter(Boolean); $('metasum').textContent = miss.length ? '還沒填：' + miss.join('、') : '都填好了';
+    var sm = !cur.description.trim() && cur.body.trim() ? X.summary(Object.assign(art(cur), { faq: [], image: '' })) : '', ds = $('dsug'); if (Array.from(sm).length < 40) sm = ''; ds.hidden = !sm;   // 還沒寫摘要：先照內文擬一段
+    if (sm && ds.dataset.t !== sm) { ds.dataset.t = sm; ds.replaceChildren(h('b', null, '照你的內文先擬了一段'), h('p', null, sm), h('button', { type: 'button', onClick: function () { cur.description = $('description').value = ds.dataset.t; changed(); } }, '用這段'), h('p', { className: 'sub' }, '想要更順，按最上面的「AI 校正」，會一起重寫。')); }
+    $('slugnote').textContent = /^post-\d{8}/.test(cur.slug) && !cur.remote ? '這個題目還沒有對應的英文。按「AI 校正」會一起想，或自己填 2～4 個英文字。' : '先幫你填好，發布後不要改。';
+    var miss = [cur.description ? '' : sm ? '摘要（擬好了，打開看）' : '摘要', cur.sub ? '' : '分類', cur.slug ? '' : '網址', cur.imageData || cur.image ? '' : '封面', cur.tags.length ? '' : '標籤', cur.faq.length ? '' : '常見問題'].filter(Boolean); $('metasum').textContent = miss.length ? '還沒填：' + miss.join('、') : '都填好了';
   }
   function changed() {
     cur.title = $('title').value.replace(/\n/g, ''); cur.keyword = $('keyword').value; cur.description = $('description').value; cur.tags = $('tags').value.split(/[、,，]+/).map(function (x) { return x.trim(); }).filter(Boolean); cur.imageAlt = $('imageAlt').value;
@@ -417,30 +420,102 @@
   function ai(need) {   // need：檢查視窗交代要先改的項目
     need = Array.isArray(need) ? need : null;
     if (!has(cur) || !cur.body.trim()) { say('先寫一點內文，再按 AI 校正。', true); return; } if (C.check(art(cur), null).some(function (x) { return x.id === 'pii' && !x.ok; })) { goto('pii'); return; }
-    var only = chosen(), a = art(cur), t = C.polish(a, only, kw, need), run = ++aiRun, n = h('p', { role: 'status' }, 'AI 正在看' + (only.length ? '你選的 ' + only.length + ' 段' : '整篇') + '，長文章要等一兩分鐘。'); fix = null; bar();
+    if (link.apps.length) { var w = chosen(), sl = !cur.remote && !w.length; return handoff({ kind: 'polish', doc: cur.id, slug: cur.slug, slugOk: sl, art: Object.assign(art(cur), { image: '' }), text: C.polish(art(cur), w, kw, need, { tool: true, slug: sl }), say: '請用「寫作工作台」連接器的 get_task，讀我剛交辦的文章，照裡面的要求校正，再用 send_edits 交回工作台。' }); }
+    var only = chosen(), a = art(cur), t = C.polish(a, only, kw, need, { slug: !cur.remote }), run = ++aiRun, n = h('p', { role: 'status' }, 'AI 正在看' + (only.length ? '你選的 ' + only.length + ' 段' : '整篇') + '，長文章要等一兩分鐘。'); fix = null; bar();
     aiShow('AI 校正', [n, h('div', { className: 'row' }, h('button', { type: 'button', onClick: aiClose }, '取消'))]); $('ai').showModal();
     if (aiOff) return aiPaste(a, t, only);
-    S.polish(t, function (k) { if (run === aiRun) n.textContent = 'AI 正在寫建議，已經寫了 ' + k + ' 字。'; }).then(function (r) { if (run === aiRun) aiResult(a, r.text, r.cut); }, function (x) { if (run !== aiRun) return; if (x.code === 'setup') { aiOff = true; return aiPaste(a, t, only); } aiPaste(a, t, only, AIERR[x.code] || AIERR.busy); });
+    S.polish(t, function (k) { if (run === aiRun) n.textContent = 'AI 正在寫建議，已經寫了 ' + k + ' 字。'; }).then(function (r) { if (run === aiRun) aiResult(a, C.parsePolish(r.text), r.cut); }, function (x) { if (run !== aiRun) return; if (x.code === 'setup') { aiOff = true; return aiPaste(a, t, only); } aiPaste(a, t, only, AIERR[x.code] || AIERR.busy); });
   }
   var aiOff = false, aiShow = function (title, kids) { $('aih').textContent = title; $('aib').replaceChildren.apply($('aib'), kids.filter(Boolean)); $('ai').scrollTop = 0; }, aiClose = function () { aiRun++; if ($('ai').open) $('ai').close(); };
   function aiPaste(a, t, only, err) {   // 還沒接上，或接不通：複製給 AI，再把回覆貼回來
-    var box = h('textarea', { rows: '7', 'aria-label': '貼上 AI 的回覆', placeholder: '把 AI 的回覆整段貼在這裡' }), note = h('p', { role: 'status', style: { color: 'var(--must)' } }), look = function () { if (!box.value.trim()) return box.focus(); aiResult(a, box.value, false, note); };
+    var box = h('textarea', { rows: '7', 'aria-label': '貼上 AI 的回覆', placeholder: '把 AI 的回覆整段貼在這裡' }), note = h('p', { role: 'status', style: { color: 'var(--must)' } }), look = function () { if (!box.value.trim()) return box.focus(); aiResult(a, C.parsePolish(box.value), false, note); };
     box.addEventListener('paste', function () { setTimeout(look); });
     aiShow('AI 校正' + (only.length ? '：選起來的 ' + only.length + ' 段' : ''), [err ? h('p', { style: { color: 'var(--must)' } }, err + '也可以先用下面的方法。') : null, h('ol', { className: 'heads' }, h('li', null, h('b', null, '複製給 Muse、ChatGPT 或 Claude'), h('div', { style: { margin: '6px 0' } }, h('button', { type: 'button', className: 'go', onClick: function (e) { V.copy(t, e, '複製好了，貼給 AI'); } }, only.length ? '複製這幾段' : '複製整篇'))), h('li', null, h('b', null, '把回覆貼回來'), box, note)), h('p', { className: 'sub' }, '貼上後會列出改前和改後，你勾了才會套用。'),
-      err ? null : h('details', null, h('summary', null, '接上自動校正，之後按一下就好（要另外付費）'), h('ol', { className: 'heads' }, h('li', null, '到 ', h('a', { href: 'https://platform.claude.com/settings/keys', target: '_blank', rel: 'noopener' }, 'Claude 的開發者網站'), ' 建立帳號、儲值，並設每月上限。這和 Claude 訂閱是分開算錢的。'), h('li', null, '建立一把 API 金鑰。金鑰等於密碼，不要傳給任何人，也不要貼到對話裡。'), h('li', null, '到 ', h('a', { href: 'https://dash.cloudflare.com/', target: '_blank', rel: 'noopener' }, 'Cloudflare'), ' 的 dazhen-site →「設定」→「變數和密碼」，新增 ANTHROPIC_API_KEY，類型選「密碼」，貼上後存檔，再重新部署一次。'), h('li', null, '送出去的文章，Anthropic 會保留 30 天。工作台查到電話、Email 或生辰就不會送。'))),
+      err ? null : joinBox(),
+      err ? null : h('details', null, h('summary', null, '全自動，按一下就好（要另外付費）'), h('ol', { className: 'heads' }, h('li', null, '到 ', h('a', { href: 'https://platform.claude.com/settings/keys', target: '_blank', rel: 'noopener' }, 'Claude 的開發者網站'), ' 建立帳號、儲值，並設每月上限。這和 Claude 訂閱是分開算錢的。'), h('li', null, '建立一把 API 金鑰。金鑰等於密碼，不要傳給任何人，也不要貼到對話裡。'), h('li', null, '到 ', h('a', { href: 'https://dash.cloudflare.com/', target: '_blank', rel: 'noopener' }, 'Cloudflare'), ' 的 dazhen-site →「設定」→「變數和密碼」，新增 ANTHROPIC_API_KEY，類型選「密碼」，貼上後存檔，再重新部署一次。'), h('li', null, '送出去的文章，Anthropic 會保留 30 天。工作台查到電話、Email 或生辰就不會送。'))),
       h('div', { className: 'row' }, h('button', { type: 'button', onClick: look }, '看改了什麼'), h('button', { type: 'button', onClick: aiClose }, '關閉'))]);
   }
-  function aiResult(a, text, short, note) {
-    var got = C.parsePolish(text), r = C.matchPolish(a, got), NAME = { title: '標題', description: '摘要' }; if (!r.items.length && !r.tips.length) { if (note) { note.textContent = r.skip ? 'AI 動到了連結或段落格式，這次不能用。請再請它改一次。' : '讀不懂這段回覆。請把 AI 的回覆整段複製，包含 [3] 這種編號。'; return; } var odd = !got.items.length && !/[\[［]\s*建議/.test(text); return aiShow(odd ? '這次沒有成功' : '不用改', [h('p', null, odd ? 'AI 的回覆格式不對，沒有動到你的文章。請再按一次。' : r.skip ? '有 ' + r.skip + ' 處動到了連結或段落格式，沒有採用。其他的不用改。' : 'AI 看過了，沒有要改的地方。'), h('div', { className: 'row' }, h('button', { type: 'button', className: 'go', onClick: aiClose }, '關閉'))]); }
+  function aiResult(a, got, short, note, done) {
+    var end = function () { if (done) done(); aiClose(); }, r = C.matchPolish(a, got, !cur.remote), NAME = { title: '標題', description: '摘要', slug: '網址代稱' }; r.items = r.items.filter(function (x) { return x.k !== 'slug' || !bySlug(x.text); }); if (!r.items.length && !r.tips.length) { if (note) { note.textContent = r.skip ? 'AI 動到了連結或段落格式，這次不能用。請再請它改一次。' : '讀不懂這段回覆。請把 AI 的回覆整段複製，包含 [3] 這種編號。'; return; } var odd = !got.items.length && !got.ok; return aiShow(odd ? '這次沒有成功' : '不用改', [h('p', null, odd ? 'AI 的回覆格式不對，沒有動到你的文章。請再按一次。' : r.skip ? '有 ' + r.skip + ' 處動到了連結或段落格式，沒有採用。其他的不用改。' : 'AI 看過了，沒有要改的地方。'), h('div', { className: 'row' }, h('button', { type: 'button', className: 'go', onClick: end }, '關閉'))]); }
     var on = r.items.map(function () { return true; }), go = h('button', { type: 'button', className: 'go' }), lab = function () { var n = on.filter(Boolean).length; go.textContent = n ? '套用勾選的 ' + n + ' 處' : '沒有勾選'; go.disabled = !n; }; lab();
     go.addEventListener('click', function () {
-      var d = cur, x = C.applyPolish(art(d), r.items.filter(function (y, i) { return on[i]; })); aiClose(); write(d, { title: x.title, description: x.description, body: x.body });
+      var d = cur, x = C.applyPolish(art(d), r.items.filter(function (y, i) { return on[i]; })); end(); write(d, Object.assign({ title: x.title, description: x.description, body: x.body }, x.slug !== d.slug && !d.remote ? { slug: x.slug, autoSlug: false } : {}));
       say([h('span', null, '套用了 ' + x.done + ' 處' + (x.miss ? '，有 ' + x.miss + ' 處你後來改過，沒有動。' : '。')), ' ', h('button', { type: 'button', onClick: back }, '復原')]);
     });
     aiShow(r.items.length ? 'AI 建議改 ' + r.items.length + ' 處' : 'AI 的建議', [r.items.length ? h('p', null, '劃掉的是原本的，有底色的是新的。不要的就取消勾選。') : null, short ? h('p', { style: { color: 'var(--must)' } }, '文章太長，AI 沒有看完。下面是看完的部分，後面的請選起來再按一次。') : null,
       r.items.length ? h('ul', { className: 'edits' }, r.items.map(function (x, i) { var c = h('input', { type: 'checkbox', checked: true }); c.checked = true; c.addEventListener('change', function () { on[i] = c.checked; lab(); }); return h('li', null, h('label', { className: 'ck' }, c, h('span', null, h('b', null, NAME[x.k] || '第 ' + x.k + ' 段'), x.why ? h('span', { className: 'sub' }, '　' + x.why) : null)), x.num ? h('p', { className: 'sub' }, h('span', { className: 'wd-tag should' }, '多了數字 ' + x.num), ' 請確認是對的。') : null, h('div', { className: 'diff' }, C.diff(x.old, x.text).map(function (y) { return y[0] ? h(y[0] < 0 ? 'del' : 'ins', null, y[1]) : h('span', null, y[1]); }))); })) : null,
       r.skip ? h('p', { className: 'sub' }, '另外有 ' + r.skip + ' 處動到了連結或段落格式，沒有採用。') : null, r.tips.length ? h('div', { className: 'note' }, h('b', null, '要你自己補的'), h('ul', { className: 'how' }, r.tips.map(function (x) { return h('li', null, x); }))) : null,
-      h('div', { className: 'row foot2' }, r.items.length ? go : null, h('button', { type: 'button', onClick: aiClose }, r.items.length ? '都不要' : '關閉'))]);
+      h('div', { className: 'row foot2' }, r.items.length ? go : null, h('button', { type: 'button', onClick: end }, r.items.length ? '都不要' : '關閉'))]);
+  }
+
+  /* ── 交給 Claude 或 Muse 的對話 ── 送出後在這裡等，AI 交回來就自動出現。文章放在自己的網站一天，過期就清掉 */
+  var link = { state: '', apps: [] }, waiting1 = false, tick, HOME = { Claude: 'https://claude.ai/new', Muse: 'https://muse.ai/' }, MCP = 'https://starrygoat.com/api/cms/mcp', OKCHAT = /^https:\/\/([\w-]+\.)*(claude\.ai|muse\.ai|meta\.ai)\//;
+  function loadLink() { if (link.demo) return Promise.resolve(); return S.link({ do: 'status' }).then(function (d) { link = { state: d.apps ? 'ok' : d.error || 'net', apps: d.apps || [] }; lead(); }); }
+  function joinBox() {   // 還沒接上：怎麼接
+    if (link.state === 'setup') return /\.pages\.dev$|^127\.|^localhost$/.test(location.hostname) ? h('div', { className: 'note' }, h('b', null, '接上 Claude 之後，不用再複製整篇'), h('p', null, '這是預覽，還沒真的接上。可以先看用起來的樣子。'), h('button', { type: 'button', onClick: function () { link = { state: 'ok', apps: ['Claude'], demo: true }; lead(); ai(); } }, '看接上後的樣子（示範）')) : null;
+    if (link.state !== 'ok') return null; var cp = function () { return h('button', { type: 'button', onClick: function (e) { V.copy(MCP, e, '網址複製好了'); } }, '複製網址'); }, A1 = function (u, t) { return h('a', { href: u, target: '_blank', rel: 'noopener' }, t); };
+    return h('details', { open: true }, h('summary', null, '接上 Claude 或 Muse，之後不用複製整篇（用你原本的方案，不另外收費）'), h('ol', { className: 'heads' }, h('li', null, h('b', null, 'Claude'), '：打開 ', A1('https://claude.ai/customize/connectors', 'Claude 的連接器'), '，按「新增」→「新增自訂連接器」，貼上網址 ', cp(), '，名稱填「寫作工作台」，再按「連接」。'), h('li', null, h('b', null, 'Muse'), '：在 Muse 的對話裡說「幫我建立自訂連接器」，貼上同一個網址，方式選 Streamable HTTP 和 OAuth。這是照別人的教學寫的，還沒實際試過。'), h('li', null, '會跳出說明頁，按「同意」，用 GitHub 登入，再回到這裡。')), h('button', { type: 'button', onClick: function (e) { var b = e.currentTarget; b.disabled = true; loadLink().then(function () { b.disabled = false; if (link.apps.length) ai(); else b.textContent = '還沒接上，再看一次'; }); } }, '接好了，看一下'));
+  }
+  function handoff(o) {   // o：kind（polish 校正、write 寫）、text、say（要貼給 AI 的那句）、doc、art、part、whole
+    var run = ++aiRun; aiShow('交給 ' + link.apps.join(' 或 '), [h('p', { role: 'status' }, '準備中…')]); if (!$('ai').open) $('ai').showModal();
+    (link.demo ? Promise.resolve({ id: 'demo' }) : S.link({ do: 'send', kind: o.kind, text: o.text })).then(function (r) {
+      if (run !== aiRun) return; if (!r.id) { if (r.error === 'login') { aiClose(); return login(function () { handoff(o); }); } return o.kind === 'polish' ? aiPaste(o.art, o.text0 || C.polish(o.art, [], kw, null, { slug: o.slugOk }), [], AIERR[r.error] || AIERR.busy) : aiShow('沒有送出去', [h('p', null, AIERR[r.error] || AIERR.busy), h('div', { className: 'row' }, h('button', { type: 'button', onClick: aiClose }, '關閉'))]); }
+      DB.job = { id: r.id, kind: o.kind, doc: o.doc, slug: o.slug, art: o.art, part: o.part, whole: o.whole, say: o.say, at: Date.now() }; persist(); waitView(); watch();
+    });
+  }
+  function waitView() {
+    var j = DB.job, many = link.apps.length > 1; DB.chat = DB.chat || {}; waiting1 = true;
+    aiShow('交給 ' + link.apps.join(' 或 '), [link.demo ? h('p', null, h('span', { className: 'wd-tag should demo' }, '示範，沒有真的送出去')) : null, h('ol', { className: 'heads' }, h('li', null, h('b', null, '按這顆：複製一句話，並打開對話'), h('div', { className: 'row', style: { margin: '6px 0' } }, link.apps.map(function (n) { return h('button', { type: 'button', className: 'go', onClick: function (e) { V.copy(j.say, e, '複製好了'); if (link.demo) { j.go = Date.now(); return; } window.open(DB.chat[n] || HOME[n], '_blank', 'noopener'); } }, '打開 ' + n); }))), h('li', null, h('b', null, '在對話裡貼上，送出')), h('li', null, h('b', null, '回到這一頁，結果會自己出現'))),
+      h('p', { role: 'status', id: 'linkst', className: 'note' }, '等 ' + link.apps.join(' 或 ') + ' 來拿文章。這個視窗可以先關掉。'),
+      h('details', null, h('summary', null, '固定用同一個對話、中斷連接'), link.apps.map(function (n) { var i = h('input', { type: 'url', 'aria-label': n + ' 對話的網址', placeholder: '貼上那個 ' + n + ' 對話的網址' }), m = h('p', { className: 'sub', role: 'status' }, '填了之後，「打開 ' + n + '」每次都會到同一個對話。'); i.value = DB.chat[n] || ''; i.addEventListener('change', function () { var v = i.value.trim(); if (v && !OKCHAT.test(v)) { m.textContent = '這不像 ' + n + ' 的網址，沒有存。'; return; } DB.chat[n] = v; persist(); m.textContent = v ? '記住了。' : '清掉了，會打開新的對話。'; }); return h('div', null, i, m); }), h('button', { type: 'button', onClick: function () { if (link.demo) { link = { state: 'setup', apps: [] }; DB.job = null; persist(); lead(); return aiClose(); } if (!confirm('要中斷連接嗎？之後 ' + link.apps.join('、') + ' 就讀不到，要用得重新接。')) return; S.link({ do: 'off' }).then(function (d) { if (d.error) return say(AIERR[d.error] || AIERR.busy, true); link.apps = []; DB.job = null; persist(); lead(); aiClose(); say('已經中斷連接。'); }); } }, link.demo ? '關掉示範' : '中斷連接')),
+      h('div', { className: 'row' }, j.kind === 'polish' ? h('button', { type: 'button', onClick: function () { var a = j.art; DB.job = null; persist(); aiPaste(a, C.polish(a, [], kw, null, { slug: j.slugOk !== false && !cur.remote }), []); } }, '改用複製貼上') : null, h('button', { type: 'button', onClick: aiClose }, '先關掉，等一下看'))]);
+  }
+  function watch() {
+    clearTimeout(tick); var j = DB.job; if (!j || j.reply) return aiLab(); if (Date.now() - j.at > 864e5) { DB.job = null; persist(); return; } if (document.hidden) return;   // 回到這一頁時會再看
+    (link.demo || j.id === 'demo' ? Promise.resolve(demoReply(j)) : S.link({ do: 'look', id: j.id })).then(function (d) {
+      if (DB.job !== j) return; if (d.gone) { DB.job = null; persist(); if ($('linkst')) $('linkst').textContent = '這次交辦過期了，請再按一次。'; return; }
+      if (d.reply) { j.reply = d.reply; j.by = d.by; persist(); aiLab(); if ($('ai').open && waiting1) return showReply(); return say([h('span', null, (d.by || 'AI') + ' 交回來了。'), ' ', h('button', { type: 'button', className: 'go', onClick: showReply }, '看結果')]); }
+      if (d.seen && $('linkst')) $('linkst').textContent = (d.by || 'AI') + ' 讀到文章了，正在處理。';
+      tick = setTimeout(watch, Date.now() - j.at < 9e5 ? 4000 : 20000);
+    });
+  }
+  function aiLab() { $('ai1').textContent = $('ai2').textContent = DB.job && DB.job.reply ? '看 AI 的結果' : 'AI 校正'; }
+  function showReply() {
+    var j = DB.job, done = function () { DB.job = null; persist(); aiLab(); }; if (!j || !j.reply) return;
+    if (j.whole) { done(); aiClose(); return bring(j.reply.markdown); }
+    var go = function () {
+      if (!has(cur) || (cur.id !== j.doc && cur.slug !== j.slug)) { done(); aiClose(); return say('找不到當時那一篇，可能已經刪掉了。', true); } if (!$('ai').open) $('ai').showModal(); waiting1 = false;
+      if (j.kind === 'polish') return aiResult(j.art, { items: j.reply.items || [], tips: j.reply.tips || [], ok: true }, false, null, done);
+      var P = C.parts(cur.body), p = P[j.part], md = j.reply.markdown; if (!p) { done(); aiClose(); return say('文章的段落改過了，這段放不回去。', true); }
+      aiShow('整理好的這一段：' + (p.h || '開頭'), [h('div', { className: 'got' }, html(md)), /【/.test(md) ? h('p', { className: 'sub' }, '【】是要你自己補的地方，放進去以後再改就好。') : null, h('div', { className: 'row foot2' }, h('button', { type: 'button', className: 'go', onClick: function () { done(); aiClose(); placed(j.part, md); } }, '放進文章，下一段'), h('button', { type: 'button', onClick: function () { done(); aiClose(); } }, '不要，重來'))]);
+    };
+    if (cur.id === j.doc) return go(); var d = DB.docs[j.doc]; if (d) { open(d); return go(); } var b = bySlug(j.slug); if (b) return Promise.resolve(openLive(b)).then(go); go();
+  }
+  function demoReply(j) {   // 預覽網址用的示範，沒有送到任何地方
+    if (!j.go) return {}; if (Date.now() - j.go < 5000) return { seen: true, by: 'Claude' };
+    if (j.kind === 'write') return { by: 'Claude', reply: { markdown: j.whole ? '# ' + j.art.title + '\n\n（示範）這裡會是 AI 寫好的初稿。\n\n## 先看哪裡\n\n（示範）每個大標題底下都會有內容，缺的地方留【大正補：你在諮詢裡看到的情況】。' : '（示範）這裡會是照你講的話整理好的一段。\n\n你沒講到、但這段需要的，會寫成【大正補：你在諮詢裡看到的情況】，不會幫你編。' } };
+    var B = C.blocks(j.art.body), n = -1; B.some(function (b, i) { n = i; return !/^(#|- |!|>|\d+\.|【)/.test(b) && !/\]\(|【/.test(b); }); var s = X.summary(Object.assign({}, j.art, { description: '' }));
+    return { by: 'Claude', reply: { items: [s ? { k: 'description', text: s, why: '直接回答標題' } : null, j.slug && /^post-/.test(j.slug) ? { k: 'slug', text: 'demo-topic', why: '看得出這篇在講什麼' } : null, n >= 0 ? { k: n + 1, text: B[n] + '（示範：這裡會是改好的句子。）', why: '示範' } : null].filter(Boolean), tips: ['（示範）可以補一個你在諮詢裡看到的情況。'] } };
+  }
+
+  /* ── 一步一步帶你寫 ── 一次一段：先回答兩個問題，AI 整理，你看過再放進去 */
+  function lead() {
+    var box = $('lead'), L = cur && cur.lead, on = !!L && !rawMode; box.hidden = !on; $('leadon').setAttribute('aria-pressed', String(on)); if (!on) { box.replaceChildren(); return; }
+    var P = C.parts(cur.body), i = L.i = Math.max(0, Math.min(L.i || 0, P.length - 1)), p = P[i], me = cur, left = P.filter(function (x) { return !x.done; }).length; L.n = L.n || {};
+    var go = function (n) { L.i = n; persist(); lead(); box.scrollIntoView({ block: 'nearest' }); }, note = h('textarea', { rows: '4', id: 'leadnote', placeholder: '想到什麼打什麼，講得亂沒關係。手機可以按鍵盤上的麥克風用講的。' }), msg = h('p', { role: 'status', style: { color: 'var(--must)' } }), back1 = h('textarea', { rows: '4', 'aria-label': '貼上 AI 整理好的這一段', placeholder: '把 AI 整理好的這一段貼在這裡' }); note.value = L.n[p.h] || '';
+    note.addEventListener('input', function () { L.n[p.h] = note.value; msg.textContent = ''; persist(); });
+    var ask = function () { var t = note.value.trim(); if (!t) { msg.textContent = '先寫幾句你想講的，AI 才不會亂編。'; note.focus(); return ''; } if (C.check({ title: 'x', body: t }, null).some(function (x) { return x.id === 'pii' && !x.ok; })) { msg.textContent = '這裡面有電話、Email 或生辰，先拿掉再送。'; note.focus(); return ''; } return t; };
+    var linked = link.apps.length, send = linked ? h('button', { type: 'button', className: 'go', onClick: function () { var t = ask(); if (t) handoff({ kind: 'write', doc: me.id, slug: me.slug, part: i, art: { title: me.title }, text: C.partAsk(art(me), i, t, true), say: '請用「寫作工作台」連接器的 get_task，讀我剛交辦的這一段，照裡面的要求整理，再用 send_draft 交回工作台。' }); } }, '交給 ' + link.apps.join(' 或 ') + ' 整理') : h('button', { type: 'button', className: 'go', onClick: function (e) { var t = ask(); if (t) V.copy(C.partAsk(art(me), i, t), e, '複製好了，去貼給 AI'); } }, '複製，貼給 Muse 或 Claude');
+    box.replaceChildren.apply(box, [h('div', { className: 'lh' }, h('b', null, '帶你寫：第 ' + (i + 1) + ' 段，共 ' + P.length + ' 段'), h('button', { type: 'button', onClick: function () { delete me.lead; persist(); lead(); } }, '收起來')),
+      h('div', { className: 'steps' }, P.map(function (x, n) { return h('button', { type: 'button', className: x.done ? 'ok' : '', 'aria-current': String(n === i), 'aria-label': '第 ' + (n + 1) + ' 段：' + (x.h || '開頭') + (x.done ? '，寫好了' : ''), onClick: function () { go(n); } }, x.done ? '✓' : String(n + 1)); })),
+      left ? null : h('div', { className: 'note' }, h('b', null, '每一段都有內容了'), h('p', null, '接著按「送出前檢查」，摘要、網址和每一條規範會一起看。'), h('button', { type: 'button', className: 'go', onClick: review }, '送出前檢查')),
+      h('h2', null, p.h || '開頭'), p.done ? h('p', { className: 'sub' }, '這段已經有內容。再整理一次會換掉它，換掉後可以復原。') : null,
+      h('ol', { className: 'heads' }, h('li', null, h('label', { htmlFor: 'leadnote' }, h('b', null, '先回答這兩個問題')), h('ul', { className: 'how' }, C.questions(p).map(function (q) { return h('li', null, q); })), note, msg), h('li', null, h('b', null, '請 AI 整理成一段'), h('div', { style: { margin: '6px 0' } }, send), linked ? h('p', { className: 'sub' }, '整理好會自己回到這裡，你看過再放進文章。') : null), linked ? null : h('li', null, h('b', null, '貼回來'), back1, h('div', { style: { margin: '6px 0' } }, h('button', { type: 'button', onClick: function () { if (!back1.value.trim()) return back1.focus(); placed(i, back1.value); } }, '放進文章，下一段')))),
+      h('div', { className: 'row' }, i ? h('button', { type: 'button', onClick: function () { go(i - 1); } }, '上一段') : null, i < P.length - 1 ? h('button', { type: 'button', onClick: function () { go(i + 1); } }, '先跳過') : null, h('button', { type: 'button', onClick: function () { var H = bodyEl.querySelectorAll('h2'), el = i ? H[i - 1] : bodyEl; if (el) el.scrollIntoView({ block: i ? 'start' : 'center' }); bodyEl.focus(); } }, '這段我自己寫'))].filter(Boolean));
+  }
+  function placed(i, md) {   // 放進文章，跳到下一個還沒寫的段落
+    var d = cur, b = C.putPart(d.body, i, md), P = C.parts(b), n = i; for (var k = 1; k <= P.length; k++) if (!P[(i + k) % P.length].done) { n = (i + k) % P.length; break; } if (d.lead) d.lead.i = n === i ? Math.min(i + 1, P.length - 1) : n; write(d, { body: b });
+    say([h('span', null, '放進「' + (P[i].h || '開頭') + '」了。' + (/【/.test(P[i].md) ? '【】的地方要你自己補。' : '')), ' ', h('button', { type: 'button', onClick: back }, '復原')]);
   }
   function back() { if (!undo || cur.id !== undo.id) return; if (snap(cur) !== undo.now && !confirm('調整之後你又改過內容，復原會一起拿掉。要復原嗎？')) return; var u = undo; Object.assign(cur, JSON.parse(u.was)); cur.dirty = true; cur.at = Date.now(); open(cur); undo = u.prev; say('復原了。'); }
 
@@ -483,9 +558,9 @@
     if (!String(q || k || '').trim()) return; open(blank()); plan = P.plan(q || k, k, today()); plan.pick = 0; if (q && k && C.norm(q) !== C.norm(plan.query === q ? plan.titles[0] : '') && Array.from(q).length >= 8 && !/怎麼看$|是什麼$/.test(q)) plan.titles.unshift(q); var hb = (C.hot(plan.keyword, kw) || {}).better; if (hb) { var yr = (plan.keyword.match(/^20\d\d/) || [])[0], rest = plan.keyword.replace(/^20\d\d\s*/, ''); plan.best = hb.title && C.norm(hb.to) === C.norm(plan.keyword) ? hb.title : yr ? hb.w + '：' + rest + '先看哪裡' : ''; if (plan.best) plan.titles = [plan.best].concat(plan.titles.filter(function (t) { return t !== plan.best; }).slice(0, 3)); } plan.sug = null; draw(); document.querySelector('main').scrollTop = 0; document.body.classList.remove('left', 'right'); dock();
     var me = plan; V.ask(plan.keyword.replace(/20\d\d\s*/, '')).catch(function () { return []; }).then(function (ws) { me.sug = P.useful(ws, me.keyword); if (plan === me) start(); });
   }
-  function useDoc(self) {
+  function useDoc(self, led) {
     var d = blank(), p = plan; d.title = p.titles[p.pick]; d.keyword = p.keyword; d.plan = { heads: p.sections.map(function (s) { return s.h; }), sug: p.sug || [], notes: p.ai }; d.at = Date.now();
-    if (self) { d.skel = Doc.toMd(html(P.skeleton(p))); d.body = d.skel; d.faq = p.faq.map(function (q) { return { q: q, a: '' }; }); } open(d); return d;
+    if (self) { d.skel = Doc.toMd(html(P.skeleton(p))); d.body = d.skel; d.faq = p.faq.map(function (q) { return { q: q, a: '' }; }); if (led) d.lead = { i: 0, n: {} }; } open(d); return d;
   }
   function planView() {
     var p = plan, ix = all(), ov = ix ? C.overlap({ title: p.titles[p.pick], seo: { keyword: p.keyword } }, ix).filter(function (o) { return o.level !== 'low'; }).slice(0, 2) : []
@@ -498,7 +573,7 @@
       h('h2', null, '內文照這個順序'), h('ol', { className: 'heads' }, p.sections.map(function (s) { return h('li', null, h('b', null, s.h), h('span', { className: 'sub' }, s.n)); })),
       p.notes.length ? h('div', null, p.notes.map(function (n) { return h('p', { className: 'sub' }, n); })) : null,
       h('h2', null, '大家也會搜'), p.sug === null ? h('p', { className: 'sub' }, '查詢中…') : p.sug.length ? h('p', null, p.sug.join('、'), h('span', { className: 'sub' }, '。挑兩三個，寫成小標題或常見問題。')) : h('p', { className: 'sub' }, 'Google 沒有給建議。'),
-      h('div', { className: 'row foot' }, h('button', { type: 'button', className: 'go', onClick: function () { useDoc(true); say('架構放好了，把【】的地方換成你的內容。'); } }, '放進稿紙，我自己寫'), h('button', { type: 'button', onClick: function () { var d = blank(); d.title = p.titles[p.pick]; d.keyword = p.keyword; var t = C.brief(art(d), ix && live(), { heads: p.sections.map(function (s) { return s.h; }), sug: p.sug || [], notes: p.ai }, kw), go = function () { useDoc(false); say('提示詞複製好了，貼給 Muse。它寫好後，把整篇貼在上面的稿紙，就會自動檢查。'); }; navigator.clipboard.writeText(t).then(go, function () { window.prompt('請手動複製', t); go(); }); } }, '複製提示詞，給 Muse 寫'))];
+      h('div', { className: 'row foot' }, h('button', { type: 'button', className: 'go', onClick: function () { useDoc(true, true); say('架構放好了，從開頭開始，一次寫一段。'); } }, '一步一步帶我寫'), h('button', { type: 'button', onClick: function () { useDoc(true); say('架構放好了，把【】的地方換成你的內容。'); } }, '放進稿紙，我自己寫'), h('button', { type: 'button', onClick: function () { var d = blank(); d.title = p.titles[p.pick]; d.keyword = p.keyword; var t = C.brief(art(d), ix && live(), { heads: p.sections.map(function (s) { return s.h; }), sug: p.sug || [], notes: p.ai }, kw); if (link.apps.length) { return handoff({ kind: 'write', whole: true, art: { title: d.title }, text: t.replace('最後請用 Markdown 給我：', '最後用 send_draft 交回，markdown 裡要有：'), say: '請用「寫作工作台」連接器的 get_task，讀我剛交辦的題目，照裡面的要求寫初稿，再用 send_draft 交回工作台。' }); } var go = function () { useDoc(false); say('提示詞複製好了，貼給 Muse。它寫好後，把整篇貼在上面的稿紙，就會自動檢查。'); }; navigator.clipboard.writeText(t).then(go, function () { window.prompt('請手動複製', t); go(); }); } }, link.apps.length ? '交給 ' + link.apps.join(' 或 ') + ' 寫初稿' : '複製提示詞，給 Muse 寫'))];
   }
   function hotBox() {
     var se = C.season(today()); return se.length ? [h('h2', null, '快到的日子'), h('ul', null, se.map(function (d) { return h('li', { className: 'r' }, h('div', null, h('b', null, d.name), '，還有 ' + d.days + ' 天', h('div', { className: 'sub' }, '適合寫：' + d.about + '。最好提早幾週上線，Google 才來得及找到。'))); }))] : [];
@@ -617,12 +692,14 @@
   $('q').addEventListener('input', function () { clearTimeout(this._t); this._t = setTimeout(find, 200); }); $('q').addEventListener('focus', find); $('find').addEventListener('submit', function (e) { e.preventDefault(); find(); });
   document.addEventListener('pointerdown', function (e) { if (!$('find').contains(e.target)) $('found').hidden = true; if (window.innerWidth <= 1180 && e.target.closest('main')) { document.body.classList.remove('left', 'right'); dock(); } });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { $('found').hidden = true; document.body.classList.remove('left', 'right'); dock(); } if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); store(); } });
-  $('upd').addEventListener('change', function () { cur.upd = this.checked; changed(); }); $('chk').addEventListener('click', review); $('chk2').addEventListener('click', review); $('ai').addEventListener('close', function () { aiRun++; }); $('resx').addEventListener('click', function () { $('res').close(); }); $('ressave').addEventListener('click', function () { $('res').close(); if (this.dataset.do === 'pub') publish(); else store(); });
+  $('upd').addEventListener('change', function () { cur.upd = this.checked; changed(); }); $('chk').addEventListener('click', review); $('chk2').addEventListener('click', review); $('ai').addEventListener('close', function () { aiRun++; waiting1 = false; }); $('resx').addEventListener('click', function () { $('res').close(); }); $('ressave').addEventListener('click', function () { $('res').close(); if (this.dataset.do === 'pub') publish(); else store(); });
+  $('leadon').addEventListener('click', function () { if (cur.lead) delete cur.lead; else cur.lead = { i: 0, n: {} }; persist(); lead(); if (cur.lead) $('lead').scrollIntoView({ block: 'start' }); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) return; if (link.state === 'ok' && !link.apps.length) loadLink(); watch(); });   // 從 AI 那邊回來，馬上看好了沒
   $('tipon').addEventListener('click', function () { DB.notips = !DB.notips; tips(); persist(); });
   $('howx').addEventListener('click', function () { $('how').close(); }); $('how').addEventListener('close', function () { $('vid').pause(); });
   $('signin').addEventListener('click', function () { signIn(); });
   if (window.parent !== window) { $('back').hidden = false; $('back').addEventListener('click', function () { window.parent.postMessage('dz-office-back', location.origin); }); }   // 包在工作後台（/office/）裡時，按這顆回去
-  $('ai1').addEventListener('click', ai); $('ai2').addEventListener('click', ai); $('ai1').addEventListener('mousedown', function (e) { e.preventDefault(); });   // 不要弄掉選起來的字
+  ['ai1', 'ai2'].forEach(function (i) { $(i).addEventListener('click', function () { if (DB.job && DB.job.reply) showReply(); else ai(); }); }); $('ai1').addEventListener('mousedown', function (e) { e.preventDefault(); });   // 不要弄掉選起來的字
   [].forEach.call(document.querySelectorAll('.dock [data-side]'), function (b) { b.addEventListener('click', function () { var s = b.dataset.side, on = document.body.classList.contains(s); document.body.classList.remove('left', 'right'); if (!on) document.body.classList.add(s); dock(); }); });
   window.addEventListener('storage', function (e) { if (e.key === KEY && e.newValue) say('你在另一個分頁也開著工作台，請只用一個，免得互相蓋掉。', true); });
 
@@ -633,7 +710,7 @@
   Promise.all([V.load().catch(function () { return null; }), V.loadKw()]).then(function (r) {
     index = r[0]; kw = r[1]; if (index) Object.keys(C.TOPIC).forEach(function (t) { subs.appendChild(h('optgroup', { label: C.TOPIC[t] }, index.subtopics.filter(function (s) { return s.topic === t; }).map(function (s) { return h('option', { value: s.slug }, s.title); }))); });
     if (index && DB.series && flat(DB.series) === flat(index.series)) { DB.series = null; DB.seriesRemote = null; }   // 已經發布了
-    open(cur); loadGsc();
+    open(cur); loadGsc(); aiLab(); loadLink().then(watch);
     return firstDrafts();
   });
 })();

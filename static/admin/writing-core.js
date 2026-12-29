@@ -377,7 +377,7 @@
   }
 
   /* ── 自動填網址代稱和分類 ── 只是先填好，都可以改 */
-  var EN = { 夫妻宮: 'spouse-palace', 官祿宮: 'career-palace', 事業宮: 'career-palace', 父母宮: 'parents-palace', 兄弟宮: 'siblings-palace', 子女宮: 'children-palace', 疾厄宮: 'health-palace', 交友宮: 'friends-palace', 僕役宮: 'friends-palace', 遷移宮: 'travel-palace', 福德宮: 'fortune-palace', 田宅宮: 'property-palace', 財帛宮: 'wealth-palace', 命宮: 'life-palace', 身宮: 'body-palace', 十二宮: 'twelve-palaces', 空宮: 'empty-palace', 四化: 'four-transformations', 化忌: 'hua-ji', 化祿: 'hua-lu', 化權: 'hua-quan', 化科: 'hua-ke', 大限: 'decade-luck', 流年: 'annual-luck', 正緣: 'right-partner', 桃花: 'romance', 復合: 'reconciliation', 分手: 'breakup', 離婚: 'divorce', 結婚: 'marriage', 婚姻: 'marriage', 感情: 'relationship', 界線: 'boundaries', 父母: 'parents', 兄弟姊妹: 'siblings', 手足: 'siblings', 孩子: 'children', 轉職: 'career-change', 創業: 'starting-business', 工作: 'work', 財運: 'wealth', 八字: 'bazi', 算命: 'fortune-telling', 出生時間: 'birth-time', 時辰: 'birth-time', 準嗎: 'accuracy', 命盤: 'birth-chart', 紫微斗數: 'ziwei' };
+  var EN = { 夫妻宮: 'spouse-palace', 官祿宮: 'career-palace', 事業宮: 'career-palace', 父母宮: 'parents-palace', 兄弟宮: 'siblings-palace', 子女宮: 'children-palace', 疾厄宮: 'health-palace', 交友宮: 'friends-palace', 僕役宮: 'friends-palace', 遷移宮: 'travel-palace', 福德宮: 'fortune-palace', 田宅宮: 'property-palace', 財帛宮: 'wealth-palace', 命宮: 'life-palace', 身宮: 'body-palace', 十二宮: 'twelve-palaces', 空宮: 'empty-palace', 四化: 'four-transformations', 化忌: 'hua-ji', 化祿: 'hua-lu', 化權: 'hua-quan', 化科: 'hua-ke', 大限: 'decade-luck', 流年: 'annual-luck', 正緣: 'right-partner', 桃花: 'romance', 復合: 'reconciliation', 分手: 'breakup', 離婚: 'divorce', 結婚: 'marriage', 婚姻: 'marriage', 感情: 'relationship', 界線: 'boundaries', 父母: 'parents', 兄弟姊妹: 'siblings', 手足: 'siblings', 孩子: 'children', 轉職: 'career-change', 創業: 'starting-business', 工作: 'work', 財運: 'wealth', 八字: 'bazi', 算命: 'fortune-telling', 出生時間: 'birth-time', 時辰: 'birth-time', 準嗎: 'accuracy', 命盤: 'birth-chart', 紫微斗數: 'ziwei', 紫微星: 'ziwei-star', 天機: 'tianji', 太陽: 'taiyang', 武曲: 'wuqu', 天同: 'tiantong', 廉貞: 'lianzhen', 天府: 'tianfu', 太陰: 'taiyin', 貪狼: 'tanlang', 巨門: 'jumen', 天相: 'tianxiang', 天梁: 'tianliang', 七殺: 'qisha', 破軍: 'pojun', 主星: 'main-stars', 六吉星: 'lucky-stars', 六煞星: 'harsh-stars', 吉星: 'lucky-stars', 煞星: 'harsh-stars', 流月: 'monthly-luck', 運勢: 'luck', 感情運: 'love-luck', 財庫: 'wealth', 存錢: 'saving-money', 職場: 'workplace', 人際: 'relationships', 個性: 'personality', 自我: 'self', 曖昧: 'dating', 單身: 'single', 同居: 'living-together', 教養: 'parenting', 原生家庭: 'family-of-origin', 合盤: 'compatibility', 占卜: 'divination', 諮詢: 'consultation' };
   function suggestSlug(input, index, today) {
     var a = normalize(input), t = a.keyword + ' ' + a.title, y = (t.match(/20\d\d/) || [])[0], used = [], base;
     Object.keys(EN).sort(function (x, z) { return z.length - x.length; }).forEach(function (k) { if (t.indexOf(k) >= 0) { t = t.split(k).join(' '); if (used.indexOf(EN[k]) < 0) used.push(EN[k]); } });
@@ -425,35 +425,37 @@
   var MISS = { unique: '貼文裡沒有的話，寫【大正補：你在諮詢裡看到的情況】。', next: '貼文裡沒有的話，寫【大正補：讀者看完可以先做什麼】。' };
   /* ── AI 校正 ── 一次做兩件事：逐段改寫法、看 7 條規則有沒有做到。AI 只回要改的段落，套不套用由大正決定 */
   var blocks = function (body) { return String(body || '').replace(/\r\n?/g, '\n').split(/\n[ \t]*\n+/).map(function (b) { return b.replace(/^\n+|\s+$/g, ''); }).filter(Boolean); };
-  function polish(input, only, kw, need) {   // only：只改哪幾段（從 1 開始）；沒給就整篇。need：檢查出來還不符合的，請 AI 先改好
-    var a = normalize(input), B = blocks(a.body), pe = peers(a.keyword, kw);
+  function polish(input, only, kw, need, opt) {   // only：只改哪幾段（從 1 開始）；沒給就整篇。need：檢查出來還不符合的，請 AI 先改好。opt.tool：用連接交回；opt.slug：網址代稱還能改
+    opt = opt || {}; var part = only && only.length, a = normalize(input), B = blocks(a.body), pe = peers(a.keyword, kw);
     return ['你是繁體中文編輯，幫我校正一篇紫微斗數的部落格文章。讀者大多第一次接觸命理。', '', '怎麼改：',
       '- 錯字、標點、不通順的句子、太長或重複的句子、放在哪篇都成立的空話，直接改成更好讀的寫法。', '- 保留我的語氣。自稱「我」，稱呼讀者「你」。改得更白話，不要更正式，也不要加感嘆或客套話。',
       '- 意思不能變。不要新增案例、經驗、數字、出處或命理說法，也不要刪掉我的觀點。', '- 「注定」「一定會」這類說太滿的話，改得和緩一點。不用「財庫」，不寫開運改運。',
       '- 連結、網址、圖片、開頭的 # 和 -、** 粗體、【】裡的字，原樣留著。', '- 標題改了要保留主要關鍵字，32 字以內。摘要 80～120 字，第一句回答標題。', '- 已經寫得好的不要動，也不要列出來。']
+      .concat(!part && !a.description ? ['- 摘要還沒寫，請照上面的規則幫我寫一段，只用文章裡有的內容。'] : [], !part && opt.slug ? ['- 網址代稱' + (a.slug ? '現在是「' + a.slug + '」。看得出這篇在講什麼就不用動；看不出來' : '還沒有') + '，請給一個：小寫英文單字用 - 連起來，2～5 個字，年份題目要帶年份。'] : [])
       .concat(need && need.length ? ['', '檢查出來，下面這幾項不符合。能在不改意思、不替我編內容的前提下改好的，請優先改；改不了的寫在 [建議]：'].concat(need.map(function (x) { return '- ' + x; })) : [])
       .concat(only && only.length ? ['- 這次只改第 ' + only.join('、') + ' 段。標題、摘要和其他段落只是讓你看前後文，不要改，也不用給建議。'] : ['', '改完再看這 ' + RULES.length + ' 條有沒有做到。沒做到的寫在 [建議]，說清楚在第幾段、缺什麼。需要我的經驗才寫得出來的，直接問我，不要替我編：'].concat(RULES.map(function (r, i) { return (i + 1) + '. ' + r[1].replace('寫你在', '寫我在'); }), ['文章裡的「我」就是我本人。第 ' + (RULES.map(function (r) { return r[0]; }).indexOf('true') + 1) + ' 條你沒辦法判斷真假，只要列出需要我自己確認的地方。']),
         pe && !(only && only.length) ? ['', 'Google 前幾名的標題，只用來了解讀者想知道什麼，不要照抄：'].concat(pe.list.map(function (x) { return '- ' + x[0]; })) : [],
-        ['', '只用下面的格式回覆，全部放在同一個程式碼區塊裡，前後不要加別的話。[ ] 裡是「標題」「摘要」或段落編號，只列要改的：', '', '[標題]', '改好的標題', '原因：一句話', '', '[3]', '改好的整段', '原因：一句話'], only && only.length ? [] : ['', '[建議]', '- 第幾段缺什麼'],
+        opt.tool ? ['', '改完用 send_edits 交回：paragraphs 只列要改的段落，number 填段落編號、text 填改好的整段、why 用一句話說原因；標題、摘要' + (opt.slug && !part ? '、網址代稱' : '') + '有改才填' + (part ? '。' : '；上面說的 [建議] 放在 notes。')] : ['', '只用下面的格式回覆，全部放在同一個程式碼區塊裡，前後不要加別的話。[ ] 裡是「標題」「摘要」' + (opt.slug && !part ? '「網址」' : '') + '或段落編號，只列要改的：', '', '[標題]', '改好的標題', '原因：一句話', '', '[3]', '改好的整段', '原因：一句話'], opt.tool || part ? [] : ['', '[建議]', '- 第幾段缺什麼'],
         ['', '以下是文章。', '', '標題：' + a.title, '主要關鍵字：' + (a.keyword || '（還沒填）'), '摘要：' + (a.description || '（還沒填）'), ''], B.map(function (b, i) { return '[' + (i + 1) + ']\n' + b + '\n'; }), a.faq.length ? ['常見問題（只看，不用改）：'].concat(a.faq.map(function (f) { return '問：' + f.q + '\n答：' + f.a; })) : []).join('\n');
   }
   // 讀 AI 的回覆。格式有一點不一樣也盡量讀懂；讀不懂的就不採用
   function parsePolish(text) {
-    var out = { items: [], tips: [] }, now = null, seen = {};
+    var out = { items: [], tips: [], ok: /[\[［]\s*建議/.test(text) }, now = null, seen = {};
     String(text || '').replace(/\r\n?/g, '\n').split('\n').forEach(function (l) {
-      if (/^\s*```/.test(l)) return; var m = l.match(/^\s*(?:\*\*)?[\[［]\s*(?:第\s*)?(標題|摘要|建議|\d+)\s*(?:段)?\s*[\]］](?:\*\*)?\s*[:：]?\s*(.*)$/);
-      if (m) { now = { k: /^\d+$/.test(m[1]) ? +m[1] : { 標題: 'title', 摘要: 'description', 建議: 'tips' }[m[1]], L: m[2] ? [m[2]] : [], why: '' }; if (now.k === 'tips') { if (m[2]) out.tips.push(m[2]); } else if (!seen[now.k]) { seen[now.k] = 1; out.items.push(now); } return; }
+      if (/^\s*```/.test(l)) return; var m = l.match(/^\s*(?:\*\*)?[\[［]\s*(?:第\s*)?(標題|摘要|網址代稱|網址|建議|\d+)\s*(?:段)?\s*[\]］](?:\*\*)?\s*[:：]?\s*(.*)$/);
+      if (m) { now = { k: /^\d+$/.test(m[1]) ? +m[1] : { 標題: 'title', 摘要: 'description', 網址: 'slug', 網址代稱: 'slug', 建議: 'tips' }[m[1]], L: m[2] ? [m[2]] : [], why: '' }; if (now.k === 'tips') { if (m[2]) out.tips.push(m[2]); } else if (!seen[now.k]) { seen[now.k] = 1; out.items.push(now); } return; }
       if (!now) return; if (now.k === 'tips') { l = l.replace(/^\s*(?:[-*•]|\d+[.、])\s*/, '').trim(); if (l && !/^(沒有|無)。?$/.test(l)) out.tips.push(l); return; }
       var w = l.match(/^\s*(?:\*\*)?原因(?:\*\*)?\s*[:：]\s*(?:\*\*)?\s*(.*)$/); if (w) { now.why = w[1].trim(); now.end = 1; return; } if (!now.end) now.L.push(l);
     });
     out.items = out.items.map(function (x) { return { k: x.k, text: x.L.join('\n').trim(), why: x.why }; }).filter(function (x) { return x.text; }); return out;
   }
   // 對回原文：連結、圖片、【】、標題層級被動到的不採用；多出來的數字標出來讓大正看
-  function matchPolish(input, reply) {
+  function matchPolish(input, reply, slugOk) {
     var a = normalize(input), B = blocks(a.body), skip = 0, pick = function (s, re) { return (s.match(re) || []).sort().join('\n'); };
     var items = reply.items.map(function (x) {
       var old = typeof x.k === 'number' ? B[x.k - 1] : a[x.k], t = x.text, head = function (s) { return (s.match(/^(#{1,6} |> |- |\d+\. )/) || [''])[0].replace(/\d+/, '1'); };
       if (typeof x.k !== 'number') t = t.replace(/\s*\n\s*/g, ' ').replace(/^#+\s*/, '');
+      if (x.k === 'slug') { t = t.toLowerCase().trim(); return slugOk && t !== old && t.length <= 60 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(t) ? { k: 'slug', old: old, text: t, why: x.why, num: '' } : null; }
       if (old === undefined) { skip++; return null; } if (t === old) return null;
       if (typeof x.k === 'number' && (head(old) !== head(t) || /\n[ \t]*\n/.test(t) && /^(#|- |\d+\. |> )/.test(old) || pick(old, /\]\([^)]*\)/g) !== pick(t, /\]\([^)]*\)/g) || pick(old, /【[^】]*】/g) !== pick(t, /【[^】]*】/g))) { skip++; return null; }
       var had = old.match(/\d+/g) || [], more = (t.match(/\d+/g) || []).filter(function (n) { return had.indexOf(n) < 0; });
@@ -463,7 +465,7 @@
   }
   // 套用選到的：用原文去找，不用編號，中間改過也不會套錯段
   function applyPolish(input, items) {
-    var a = normalize(input), B = blocks(a.body), miss = 0, r = { title: a.title, description: a.description };
+    var a = normalize(input), B = blocks(a.body), miss = 0, r = { title: a.title, description: a.description, slug: a.slug };
     items.forEach(function (x) { if (typeof x.k !== 'number') { if (r[x.k] === x.old) r[x.k] = x.text; else miss++; return; } var i = B[x.k - 1] === x.old ? x.k - 1 : B.indexOf(x.old); if (i < 0) miss++; else B[i] = x.text; });
     r.body = B.join('\n\n'); r.miss = miss; r.done = items.length - miss; return r;
   }
@@ -479,6 +481,24 @@
     return same * 2 < Math.min(a.length, b.length) ? [[-1, a.join('')], [1, b.join('')]].filter(function (x) { return x[1]; }) : out;   // 幾乎整段重寫，就前後各放一整段
   }
 
+  /* ── 一步一步帶你寫 ── 開頭一段、每個大標題一段。一次只寫一段：先用講的，AI 只負責整理 */
+  function parts(body) {
+    var out = [{ h: '', L: [] }]; blocks(body).forEach(function (b) { var m = b.match(/^##\s+([^\n]+)\n?([\s\S]*)$/); if (m) { out.push({ h: m[1].trim(), L: m[2].trim() ? [m[2].trim()] : [] }); } else out[out.length - 1].L.push(b); });
+    return out.map(function (x) { var md = x.L.join('\n\n'); return { h: x.h, md: md, done: !!md && !/【/.test(md), kind: !x.h ? 'open' : WRAP.test(x.h) ? 'wrap' : 'mid' }; });
+  }
+  function putPart(body, i, md) {
+    var P = parts(body), t = blocks(String(md || '').replace(/^\s*```\w*\n([\s\S]*?)\n```\s*$/, '$1')), h = P[i] && P[i].h; if (!P[i]) return body;
+    if (t[0] && /^#{1,2}\s/.test(t[0])) { var rest = t[0].split('\n').slice(1).join('\n').trim(); if (rest) t[0] = rest; else t.shift(); }   // AI 又寫了一次標題，拿掉
+    P[i].md = t.join('\n\n').replace(/^#{1,2}(\s)/gm, '###$1'); return P.map(function (x) { return [x.h ? '## ' + x.h : '', x.md].filter(Boolean).join('\n\n'); }).filter(Boolean).join('\n\n');
+  }
+  function questions(p) { return p.kind === 'open' ? ['客人通常怎麼問這件事？用他們的話講。', '只能用一句話回答的話，你會怎麼說？'] : p.kind === 'wrap' ? ['看完這篇，最想讓讀者記得哪幾件事？', '讀者可以先做哪一件事？'] : ['講到「' + p.h.replace(/[？?。]$/, '') + '」，你會先跟客人說什麼？', '你在諮詢裡看過什麼情況？不要講姓名和生辰。']; }
+  function partAsk(input, i, note, tool) {
+    var a = normalize(input), P = parts(a.body), p = P[i], how = { open: '寫成文章的開頭，兩段左右。先從讀者的處境說起，再直接回答標題的問題。', mid: '寫成這個大標題底下的內容，2～4 段。第一句先回答標題，再說明。', wrap: '寫成文章最後的整理：3～5 點，用 - 開頭；最後加一句，告訴讀者看完可以先做什麼。' }[p.kind];
+    return ['請把我講的話，整理成部落格文章的一段。我是紫微斗數諮詢師，讀者大多第一次接觸命理。', '', '文章標題：' + a.title, '主要關鍵字：' + (a.keyword || '（還沒填）'), '全部段落：' + P.map(function (x) { return x.h || '開頭'; }).join('／'), '這次只寫：' + (p.h || '開頭'), '', '怎麼寫：', '- ' + how,
+      '- 只用我講的內容。不要幫我編案例、經驗、數字、出處或命理說法。不夠的地方寫【大正補：缺什麼】。', '- 保留我的語氣，自稱「我」，稱呼讀者「你」。用繁體中文，白話，每段 2～4 句，不要一句一段。', '- 命理名詞第一次出現，用一句白話解釋。', '- 不說「注定」「一定會」，不用「財庫」，不寫開運改運，不判斷疾病、壽命和投資。', '- 看得出是哪位客人的細節都拿掉。']
+      .concat(p.done ? ['', '這段現在寫的，可以參考：', p.md] : [], i > 0 && P[i - 1].done ? ['', '前一段寫了這些，不要重複：', P[i - 1].md] : [], ['', '我講的話：', note, '', tool ? '寫好用 send_draft 交回，markdown 只放這一段，不要放標題。' : '只給我這一段的內容，用 Markdown，不要放標題，前後不要加別的話。']).join('\n');
+  }
+
   function brief(input, index, plan, kw) {
     var pe = peers(normalize(input).keyword, kw), a = normalize(input), ov = overlap(a, index).filter(function (o) { return o.level !== 'low'; }).slice(0, 2), li = linkIdeas(a, index).out.filter(function (l) { return !ov.some(function (o) { return o.slug === l.slug; }); }).slice(0, 3);
     return ['請用我自己在 Threads 發過的貼文，幫我整理一篇部落格文章的草稿。', '', '題目：' + (a.title || '【先跟我確認題目】'), '主要關鍵字：' + (a.keyword || '【先跟我確認】'),
@@ -490,5 +510,5 @@
       .concat(ov.length ? ['', '我已經寫過這些，角度要不同，內文可以連過去：'].concat(ov.map(function (o) { return '- [' + o.title + '](' + o.url + ')'; })) : [], li.length ? ['', '內文請自然連到其中 1～2 篇：'].concat(li.map(function (l) { return '- [' + l.title + '](' + l.url + ')'; })) : [],
         ['', '最後請用 Markdown 給我：標題（32 字以內）、摘要（80～120 字）、內文、2～5 題常見問題。']).join('\n');
   }
-  return { read: read, grouped: grouped, WRAP: WRAP, mild: mild, TOPIC: TOPIC, RULES: RULES, polish: polish, parsePolish: parsePolish, matchPolish: matchPolish, applyPolish: applyPolish, blocks: blocks, diff: diff, peers: peers, first: first, AFTER: AFTER, badAlt: badAlt, FILLER: FILLER, CLAIM: CLAIM, ALONE: ALONE, CTA: CTA, HOW: HOW, check: check, hot: hot, hotList: hotList, overlap: overlap, linkIdeas: linkIdeas, series: series, seriesOf: seriesOf, gaps: gaps, covered: covered, next: next, newUrl: newUrl, heat: heat, shorter: shorter, brief: brief, recent: recent, season: season, seriesIssues: seriesIssues, suggestSlug: suggestSlug, guessSub: guessSub, parseImport: parseImport, covered: covered, normalize: normalize, norm: norm, terms: terms };
+  return { parts: parts, putPart: putPart, questions: questions, partAsk: partAsk, read: read, grouped: grouped, WRAP: WRAP, mild: mild, TOPIC: TOPIC, RULES: RULES, polish: polish, parsePolish: parsePolish, matchPolish: matchPolish, applyPolish: applyPolish, blocks: blocks, diff: diff, peers: peers, first: first, AFTER: AFTER, badAlt: badAlt, FILLER: FILLER, CLAIM: CLAIM, ALONE: ALONE, CTA: CTA, HOW: HOW, check: check, hot: hot, hotList: hotList, overlap: overlap, linkIdeas: linkIdeas, series: series, seriesOf: seriesOf, gaps: gaps, covered: covered, next: next, newUrl: newUrl, heat: heat, shorter: shorter, brief: brief, recent: recent, season: season, seriesIssues: seriesIssues, suggestSlug: suggestSlug, guessSub: guessSub, parseImport: parseImport, covered: covered, normalize: normalize, norm: norm, terms: terms };
 });

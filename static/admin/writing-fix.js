@@ -102,5 +102,5 @@
     else if (id === 'cover-alt') out.say = '例如：「一個人站在窗邊看晚霞」。';
     return out;
   }
-  return { fixes: fixes, apply: apply, advice: advice, split: split };
+  return { fixes: fixes, apply: apply, advice: advice, split: split, summary: function (d) { return summary(C.normalize(d)); } };
 });
