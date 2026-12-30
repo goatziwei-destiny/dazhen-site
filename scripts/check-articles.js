@@ -46,7 +46,8 @@ function checkFile(file) {
   if (String(f.draft) === 'true') warns.push('draft: true（這篇不會出現在網站上）');
   // 欄位
   if (!f.title) errs.push('缺 title'); else if (len(f.title) > 32) warns.push('title ' + len(f.title) + ' 字，建議 32 字以內');
-  if (!f.slug) errs.push('缺 slug'); else if (!/^[a-z0-9]+(-[a-z0-9]+){2,5}$/.test(f.slug)) errs.push('slug「' + f.slug + '」要是小寫英文、數字，用 - 連接 3～6 個單字');
+  if (!f.slug) errs.push('缺 slug'); else if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(f.slug)) errs.push('slug「' + f.slug + '」要是小寫英文、數字，用 - 連接');   // 和工作台同一條規則，才不會工作台說可以、這裡說不行
+  else if (!/^[a-z0-9]+(-[a-z0-9]+){2,5}$/.test(f.slug)) warns.push('slug「' + f.slug + '」建議 3～6 個單字');
   if (!/^\d{4}-\d{2}-\d{2}/.test(String(f.date || ''))) errs.push('date 要是 YYYY-MM-DD');
   const tp = [].concat(f.topics || []), st = [].concat(f.subtopics || []);
   if (tp.length !== 1 || !TOPICS.includes(tp[0])) errs.push('topics 要剛好 1 個，從 ' + TOPICS.join('／') + ' 選');

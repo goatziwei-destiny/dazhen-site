@@ -39,6 +39,14 @@
   // 「不是說一定會」「一定會準嗎？」不算把話說太滿
   var mild = function (s) { return /[？?]$|嗎|不是|不能|不會|不要|不用|不代表|不表示|不等於|不保證|未必|不見得|並非|沒有/.test(s); };
   var badAlt = function (t) { t = String(t || '').trim(); return !t || /\.(?:jpe?g|png|webp|gif|avif)$/i.test(t) || /^(?:img|image|dsc|photo|圖片?|封面|照片)[\s_-]*\d*$/i.test(t); };
+  // 內文黏在標題裡（退格或換行時併進去的）：回傳分開後的樣子。標題很少有句號，有句號又長的才算；分不開就回傳空字串
+  function stuck(b, prev) {
+    var m = String(b || '').match(/^(#{2,6})\s+([^\n]+)$/), t = m ? m[2].trim() : ''; if (!m || len(plain(t)) < 28 || !/。|【大正補/.test(t)) return null;
+    var L = t.replace(/([。！？?!][」』）]?)\s*/g, '$1\n').replace(/(？\n?)?(【大正補)/g, function (x, q, w) { return q ? q + w : '\n' + w; }).split('\n').map(function (x) { return x.trim(); }).filter(Boolean), out = [], body = [], put = function () { if (body.length) out.push(body.join('')); body = []; }, n = 0, lv = m[1];
+    if (/。$/.test(L[0]) && len(L[0]) > 12) { var sp = L[0].match(/^(.{2,24}?[\u3400-\u9fff])\s+([\u3400-\u9fff].{7,})$/); if (sp) L.splice(0, 1, sp[1], sp[2]); }
+    L.forEach(function (x, i) { var q = !/[。！!]$|^【/.test(x) && len(x) <= 32, h = q && (!n || (i === L.length - 1 && !/[？?]$/.test(x))); if (!h) { n += len(x); return body.push(x); } put(); out.push((n && prev && String(prev).indexOf(lv + ' ') === 0 ? (lv + '#').slice(0, 6) : lv) + ' ' + x); }); put();
+    return n < 8 || (out.length < 2 && !(prev && /^#/.test(prev))) ? '' : out.join('\n\n');
+  }
   function sections(lines) {   // 空的標題、重複的標題
     var o = { empty: [], dup: [] }, last = null, had = true, seen = {}, end = function (lv) { if (last && !had && !(lv > last.lv)) o.empty.push(last.t); };
     lines.forEach(function (l) { var m = l.match(/^(#{2,6})\s+(.+)/); if (!m) { if (l.trim()) had = true; return; } end(m[1].length); last = { lv: m[1].length, t: plain(m[2]).trim() }; had = false; var k = norm(last.t); if (seen[k]) o.dup.push(last.t); seen[k] = 1; });
@@ -97,6 +105,7 @@
       add('should', 'one-line', ones.length <= 2, '規範', '段落沒有太碎', '有 ' + ones.length + ' 段只有一句話，例如「' + plain(ones[0] || '').slice(0, 16) + '…」，可以和前後合併');
       add('should', 'long', !longs.length, '教練', '沒有太長的段落', '有 ' + longs.length + ' 段太長，例如「' + plain(longs[0] || '').slice(0, 16) + '…」，手機上不好讀，可以拆開');
       var sec = sections(lines);
+      var glue = blocks(body).filter(function (b, i, B) { return stuck(b, B[i - 1]) !== null; })[0]; if (glue) add('should', 'h-stuck', false, '教練', '', '有內文黏在標題裡：「' + plain(glue).trim().slice(0, 16) + '…」');
       add('should', 'empty-h', !sec.empty.length, '教練', '每個標題底下都有內容', '標題「' + sec.empty[0] + '」底下還沒有內容');
       add('should', 'dup-h', !sec.dup.length, '教練', '標題沒有重複', '標題「' + sec.dup[0] + '」用了兩次');
       // 內容：自己的觀點、空話、數字的出處
@@ -128,7 +137,7 @@
       if (/自殺|憂鬱/.test(text) || (text.match(/懷孕|生育|疾病|生病|手術|離婚協議|監護權|官司|法律|股票|投資|貸款/g) || []).length >= 3) add('should', 'ymyl', /醫師|醫生|婦產科|身心科|諮商|律師|理財顧問|專業人員|專業人士|專業的|找專業|1925|1995/.test(text + JSON.stringify(a.faq)), '規範', '談到健康、法律或金錢，有提醒找專業', '談到健康、法律或金錢，請加一句提醒讀者找專業人員');
     }
     // 個資：草稿放在公開的 GitHub，這一項一定要擋
-    var pii = (body + JSON.stringify(a.faq) + a.description).match(/09\d{2}[-\s]?\d{3}[-\s]?\d{3}|[\w.+-]+@[\w-]+\.[\w.]+|(?:19|20)\d{2}\s*[年/.-]\s*\d{1,2}\s*[月/.-]\s*\d{1,2}\s*日?\s*[^，。\n]{0,6}(?:時|生|點)|民國\s*\d{2,3}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日/);
+    var pii = [body, JSON.stringify(a.faq), a.description, a.title, a.keyword, a.tags.join('、'), a.imageAlt].join('\n').match(/09\d{2}[-\s]?\d{3}[-\s]?\d{3}|[\w.+-]+@[\w-]+\.[\w.]+|(?:19|20)\d{2}\s*[年/.-]\s*\d{1,2}\s*[月/.-]\s*\d{1,2}\s*日?\s*[^，。\n]{0,6}(?:時|生|點)|民國\s*\d{2,3}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日/);
     add('must', 'pii', !pii, '規範', '沒有看到電話、Email 或生辰', '看起來有個人資料「' + (pii ? pii[0].slice(0, 20) : '') + '」。草稿別人也看得到，請先拿掉');
     var hole = places(a, /【[^】\n]{0,30}(?:補|待)[^】\n]{0,30}】/g);
     add('must', 'hole', !hole.length, '規範', '沒有留空的地方', hole.length ? '還有 ' + hole.length + ' 個地方要你補，第一個在' + hole[0].at + '：「' + hole[0].t + '」' : '');
@@ -157,6 +166,7 @@
     "title-year": "內容還適用就拿掉年份。要講新的一年，就另外寫一篇，不要只改數字。",
     "title-stuff": "關鍵字留一次就好，空出來的字說清楚這篇在回答什麼。",
     "description-unique": "重寫這一篇自己的答案，2～3 句。",
+    "h-stuck": "把游標放在標題和內文中間，按 Enter 分開。",
     "empty-h": "補上內容，或把這個標題刪掉。",
     "dup-h": "換一個說法，或把兩段合在一起。",
     "own": "加一段你自己的看法，或你在諮詢裡常看到的情況（不要寫出是誰）。",
@@ -224,7 +234,7 @@
     var a = normalize(input), B = blocks(a.body), end = B.findIndex(function (b) { return /^#{2,4}\s*(參考|資料來源|來源|出處|延伸閱讀)/.test(b); }); if (end > 0) B = B.slice(0, end); var say = function (b) { return plain(b).replace(/^\s*(?:[-+]|\d+[.)])\s+/gm, '').replace(/\s+/g, ' ').trim(); }, isH = function (b) { return /^#{1,6}\s/.test(b); }, cut = function (t) { return (t.match(/[^。！？]+[。！？]*[」』）]*/g) || []).map(function (x) { return x.trim(); }).filter(Boolean); };
     var P = B.filter(function (b) { return !isH(b) && !/^(---|\*\*\*)/.test(b) && say(b); }).map(say), S = [].concat.apply([], P.map(cut)), row = function (t, h) { return { t: t, h: h || '' }; }, open = [], heads = [], leads = [], plains = [], seen = {};
     B.some(function (b) { if (isH(b)) return open.length > 0; if (say(b)) open.push(row(say(b))); return open.length > 1; });
-    B.forEach(function (b, i) { if (!/^##\s/.test(b)) return; var h = say(b); heads.push(h); if (WRAP.test(h)) return; var n = B[i + 1]; leads.push(row(n && !/^#{1,2}\s/.test(n) ? cut(say(isH(n) ? B[i + 2] || '' : n))[0] || '' : '', h)); });
+    B.forEach(function (b, i) { if (!/^##\s/.test(b)) return; var h = say(b); heads.push(h); if (WRAP.test(h)) return; var n = B[i + 1]; var gl = stuck(b, B[i - 1]) !== null; if (gl) return leads.push({ t: '', h: h, stuck: true }); leads.push(row(n && !/^#{1,2}\s/.test(n) ? cut(say(isH(n) ? B[i + 2] || '' : n))[0] || '' : '', h)); });
     S.forEach(function (s, i) { var W = s.match(ZW) || [], one = W.every(function (w) { return w === W[0]; }); W.forEach(function (w) { if (seen[w]) return; seen[w] = 1; plains.push({ t: s, h: w, ok: told(w, s, S[i + 1], one) }); }); });
     plains.sort(function (x, y) { return x.ok - y.ok; });
     var show = { answer: open, lead: leads, promise: heads.map(function (h) { return row(h); }), unique: P.filter(function (p) { return /諮詢|客人|來問我|問過我|我(?:常|最常|也常)?(?:看過|看到|遇過|遇到|發現|聽到)/.test(p); }).slice(0, 4).map(function (p) { return row(p); }), 'true': S.filter(function (s) { return /客人|有人|案例|朋友|\d+\s*(?:%|％|位|個人|張|年來|萬|元)|研究|統計|我(?:看過|遇過|自己)/.test(s); }).slice(0, 8).map(function (s) { return row(s); }), plain: plains, next: (function (n) { return (n < 0 ? P : P.slice(0, n)).slice(-2); })(P.findIndex(function (p) { return /^(參考|資料來源|來源|出處|延伸閱讀)/.test(p); })).map(function (p) { return row(p); }) };
@@ -233,7 +243,7 @@
   var WRAP = /整理|總結|結語|結論|重點|常見問題/;
   function hash(s) { var n = 5381; for (var i = 0; i < s.length; i++) n = (n * 33 ^ s.charCodeAt(i)) >>> 0; return n.toString(36); }
   // 檢查項目分組，讓大正一組一組看
-  var GROUPS = [['標題和摘要', /^(title|description)/], ['關鍵字', /^(keyword|kw-|stuffing)/], ['分類、網址和標籤', /^(slug|topic|tags)$/], ['內文結構', /^(h1|h2|skip|one-line|long|empty-h|dup-h)$/], ['內容和用詞', /^(own|filler|source|caiku|words|ymyl|hole|when)$/], ['連結', /^(inner|old-url|anchor|link-|cta|dead)/], ['圖片', /^(alt|cover)/], ['常見問題', /^faq/], ['隱私和隱藏文字', /^(pii|hidden)$/]];
+  var GROUPS = [['標題和摘要', /^(title|description)/], ['關鍵字', /^(keyword|kw-|stuffing)/], ['分類、網址和標籤', /^(slug|topic|tags)$/], ['內文結構', /^(h1|h2|skip|one-line|long|h-stuck|empty-h|dup-h)$/], ['內容和用詞', /^(own|filler|source|caiku|words|ymyl|hole|when)$/], ['連結', /^(inner|old-url|anchor|link-|cta|dead)/], ['圖片', /^(alt|cover)/], ['常見問題', /^faq/], ['隱私和隱藏文字', /^(pii|hidden)$/]];
   function grouped(list) { return GROUPS.map(function (g) { return { name: g[0], list: list.filter(function (x) { return g[1].test(x.id); }) }; }).filter(function (g) { return g.list.length; }); }
   // 發布之後要做的
   var AFTER = [
@@ -562,5 +572,5 @@
       .concat(ov.length ? ['', '我已經寫過這些，角度要不同，內文可以連過去：'].concat(ov.map(function (o) { return '- [' + o.title + '](' + o.url + ')'; })) : [], li.length ? ['', '內文請自然連到其中 1～2 篇：'].concat(li.map(function (l) { return '- [' + l.title + '](' + l.url + ')'; })) : [],
         tool ? ['', '寫好用 new_draft 交，欄位分開填：title（32 字以內）、keyword、description（80～120 字，直接回答標題）、slug、tags（3～6 個）、markdown（只放內文）、faq（2～5 題）、notes（要我補或確認的）。', '交完會告訴你工作台檢查出哪幾項沒過。改好後用同一個 draft_id 整篇再交一次，最多改兩次。'] : ['', '最後請用 Markdown 給我：標題（32 字以內）、摘要（80～120 字）、內文、2～5 題常見問題。']).join('\n');
   }
-  return { needs: needs, ruleLine: ruleLine, spot: spot, WHEN: WHEN, parts: parts, putPart: putPart, questions: questions, partAsk: partAsk, read: read, GUIDE: GUIDE, grouped: grouped, WRAP: WRAP, mild: mild, TOPIC: TOPIC, RULES: RULES, polish: polish, parsePolish: parsePolish, matchPolish: matchPolish, applyPolish: applyPolish, blocks: blocks, diff: diff, peers: peers, first: first, AFTER: AFTER, badAlt: badAlt, FILLER: FILLER, CLAIM: CLAIM, ALONE: ALONE, CTA: CTA, HOW: HOW, check: check, hot: hot, hotList: hotList, overlap: overlap, linkIdeas: linkIdeas, series: series, seriesOf: seriesOf, gaps: gaps, covered: covered, next: next, newUrl: newUrl, heat: heat, shorter: shorter, brief: brief, recent: recent, season: season, seriesIssues: seriesIssues, suggestSlug: suggestSlug, guessSub: guessSub, parseImport: parseImport, normalize: normalize, norm: norm, terms: terms };
+  return { stuck: stuck, needs: needs, ruleLine: ruleLine, spot: spot, WHEN: WHEN, parts: parts, putPart: putPart, questions: questions, partAsk: partAsk, read: read, GUIDE: GUIDE, grouped: grouped, WRAP: WRAP, mild: mild, TOPIC: TOPIC, RULES: RULES, polish: polish, parsePolish: parsePolish, matchPolish: matchPolish, applyPolish: applyPolish, blocks: blocks, diff: diff, peers: peers, first: first, AFTER: AFTER, badAlt: badAlt, FILLER: FILLER, CLAIM: CLAIM, ALONE: ALONE, CTA: CTA, HOW: HOW, check: check, hot: hot, hotList: hotList, overlap: overlap, linkIdeas: linkIdeas, series: series, seriesOf: seriesOf, gaps: gaps, covered: covered, next: next, newUrl: newUrl, heat: heat, shorter: shorter, brief: brief, recent: recent, season: season, seriesIssues: seriesIssues, suggestSlug: suggestSlug, guessSub: guessSub, parseImport: parseImport, normalize: normalize, norm: norm, terms: terms };
 });

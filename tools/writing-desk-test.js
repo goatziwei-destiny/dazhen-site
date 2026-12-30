@@ -15,6 +15,14 @@ const T = {
   '沒寫過的題目不誤報': () => assert.equal(top('官祿宮怎麼看：你適合什麼工作', '官祿宮').level, 'low'),
   '編輯自己時不算撞題': () => assert(!C.overlap({ title: 'x', slug: index.posts[0].slug }, index).some((o) => o.slug === index.posts[0].slug)),
   '個資一定擋': () => ['0912-345-678', 'someone@example.com', '1990年5月3日早上8點'].forEach((s) => assert(failed({ title: 'x', body: '客人的資料是' + s + '。' }).includes('pii'), s)),
+  '內文黏在標題裡：看得出來，也分得開': () => {
+    const S = (b, p) => C.stuck(b, p), q = '## 左輔、右弼、天魁、天鉞，都是怎麼幫你的？', x = '左輔右弼是不管怎樣都挺你的手下、夥伴，是陪你出生入死的好兄弟。比較像是長輩的角色。';
+    assert.equal(S(q + ' ' + x), q + '\n\n' + x); assert.equal(S(q + x), q + '\n\n' + x); assert.equal(S('## 擎羊是勇往直前、努力堅持；陀羅是耐心等待、慢工出細活。 擎羊與陀羅', '## 各是怎麼使力？'), '擎羊是勇往直前、努力堅持；陀羅是耐心等待、慢工出細活。\n\n### 擎羊與陀羅');
+    assert.equal(S('### 左輔與右弼 左輔是不管怎樣都會挺你的手下和夥伴，陪你走過低潮。'), '### 左輔與右弼\n\n左輔是不管怎樣都會挺你的手下和夥伴，陪你走過低潮。');
+    ['## 2027 流年要看什麼？先看這三個地方', q, '## 地空的「半空折翅」和地劫的「浪裡行舟」', '## 先別急。先看命盤', x, '# ' + x].forEach((h) => assert.equal(S(h), null, h));
+    fs.readdirSync('content/blog').filter((f) => f !== '_index.md').forEach((f) => C.blocks(fs.readFileSync('content/blog/' + f, 'utf8').replace(/^---[\s\S]*?\n---/, '')).forEach((b) => assert.equal(S(b), null, f + b)));
+  },
+  '標題、關鍵字、標籤、圖片說明的個資也擋': () => [{ title: '找 someone@example.com' }, { keyword: '0912-345-678' }, { tags: ['0912345678'] }, { imageAlt: 'someone@example.com 的命盤' }].forEach((x) => assert(failed(Object.assign({ title: 'x', body: '內文。' }, x)).includes('pii'), JSON.stringify(x))),
   '一般日期不當個資': () => assert(!failed({ title: 'x', body: '這篇寫於 2026 年 12 月，2027 年會再更新。' }).includes('pii')),
   '必修規則': () => { const f = failed({ title: 'x', body: '# 大標\n\n財庫很重要。[這裡](/blog/no-such-post/)\n\n<!-- 藏字 -->' }); ['h1', 'caiku', 'dead', 'hidden', 'anchor'].forEach((k) => assert(f.includes(k), k)); },
   '空白文章不會壞': () => { assert(Array.isArray(C.check({}, index))); assert.deepEqual(C.overlap({}, index), []); assert(C.check({ title: 'x' }, null).length); C.linkIdeas({}, index); },
