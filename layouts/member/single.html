@@ -190,7 +190,7 @@ function renderHome(stale){var d=S.data,m=d.member,up=d.upcoming,name=m.name||"�
   if(up){var paid=up.status==="已收款";
     top+='<section class="card next" aria-labelledby="nh"><div class="next-top"><div><div class="eyebrow" id="nh">下一次諮詢</div><div class="when mono">'+esc(up.when)+'</div></div><span class="pill '+pillOf(up.status)+'">'+esc(up.status)+'</span></div>'+
      '<dl class="kv"><dt>訂單編號</dt><dd class="mono">'+esc(up.id)+'</dd><dt>方案</dt><dd>'+esc(up.title)+'</dd><dt>金額</dt><dd class="mono">'+money(up.amount)+(up.off?' <span class="muted">（專屬優惠已折抵 '+money(up.off)+'）</span>':'')+'</dd>'+
-     (up.isLine?'<dt>進行方式</dt><dd>時間到了，大正會用 LINE 撥給你</dd>':'<dt>Google Meet</dt><dd>'+(up.meet?'<span class="mono">'+esc(up.meet)+'</span>':'<span class="muted">確認收到匯款後會出現在這裡</span>')+'</dd>')+'</dl>'+
+     (up.isLine?'<dt>進行方式</dt><dd>時間到了，大正會用 LINE 撥給你</dd>':'<dt>Google Meet</dt><dd>'+(up.meet?'時間到按下面的按鈕加入':'<span class="muted">確認收到匯款後會出現在這裡</span>')+'</dd>')+'</dl>'+
      (paid?'':'<div class="notice" style="margin-bottom:12px">請在訂單成立後 '+((d.rules&&d.rules.payHours)||24)+' 小時內完成匯款，匯款後按下面的按鈕回報末五碼。</div>')+
      '<div class="actions">'+(up.meet?'<a class="btn btn-main btn-sm" href="'+esc(up.meet)+'" target="_blank" rel="noopener">進入 Google Meet</a>':'')+(up.cal?'<a class="btn btn-sm" href="'+esc(up.cal)+'" target="_blank" rel="noopener">加到行事曆</a>':'')+
      (up.pay?'<a class="btn btn-main btn-sm" href="'+esc(up.pay)+'">回報匯款</a>':'')+(up.resched?'<a class="btn btn-sm" href="'+esc(up.resched)+'">改約</a>':'')+'</div>'+
