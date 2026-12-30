@@ -379,6 +379,7 @@
     if (id === 'cta') return el('a', function (a) { return C.CTA.test(href(a)); }).slice(1);
     if (id === 'link-dup') { var cn = {}, u = function (a) { return href(a).replace(/^https?:\/\/(www\.)?starrygoat\.com/, ''); }; el('a', function (a) { cn[u(a)] = (cn[u(a)] || 0) + 1; return false; }); return el('a', function (a) { return cn[u(a)] > 2; }).slice(1); }
     if (id === 'dup-h') { var hs = {}; return el('h2,h3,h4,h5,h6', function (x) { var k = C.norm(tx(x)), was = hs[k]; hs[k] = 1; return was; }); }
+    if (id === 'h-stuck') return el('h2,h3,h4,h5,h6', function (x) { return C.stuck('## ' + x.textContent.replace(/\s+/g, ' ')) !== null; });
     if (id === 'empty-h') return el('h2,h3,h4,h5,h6', function (x) { var y = x.nextElementSibling; while (y && !tx(y) && !y.querySelector('img') && !/^H\d$/.test(y.tagName)) y = y.nextElementSibling; return !y || (/^H\d$/.test(y.tagName) && +y.tagName[1] <= +x.tagName[1]); });
     if (id === 'faq-dup') return el('h2,h3,h4,p,li', function (x) { return cur.faq.some(function (f) { return f.q.trim() && C.norm(tx(x)) === C.norm(f.q); }); });
     return [];
@@ -472,11 +473,12 @@
   /* 7 條一次看一條：該看的句子直接拿出來，不用背 */
   function readBox(then) {
     var box = h('section', { id: 'read7' }), at = -1;
+    var glued = fixes().filter(function (f) { return f.ids.indexOf('h-stuck') >= 0; });
     (function show(go) {
       var L = C.read(art(cur)), k = cur.read || {}, ok = function (x) { return k[x.id] === x.key; }, n = L.filter(ok).length; at = go === undefined ? L.findIndex(function (x) { return !ok(x); }) : go; var x = L[at];
       box.replaceChildren(h('h3', null, '你自己確認的 7 條', h('span', { className: 'sub' }, '　你確認了 ' + n + '／7。打勾是你按的，不是電腦或 AI 判斷的')),
         h('div', { className: 'steps' }, L.map(function (y, i) { return h('button', { type: 'button', className: ok(y) ? 'yes' : '', 'aria-current': i === at ? 'step' : 'false', 'aria-label': '第 ' + (i + 1) + ' 條，' + (ok(y) ? '你確認過了' : '還沒確認') + '：' + y.rule, onClick: function () { show(i); } }, ok(y) ? '✓' : String(i + 1)); })),
-        x ? h('div', { className: 'card7', tabIndex: -1 }, h('b', null, x.rule), h('p', { className: 'sub' }, '這樣就算做到：' + x.guide.look), x.top ? h('p', { className: 'sub' }, '標題：' + x.top) : '', x.none ? h('p', { className: 'none' }, x.none) : x.id === 'plain' ? termBox(x.show) : h('ul', null, x.show.map(function (s) { return h('li', null, s.h ? h('b', null, s.h) : '', s.t ? h('span', null, s.t) : h('span', { className: 'none' }, '底下還沒有內容')); })), teach(x),
+        x ? h('div', { className: 'card7', tabIndex: -1 }, h('b', null, x.rule), h('p', { className: 'sub' }, '這樣就算做到：' + x.guide.look), x.top ? h('p', { className: 'sub' }, '標題：' + x.top) : '', x.none ? h('p', { className: 'none' }, x.none) : x.id === 'plain' ? termBox(x.show) : h('ul', null, x.show.map(function (s) { return h('li', null, s.h ? h('b', null, s.h) : '', s.t ? h('span', null, s.t) : s.stuck ? h('span', { className: 'none' }, '內文黏在標題裡了。', glued.length ? h('button', { type: 'button', onClick: function () { put(glued); } }, '幫我分開') : '請把游標放在標題和內文中間，按 Enter。') : h('span', { className: 'none' }, '底下還沒有內容')); })), teach(x),
           said(x), h('p', { className: 'ask' }, x.ask),
           h('div', { className: 'row' }, h('button', { type: 'button', className: 'go', onClick: function () { cur.read = Object.assign({}, cur.read); cur.read[x.id] = x.key; persist(); show(); then(); var c = box.querySelector('.card7'); if (c) c.focus({ preventScroll: true }); } }, ok(x) ? '我確認過了，下一條' : '我確認有做到'), h('button', { type: 'button', onClick: function () { goto('r-' + x.id); } }, '去改'))) : h('p', { className: 'done7' }, '7 條你都確認過了。之後改到相關的句子，會再請你確認那一條。'),
         h('p', { className: 'sub' }, '看不準的話，可以先按上面的「交給 AI 校正」，AI 的看法會放在每一條旁邊，最後還是你來確認。'));
@@ -870,12 +872,24 @@ h('div', { className: 'row foot' }, h('button', { type: 'button', className: 'go
   $('cancel').addEventListener('click', function () { $('box').close(); }); $('doimport').addEventListener('click', function () { bring($('paste').dataset.md || Doc.toMd($('paste')) || ''); });
   $('paste').addEventListener('paste', function (e) { e.preventDefault(); var md = clip(e); this.dataset.md = md; this.textContent = md; this.style.whiteSpace = 'pre-wrap'; }); $('paste').addEventListener('input', function () { delete this.dataset.md; var s = this.innerText; if (s.trim()) this.dataset.md = s; });
   $('file').addEventListener('change', function () { var f = this.files[0]; if (f) f.text().then(bring); });
-  ['title', 'keyword', 'description', 'tags', 'imageAlt', 'raw'].forEach(function (id) { $(id).addEventListener('input', changed); }); bodyEl.addEventListener('input', function (e) { if (e.inputType === 'insertParagraph' && document.queryCommandState('bold') && !/^H/.test(String(getSelection().anchorNode.parentElement.nodeName))) document.execCommand('bold'); changed(); });   // 換行後不要一直粗體
+  ['title', 'keyword', 'description', 'tags', 'imageAlt', 'raw'].forEach(function (id) { $(id).addEventListener('input', changed); }); bodyEl.addEventListener('input', function (e) { if (e.inputType === 'insertParagraph') { var nb = blockAt(); if (isHead(nb) && isHead(nb.previousElementSibling) && !bare(nb.previousElementSibling) && edge(nb)) document.execCommand('formatBlock', false, 'p'); } if (e.inputType === 'insertParagraph' && document.queryCommandState('bold') && !/^H/.test(String(getSelection().anchorNode.parentElement.nodeName))) document.execCommand('bold'); changed(); });   // 換行後不要一直粗體
   $('title').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('keyword').focus(); } });
   $('slug').addEventListener('input', function () { cur.slug = this.value.trim(); cur.autoSlug = false; changed(); }); subs.addEventListener('change', function () { cur.sub = this.value; cur.autoSub = false; changed(); });
   $('addfaq').addEventListener('click', function () { cur.faq.push({ q: '', a: '' }); faq(); changed(); $('faq').lastChild.querySelector('input').focus(); });
   $('cover').addEventListener('change', function () { var f = this.files[0]; if (!f) return; createImageBitmap(f).then(function (b) { var k = Math.min(1, 1600 / b.width), c = document.createElement('canvas'); c.width = Math.round(b.width * k); c.height = Math.round(b.height * k); var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, 0, 0, c.width, c.height); cur.imageData = c.toDataURL('image/jpeg', 0.84); cur.coverNew = true; cover(); changed(); }, function () { say('這張圖讀不到，請換 JPG 或 PNG。', true); }); });
-  bodyEl.addEventListener('paste', function (e) { e.preventDefault(); var md = clip(e); if (!md) return; if (fresh(cur) && Array.from(md).length > 200) { var keepT = cur.title, x = fromText(md); fill(cur, x.p); if (keepT.trim()) cur.title = keepT; cur.dirty = true; return open(cur); } if (!/\n/.test(md.trim())) return document.execCommand('insertHTML', false, (html(md.trim()).firstChild || document.createElement('p')).innerHTML); document.execCommand('insertHTML', false, html(md).innerHTML); });
+  bodyEl.addEventListener('paste', function (e) { e.preventDefault(); var md = clip(e); if (!md) return; if (fresh(cur) && Array.from(md).length > 200) { var keepT = cur.title, x = fromText(md); fill(cur, x.p); if (keepT.trim()) cur.title = keepT; cur.dirty = true; return open(cur); } if (!/\n/.test(md.trim())) return document.execCommand('insertHTML', false, (html(md.trim()).firstChild || document.createElement('p')).innerHTML); if (isHead(blockAt()) && !bare(blockAt())) document.execCommand('insertParagraph'); document.execCommand('insertHTML', false, html(md).innerHTML); });
+  /* 標題和內文不要黏在一起：退格、Delete 不把內文併進標題；標題裡換行，下一行就是內文 */
+  var blockAt = function () { var s = getSelection(), n = s.rangeCount ? s.anchorNode : null; while (n && n.parentNode !== bodyEl) n = n.parentNode; return n && n.nodeType === 1 ? n : null; }, isHead = function (n) { return !!n && /^H[1-6]$/.test(n.nodeName); }, bare = function (n) { return !n.textContent.trim() && !n.querySelector('img'); };
+  var edge = function (b, end) { var s = getSelection(), r = document.createRange(), d; if (!s.isCollapsed) return false; r.selectNodeContents(b); if (end) r.setStart(s.focusNode, s.focusOffset); else r.setEnd(s.focusNode, s.focusOffset); d = r.cloneContents(); return !d.textContent && !d.querySelector('img') && (!d.querySelector('br') || bare(b)); };
+  bodyEl.addEventListener('beforeinput', function (e) {
+    var b = blockAt(), p; if (!b) return;
+    if (e.inputType === 'insertLineBreak' && isHead(b)) { e.preventDefault(); return void document.execCommand('insertParagraph'); }
+    if (e.inputType === 'deleteContentBackward' && edge(b)) { p = b.previousElementSibling; if (isHead(p) && !bare(p) && (!bare(b) || (!isHead(b) && (!b.nextElementSibling || isHead(b.nextElementSibling))))) e.preventDefault(); }
+    if (e.inputType === 'deleteContentForward' && edge(b, true)) { p = b.nextElementSibling; if (p && isHead(b) && !bare(b) && !bare(p)) e.preventDefault(); }
+  });
+  bodyEl.addEventListener('click', function (e) {   // 連按三下選整段：不要連下一段的開頭也選到，不然一刪就把下一個標題併上來
+    var s = getSelection(), b, r; if (e.detail < 3 || !s.rangeCount || s.isCollapsed) return; b = blockAt(); r = s.getRangeAt(0); if (b && !b.contains(r.endContainer)) { r = r.cloneRange(); r.setEnd(b, b.childNodes.length); s.removeAllRanges(); s.addRange(r); }
+  });
   bodyEl.addEventListener('drop', function (e) { e.preventDefault(); });
   document.execCommand('defaultParagraphSeparator', false, 'p');
   [].forEach.call(document.querySelectorAll('.bar [data-c]'), function (b) { b.addEventListener('mousedown', function (e) { e.preventDefault(); }); b.addEventListener('click', function () {
