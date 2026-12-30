@@ -9,7 +9,7 @@ export async function onRequestGet({ request, env }) {
   if (q('response_type') !== 'code' || q('code_challenge_method') !== 'S256' || !/^[\w-]{43}$/.test(q('code_challenge')) || !q('client_id') || q('client_id').length > 300 || q('state').length > 2000) return say(400, '不能連接', '連接的資料不完整，請回到 ' + app + ' 再按一次。');
   const res = q('resource'); if (res && res.replace(/\/$/, '') !== u.origin + '/api/cms/mcp') return say(400, '不能連接', '連接的網址不對，請確認貼的是 ' + u.origin + '/api/cms/mcp');
   const key = rand(); await db.put('req:' + key, { app, back, client: q('client_id'), state: q('state'), challenge: q('code_challenge') }, 600);
-  return page(200, `讓 ${app} 連接你的寫作工作台？`, `<p>同意之後，${app} 可以：</p><ul><li>讀你在工作台交辦的那一篇</li><li>把建議或草稿交回工作台，等你看過再決定用不用</li></ul><p>它不能存檔、不能發布，也看不到客人資料和預約。</p><p class="s">按下去會用 GitHub 確認是你本人，然後回到 ${new URL(back).hostname}。如果不是你自己按的連接，請直接關掉這一頁。</p><form method="post"><input type="hidden" name="key" value="${key}"><button>同意，連接 ${app}</button></form>`, { 'Set-Cookie': bake(key, 600) });
+  return page(200, `讓 ${app} 連接你的寫作工作台？`, `<p>同意之後，${app} 可以：</p><ul><li>讀你在工作台交辦的那一篇</li><li>讀寫稿規範，和已上線文章的標題</li><li>把建議或新的草稿放進工作台，等你看過再決定用不用</li></ul><p>它不能存進後台、不能發布，也看不到你其他的稿子、客人資料和預約。</p><p class="s">按下去會用 GitHub 確認是你本人，然後回到 ${new URL(back).hostname}。如果不是你自己按的連接，請直接關掉這一頁。</p><form method="post"><input type="hidden" name="key" value="${key}"><button>同意，連接 ${app}</button></form>`, { 'Set-Cookie': bake(key, 600) });
 }
 export async function onRequestPost({ request, env }) {
   const f = await request.formData().catch(() => null), key = f ? String(f.get('key') || '') : '', mine = ((request.headers.get('Cookie') || '').match(/(?:^|;\s*)cms_link=([^;]+)/) || [])[1];
