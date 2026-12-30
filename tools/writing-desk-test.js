@@ -3,6 +3,8 @@ const fs = require('fs'), path = require('path'), assert = require('assert'), ro
 const C = require('../static/admin/writing-core.js'), P = require('../static/admin/writing-plan.js'), F = require('../static/admin/writing-fix.js');
 const read = (f) => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'));
 const index = read('public/blog/writing-index.json'), kw = read('static/admin/keywords.json');
+// 還沒寫 2027 流年時的樣子，這樣發了新文章，下面兩個排順序的測試也不會變
+const unwritten = { ...index, posts: index.posts.filter((p) => !/^2027 流年/.test(p.keyword || '')), series: index.series.map((s) => ({ ...s, items: s.items.map((i) => i.keyword === '2027 流年' ? { ...i, slug: '' } : i) })) };
 const failed = (a) => C.check(a, index).filter((x) => !x.ok).map((x) => x.id);
 const top = (title, keyword, body) => C.overlap({ title, body, seo: { keyword } }, index)[0];
 const T = {
@@ -17,7 +19,7 @@ const T = {
   '必修規則': () => { const f = failed({ title: 'x', body: '# 大標\n\n財庫很重要。[這裡](/blog/no-such-post/)\n\n<!-- 藏字 -->' }); ['h1', 'caiku', 'dead', 'hidden', 'anchor'].forEach((k) => assert(f.includes(k), k)); },
   '空白文章不會壞': () => { assert(Array.isArray(C.check({}, index))); assert.deepEqual(C.overlap({}, index), []); assert(C.check({ title: 'x' }, null).length); C.linkIdeas({}, index); },
   '系列設定完整': () => index.series.forEach((s) => { assert(C.TOPIC[s.topic], s.name); s.items.forEach((i) => { assert(i.title, s.name); if (i.slug) assert(index.posts.some((p) => p.slug === i.slug) || i.slug === 'children-palace-guide', i.slug); }); }),
-  '有時間性的題目排前面': () => assert.equal(C.next(index, kw, '2026-12-23')[0].keyword, '2027 流年'),
+  '有時間性的題目排前面': () => assert.equal(C.next(unwritten, kw, '2026-12-23')[0].keyword, '2027 流年'),
   '關鍵字判斷': () => { assert.equal(C.covered('復合儀式有用嗎', index).how, '寫過'); assert.equal(C.covered('紫微斗數 夫妻宮 七殺', index), null); assert.equal(C.covered('紫微斗數 離婚', index).how, '提過'); },
   '熱門度': () => { assert.equal(C.heat('化忌', kw).level, 'hot'); assert.equal(C.heat('調頻復合', kw).level, 'cold'); assert.equal(C.heat('沒量過的字', kw), null); assert.equal(C.shorter('紫微斗數 命宮', kw).word, '命宮'); assert.equal(C.shorter('命宮', kw), null); },
   '留空的地方要補': () => { assert(failed({ title: 'x', body: '這裡【大正補：你的例子】。' }).includes('hole')); assert(!failed({ title: 'x', body: '【提醒】先看命宮。' }).includes('hole')); },
@@ -59,7 +61,7 @@ assert.equal(C.RULES.length, 7); assert.equal(C.AFTER.length, 3);
     assert(/^12\/10 要求建立索引/.test(go(null, { [s]: '2026-12-10' }).text)); assert(/^12\/20 改過/.test(go({ [s]: '2026-12-20' }, { [s]: '2026-12-10' }).text)); assert.equal(go(null, { [s]: '2026-11-01' }).kind, 'none');
   },
   '先寫哪一篇：先看期限，再照排行': () => {
-    const add = (k) => ({ ...index, posts: index.posts.concat(k.map((x, i) => ({ slug: 'n' + i, title: x, keyword: x, url: '/x/' }))) }), f = (k, d) => C.first(add(k), kw, d || '2026-12-24');
+    const add = (k) => ({ ...unwritten, posts: unwritten.posts.concat(k.map((x, i) => ({ slug: 'n' + i, title: x, keyword: x, url: '/x/' }))) }), f = (k, d) => C.first(add(k), kw, d || '2026-12-24');
     assert.deepEqual([f([]).keyword, f([]).by, f([]).rank], ['2027 流年', 'due', 2]); const n = f(['2027 流年']); assert.deepEqual([n.keyword, n.by], ['夫妻宮', 'rank']); assert.notEqual(f(['2027 流年', '夫妻宮']).keyword, '夫妻宮'); assert.equal(f([], '2027-03-01').by, 'rank');
   },
   '同行標題': () => {

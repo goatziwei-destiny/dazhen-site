@@ -86,7 +86,27 @@
   function preview(n) { return api('GET', '/issues/' + n + '/comments?per_page=100').then(function (cs) { var u = ''; cs.forEach(function (c) { if (c.user && c.user.login !== 'cloudflare-workers-and-pages[bot]') return; var m = /successful/i.test(c.body) && c.body.match(/https:\/\/[a-z0-9-]+\.dazhen-site\.pages\.dev/g); if (m) u = m[m.length - 1]; }); return u; }); }
   // 已上線文章的原稿（公開的，沒登入也讀得到）
   function read(path) { return file(path, 'main').then(function (c) { if (!c) throw err('404', '找不到這篇的原稿，請重新整理再試。'); return { path: path, sha: c.sha, text: unb64(c.content) }; }); }
-  var merged = function (n) { return api('GET', '/pulls/' + n).then(function (p) { return !!p.merged_at; }, function () { return false; }); };
+  // 後台那份草稿後來怎麼了：live 發布了、gone 沒發布就關掉（刪掉）了、空白是還在或讀不到
+  var fate = function (n) { return api('GET', '/pulls/' + n).then(function (p) { return { is: p.merged_at ? 'live' : p.state === 'closed' ? 'gone' : '', head: p.head.sha }; }, function () { return { is: '', head: '' }; }); };
+  /* 刪掉後台草稿：關掉那個 PR、刪掉它的分支（跟 Decap 一樣）。只動 cms/blog/ 開頭、還沒發布的。回傳最後的版本，放回來時要用 */
+  function drop(r) {
+    if (String(r.branch).indexOf('cms/blog/') !== 0 || !r.pr) return Promise.reject(err('bad', '這份不在後台草稿，沒有刪。'));
+    if (!token()) return Promise.reject(err('login', '請先登入後台，再回來按一次。'));
+    return api('GET', '/pulls/' + r.pr).then(function (p) {
+      if (p.merged_at) throw err('live', '這篇已經發布了，不能當草稿刪。請重新整理再看一次。');
+      if (p.head.ref !== r.branch || p.base.ref !== 'main') throw err('bad', '後台的草稿對不起來，沒有刪。請重新整理再試。');
+      if (p.state === 'closed') return p.head.sha;
+      return api('PATCH', '/pulls/' + r.pr, { state: 'closed' }).then(function () { return api('DELETE', '/git/refs/heads/' + enc(r.branch)).catch(function () { return null; }); }).then(function () { return p.head.sha; });
+    }).catch(function (e) { throw e.code === '404' ? err('bad', '後台找不到這份草稿，沒有刪。請重新整理再看一次。') : e.code === 'http' || e.code === 'busy' ? err(e.code, 'GitHub 沒有收，草稿還在。過幾分鐘再試一次。') : e.code === 'net' ? err('net', '連不上 GitHub，草稿還在。請檢查網路再試一次。') : e; });
+  }
+  /* 放回來：分支接回原來的版本，再把 PR 打開。同一個網址代稱已經有新的草稿就不動它（taken） */
+  function undrop(r, head) {
+    if (String(r.branch).indexOf('cms/blog/') !== 0 || !r.pr || !head) return Promise.reject(err('taken', ''));
+    if (!token()) return Promise.reject(err('login', '請先登入後台，再回來按一次。'));
+    return none(api('GET', '/git/ref/heads/' + enc(r.branch))).then(function (b) {
+      if (b && b.object.sha !== head) throw err('taken', ''); return b ? null : api('POST', '/git/refs', { ref: 'refs/heads/' + r.branch, sha: head });
+    }).then(function () { return api('PATCH', '/pulls/' + r.pr, { state: 'open' }); }).then(function () { return r.pr; }).catch(function (e) { throw e.code === 'http' || e.code === 'busy' ? err(e.code, 'GitHub 沒有收，還沒放回來。過幾分鐘再試一次。') : e.code === 'net' ? err('net', '連不上 GitHub，還沒放回來。請檢查網路再試一次。') : e; });
+  }
   /* 發布上線：合併這份草稿的 PR。草稿在別處改過、或跟網站現在的版本合不起來，就停下來 */
   function publish(r) {
     if (String(r.branch).indexOf('cms/blog/') !== 0 || !r.pr) return Promise.reject(err('bad', '這份還沒存成草稿，不能發布。'));
@@ -116,5 +136,5 @@
   function gsc() { var t = token(); return fetch('/api/cms/gsc', { headers: t ? { Authorization: 'Bearer ' + t } : {}, cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return { error: 'net' }; }); }
   // 交給 Claude 或 Muse 的對話：送出、看好了沒、中斷。程式在 functions/api/cms/link.js
   function link(d) { var t = token(); return fetch('/api/cms/link', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, t ? { Authorization: 'Bearer ' + t } : {}), body: JSON.stringify(d), cache: 'no-store' }).then(function (r) { return r.status === 404 || r.status === 405 ? { error: 'setup' } : r.json(); }).catch(function () { return { error: 'net' }; }); }
-  window.WritingSave = { link: link, read: read, merged: merged, gsc: gsc, token: token, drafts: drafts, save: save, preview: preview, publish: publish, polish: polish, login: login };
+  window.WritingSave = { link: link, read: read, fate: fate, drop: drop, undrop: undrop, gsc: gsc, token: token, drafts: drafts, save: save, preview: preview, publish: publish, polish: polish, login: login };
 })();
