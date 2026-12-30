@@ -128,7 +128,7 @@
       if (/自殺|憂鬱/.test(text) || (text.match(/懷孕|生育|疾病|生病|手術|離婚協議|監護權|官司|法律|股票|投資|貸款/g) || []).length >= 3) add('should', 'ymyl', /醫師|醫生|婦產科|身心科|諮商|律師|理財顧問|專業人員|專業人士|專業的|找專業|1925|1995/.test(text + JSON.stringify(a.faq)), '規範', '談到健康、法律或金錢，有提醒找專業', '談到健康、法律或金錢，請加一句提醒讀者找專業人員');
     }
     // 個資：草稿放在公開的 GitHub，這一項一定要擋
-    var pii = (body + JSON.stringify(a.faq) + a.description).match(/09\d{2}[-\s]?\d{3}[-\s]?\d{3}|[\w.+-]+@[\w-]+\.[\w.]+|(?:19|20)\d{2}\s*[年/.-]\s*\d{1,2}\s*[月/.-]\s*\d{1,2}\s*日?\s*[^，。\n]{0,6}(?:時|生|點)|民國\s*\d{2,3}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日/);
+    var pii = [body, JSON.stringify(a.faq), a.description, a.title, a.keyword, a.tags.join('、'), a.imageAlt].join('\n').match(/09\d{2}[-\s]?\d{3}[-\s]?\d{3}|[\w.+-]+@[\w-]+\.[\w.]+|(?:19|20)\d{2}\s*[年/.-]\s*\d{1,2}\s*[月/.-]\s*\d{1,2}\s*日?\s*[^，。\n]{0,6}(?:時|生|點)|民國\s*\d{2,3}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日/);
     add('must', 'pii', !pii, '規範', '沒有看到電話、Email 或生辰', '看起來有個人資料「' + (pii ? pii[0].slice(0, 20) : '') + '」。草稿別人也看得到，請先拿掉');
     var hole = places(a, /【[^】\n]{0,30}(?:補|待)[^】\n]{0,30}】/g);
     add('must', 'hole', !hole.length, '規範', '沒有留空的地方', hole.length ? '還有 ' + hole.length + ' 個地方要你補，第一個在' + hole[0].at + '：「' + hole[0].t + '」' : '');

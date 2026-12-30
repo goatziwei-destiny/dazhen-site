@@ -23,7 +23,7 @@ async function fresh(db, who, a, F) {
   let id = str(a.draft_id, 60), was = null, n = 1;
   if (id) { was = await db.get('doc:' + id); if (!was || was.gone || !was.ai || was.ai !== who) return text('找不到這份稿，可能大正已經存進後台或刪掉了。不用再交，把結果告訴大正就好。', true); if (was.rev !== was.airev) return text('大正已經開始改這一份，所以沒有蓋掉。剩下要改的，直接用文字告訴大正。', true); n = (was.n || 1) + 1; }
   else { if ((await db.heads('doc:')).filter((x) => !x.gone).length >= 100) return text('工作台還沒存的稿子太多了，請大正先整理。', true); id = 'a' + rand().replace(/[^\w]/g, '').slice(0, 16); }
-  const rev = was ? was.rev + 1 : 1; await db.put('doc:' + id, { rev, airev: rev, ai: who, n, doc: { id, ...d, at: Date.now(), ai: { by: who, at: Date.now(), notes: tidy(a.notes), seen: false } } }, KEEP);
+  const rev = was ? was.rev + 1 : 1, kept = await db.swap('doc:' + id, { rev, airev: rev, ai: who, n, doc: { id, ...d, at: Date.now(), ai: { by: who, at: Date.now(), notes: tidy(a.notes), seen: false } } }, KEEP, was ? was.rev : 0); if (!kept) return text('大正剛好也在改這一份，所以沒有蓋掉。剩下要改的，直接用文字告訴大正。', true);
   const more = v.must.concat(v.should), done = !more.length || n >= 3;
   return text(`已經放進工作台的「寫到一半」，draft_id：${id}\n` + (more.length ? `還有 ${more.length} 項規範沒過：\n- ${more.join('\n- ')}\n` + (done ? '已經改過兩次，不用再交。把剩下的告訴大正，請大正在工作台處理。' : '請改好，用同一個 draft_id 整篇再交一次。') : '電腦能查的規範都過了。') + (done ? '\n用兩三句話告訴大正：寫好了、哪幾處要補，請大正打開寫作工作台看。不用把全文再貼一次。' : ''));
 }

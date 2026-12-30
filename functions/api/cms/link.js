@@ -20,12 +20,14 @@ export async function onRequestPost({ request, env }) {
     }
     if (d.do === 'put' || d.do === 'drop') {
       if (typeof d.id !== 'string' || !/^[\w-]{3,60}$/.test(d.id)) return json(400, { error: 'bad' }); const k = 'doc:' + d.id, was = await db.get(k);
-      if (d.do === 'drop') { if (was && !was.gone) await db.put(k, { rev: was.rev + 1, gone: true }, KEEP); return json(200, { ok: true }); }
+      if (d.do === 'drop') {   // 帶著版本來刪：別台剛存了新的就不刪
+        if (was && !was.gone && ((d.rev && d.rev !== was.rev) || !(await db.swap(k, { rev: was.rev + 1, gone: true }, KEEP, was.rev)))) return json(200, { clash: true }); return json(200, { ok: true });
+      }
       if (!d.doc || typeof d.doc !== 'object' || Array.isArray(d.doc)) return json(400, { error: 'bad' }); if (JSON.stringify(d.doc).length > 1500000) return json(413, { error: 'long' });
       if (was && !was.gone && was.rev !== d.rev) return json(200, { clash: true }); if (!was && (await db.heads('doc:')).length >= 300) return json(429, { error: 'full' });
-      const rev = (was ? was.rev : 0) + 1; await db.put(k, { ...(was && !was.gone && was.ai ? { ai: was.ai, airev: was.airev, n: was.n } : {}), rev, doc: d.doc }, KEEP); return json(200, { rev });
+      const rev = (was ? was.rev : 0) + 1, kept = await db.swap(k, { ...(was && !was.gone && was.ai ? { ai: was.ai, airev: was.airev, n: was.n } : {}), rev, doc: d.doc }, KEEP, was ? was.rev : 0); return json(200, kept ? { rev } : { clash: true });
     }
-    if (d.do === 'off') { await db.wipe('at:'); await db.wipe('rt:'); return json(200, { apps: [] }); }
+    if (d.do === 'off') { await db.wipe('at:'); await db.wipe('rt:'); await db.wipe('job:'); await db.wipe('last'); return json(200, { apps: [] }); }
     return json(400, { error: 'bad' });
   } catch (e) { return json(502, { error: 'busy' }); }
 }
