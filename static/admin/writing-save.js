@@ -114,5 +114,7 @@
   }
   // Search Console 的數字：由網站自己的程式去拿，金鑰不會到瀏覽器
   function gsc() { var t = token(); return fetch('/api/cms/gsc', { headers: t ? { Authorization: 'Bearer ' + t } : {}, cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return { error: 'net' }; }); }
-  window.WritingSave = { read: read, merged: merged, gsc: gsc, token: token, drafts: drafts, save: save, preview: preview, publish: publish, polish: polish, login: login };
+  // 交給 Claude 或 Muse 的對話：送出、看好了沒、中斷。程式在 functions/api/cms/link.js
+  function link(d) { var t = token(); return fetch('/api/cms/link', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, t ? { Authorization: 'Bearer ' + t } : {}), body: JSON.stringify(d), cache: 'no-store' }).then(function (r) { return r.status === 404 || r.status === 405 ? { error: 'setup' } : r.json(); }).catch(function () { return { error: 'net' }; }); }
+  window.WritingSave = { link: link, read: read, merged: merged, gsc: gsc, token: token, drafts: drafts, save: save, preview: preview, publish: publish, polish: polish, login: login };
 })();

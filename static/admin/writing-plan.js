@@ -93,5 +93,55 @@
     var tot = data.total || { clicks: 0, impressions: 0 };
     return { rows: rows, dup: dup, clicks: tot.clicks, impressions: tot.impressions, thin: tot.impressions < 200 };
   }
-  return { plan: plan, useful: useful, skeleton: skeleton, life: life, yearIdeas: yearIdeas, advise: advise, ganzhi: ganzhi, clean: clean };
+  /* ── Google 的 AI 回答 ── 只有出現次數和點擊；數字少就不算點擊率、不說變多變少 */
+  var PLACE = { twn: '台灣', hkg: '香港', mac: '澳門', chn: '中國', sgp: '新加坡', mys: '馬來西亞', jpn: '日本', kor: '韓國', usa: '美國', can: '加拿大', aus: '澳洲', gbr: '英國' }, DEV = { MOBILE: '手機', DESKTOP: '電腦', TABLET: '平板' };
+  function aiView(data, index) {
+    var A = data && data.ai; if (!A) return null; var all = (data.total || {}).impressions || 0, byDay = {}, sum = function (rows) { var m = {}; arr(rows).forEach(function (r) { var s = slugOf(r.key), k = s || String(r.key).replace(/^https?:\/\/[^/]+/, '').split(/[?#]/)[0] || '/', x = m[k] || (m[k] = { slug: s, path: k, c: 0, i: 0 }); x.c += r.clicks; x.i += r.impressions; }); return m; }, now = sum(A.pages), old = sum(A.prev), t = A.total, b = A.before;
+    var rows = Object.keys(now).map(function (k) { var x = now[k], p = x.slug && index.posts.filter(function (q) { return q.slug === x.slug; })[0]; return { slug: p ? x.slug : '', title: p ? p.title : ({ '/': '首頁', '/booking/': '預約頁', '/blog/': '文章列表' }[k] || k), i: x.i, c: x.c, was: (old[k] || { i: 0 }).i }; }).sort(function (x, y) { return y.i - x.i || y.c - x.c; });
+    arr(A.days).forEach(function (d) { byDay[d.key] = d.impressions; }); var days = [], r = data.range || {}; if (r.startDate && r.endDate) for (var d = new Date(r.startDate); d <= new Date(r.endDate); d = new Date(+d + 864e5)) { var k = d.toISOString().slice(0, 10); days.push({ d: k, i: byDay[k] || 0 }); }
+    var part = function (list, names) { return arr(list).filter(function (x) { return x.impressions; }).sort(function (x, y) { return y.impressions - x.impressions; }).map(function (x) { return { name: names[x.key] || String(x.key).toUpperCase(), i: x.impressions, c: x.clicks }; }); };
+    return { i: t.impressions, c: t.clicks, ctr: t.impressions >= MIN ? t.clicks / t.impressions : null, share: all >= MIN ? Math.min(1, t.impressions / all) : null, was: b.impressions, trend: b.impressions >= 20 && t.impressions >= 20 ? (t.impressions >= b.impressions * 1.3 ? 'up' : t.impressions <= b.impressions * 0.7 ? 'down' : 'same') : '', rows: rows, days: days, places: part(A.countries, PLACE), devices: part(A.devices, DEV) };
+  }
+  /* ── 現在的排名 ── Search Console 的平均名次（最近 4 週），不是現在搜尋看到的那一刻；次數太少的字 Google 不給 */
+  var where = function (p) { p = Math.round(p); return p <= 3 ? 'top' : p <= 10 ? 'one' : p <= 20 ? 'two' : 'far'; }, NAME = { '/': '首頁', '/booking/': '預約頁', '/blog/': '文章列表', '/about/': '關於我', '/services/': '服務項目', '/voice/': '文字版頁面', '/privacy-policy/': '隱私權' };
+  function rankView(data, index) {
+    if (!data || !arr(data.pages).length) return { words: [], posts: [], first: 0, few: true };
+    var name = function (u) { var s = slugOf(u), p = s && index.posts.filter(function (x) { return x.slug === s; })[0], path = String(u).replace(/^https?:\/\/[^/]+/, '').split(/[?#]/)[0] || '/'; return p ? { slug: s, title: p.title, post: p } : { slug: '', title: NAME[path] || (/^\/topics\//.test(path) ? '主題頁：' + (((arr(index.topics).filter(function (t) { return '/topics/' + t.slug + '/' === path; })[0]) || {}).title || path) : path) }; }, W = {};
+    arr(data.queries).forEach(function (r) { var k = norm(r.query), x = W[k] || (W[k] = { q: r.query, i: 0, c: 0, w: 0, best: 0, page: '' }); x.i += r.impressions; x.c += r.clicks; x.w += r.position * r.impressions; if (r.impressions > x.best) { x.best = r.impressions; x.page = r.page; } });
+    var words = Object.keys(W).map(function (k) { var x = W[k], n = name(x.page), p = x.w / x.i, post = n.post; return { q: x.q, i: x.i, c: x.c, p: p, at: where(p), slug: n.slug, title: n.title, miss: !!post && x.i >= 5 && !has([post.title, post.keyword].concat(arr(post.headings), arr(post.faq)).join(' '), x.q) }; }).sort(function (a, b) { return b.i - a.i || a.p - b.p; });
+    var now = group(data.pages), old = group(data.prev), posts = Object.keys(now).map(function (s) { var n = now[s], o = old[s], p = index.posts.filter(function (x) { return x.slug === s; })[0]; return p ? { slug: s, title: p.title, i: n.i, c: n.c, p: n.p, at: where(n.p), was: o && o.i >= 10 && n.i >= 10 ? o.p : 0 } : null; }).filter(Boolean).sort(function (a, b) { return a.p - b.p || b.i - a.i; });
+    return { words: words, posts: posts, first: posts.filter(function (x) { return Math.round(x.p) <= 10; }).length, few: ((data.total || {}).impressions || 0) < 200 };
+  }
+  // 每天的次數補滿 28 天
+  function daily(rows, range) { var m = {}, out = []; arr(rows).forEach(function (d) { m[d.key] = d; }); if (range && range.startDate && range.endDate) for (var d = new Date(range.startDate); d <= new Date(range.endDate); d = new Date(+d + 864e5)) { var k = d.toISOString().slice(0, 10); out.push({ d: k, i: (m[k] || {}).impressions || 0, c: (m[k] || {}).clicks || 0 }); } return out; }
+  /* ── 1～3 個月 ── n：幾個 4 週。第一個月用原本的數字，其他用 spans */
+  function span(data, n) { if (!data) return null; var s = n > 1 && data.spans && data.spans[n]; return n > 1 ? (s ? { range: s.range, pages: s.pages, queries: s.queries, prev: [], total: { impressions: arr(s.pages).reduce(function (a, r) { return a + r.impressions; }, 0) } } : null) : data; }
+  // 每週一點，共 12 週；那一週沒出現就沒有名次（p 是 null，不是 0）。kind：all、pages、queries
+  function weeks(data, kind, key, n) {
+    var T = data && data.trend; if (!T || !T.start) return []; var out = [], k = kind === 'pages' ? key : norm(key || ''), W = {};
+    arr(T[kind]).forEach(function (r) { if (kind === 'pages' ? slugOf(r.k) !== k : kind === 'queries' && norm(r.k) !== k) return; var x = W[r.w] || (W[r.w] = { i: 0, c: 0, s: 0 }); x.i += r.i; x.c += r.c; x.s += r.p * r.i; });
+    for (var w = 12 - Math.min(12, (n || 3) * 4); w < 12; w++) { var d = new Date(+new Date(T.start) + w * 6048e5), x = W[w]; out.push({ d: d.toISOString().slice(0, 10), e: new Date(+d + 6 * 864e5).toISOString().slice(0, 10), i: x ? x.i : 0, c: x ? x.c : 0, p: x && x.i ? x.s / x.i : null }); } return out;
+  }
+  /* ── 查一個字 ── 有名次就列出來；沒有就說你寫了沒，因為「沒寫」和「寫了還沒人看到」要做的事不一樣 */
+  function lookup(word, data, index) {
+    var w = String(word || '').trim(); if (!norm(w)) return null; var ts = C.terms(w), hit = rankView(data, index).words.filter(function (x) { return has(x.q, w); }).sort(function (a, b) { return (norm(b.q) === norm(w)) - (norm(a.q) === norm(w)); }), c = C.covered(w, index), base = norm(w).replace(/^(.{2,})星$/, '$1');
+    if (c && c.how === '寫過') return { word: w, hits: hit, how: 'own', post: c.post };
+    var count = function (p) { return norm(p.text || '').split(base).length - 1 + 3 * (norm([p.title].concat(arr(p.headings)).join(' ')).split(base).length - 1); }, best = index.posts.filter(function (p) { return !p.how; }).map(function (p) { return { p: p, n: count(p) }; }).sort(function (a, b) { return b.n - a.n; })[0];
+    return best && best.n ? { word: w, hits: hit, how: 'part', post: best.p } : { word: w, hits: hit, how: 'new', post: null, terms: ts };
+  }
+  /* ── 每兩週復盤 ── 每篇看五件事，都是查得到的；列的是「可能的原因」，不是一定。full：{ slug: 檢查結果 }，還沒讀到就是不知道 */
+  function review(data, index, today, touched, asked, full) {
+    var adv = advise(data, index, today, touched, asked), three = span(data, 3) || data, Q = {}, seen = {}; arr(three.queries).forEach(function (r) { var s = slugOf(r.page); if (s) (Q[s] = Q[s] || []).push(r); }); arr(data.pages).forEach(function (r) { var s = slugOf(r.page); if (s) seen[s] = (seen[s] || 0) + r.impressions; });
+    var two = function (L) { var x = L.reduce(function (a, r) { a.i += r.i; a.s += (r.p || 0) * r.i; return a; }, { i: 0, s: 0 }); return { i: x.i, p: x.i ? x.s / x.i : null }; };
+    var rows = adv.rows.map(function (r) {
+      var p = index.posts.filter(function (x) { return x.slug === r.slug; })[0], head = [p.title, p.keyword].concat(arr(p.headings), arr(p.faq)).join(' '), qs = (Q[p.slug] || []).sort(function (a, b) { return b.impressions - a.impressions; }), miss = qs.filter(function (x) { return x.impressions >= 3 && !has(head, x.query); })[0], back = index.posts.filter(function (q) { return q !== p && arr(q.links).indexOf(p.slug) >= 0; }).length, idea = back ? null : C.linkIdeas(p, index).back[0], F = full && full[p.slug], bad = F ? F.filter(function (x) { return !x.ok; }) : [], must = bad.filter(function (x) { return x.level === 'must'; });
+      var W = weeks(data, 'pages', p.slug, 1), now = two(W.slice(2)), old = two(W.slice(0, 2)), dir = now.i >= 5 && old.i >= 5 ? (now.p <= old.p - 1 ? 'up' : now.p >= old.p + 1 ? 'down' : 'same') : '';
+      var marks = [{ id: 'seen', name: 'Google 有顯示', no: 'Google 還沒顯示', ok: !!seen[p.slug], fix: '這 4 週沒有人在 Google 看到這篇。到 Search Console 貼上網址，看有沒有被收錄。' }, { id: 'word', name: '有寫到大家搜的字', no: '沒寫到大家搜的字', ok: qs.length ? !miss : null, fix: miss ? '有人搜「' + miss.query + '」看到這篇，但標題和大標題沒寫到。加一段來回答。' : '' }, { id: 'link', name: '有別篇連過來', no: '沒有別篇連過來', ok: back > 0, fix: '沒有別的文章連到這篇。' + (idea ? '可以從〈' + idea.title + '〉連過來。' : '') }, { id: 'rule', name: '符合規範', no: must.length + ' 項不符合規範', ok: F ? !must.length : null, fix: must.length ? must.length + ' 項要改：' + must.slice(0, 3).map(function (x) { return x.text; }).join('；') : '' }];
+      var wrong = marks.filter(function (m) { return m.ok === false; }), wait = r.kind === 'wait'; return { slug: p.slug, title: p.title, post: p, group: wait ? 'wait' : r.act || wrong.length ? 'fix' : 'ok', text: r.text, how: r.act && r.kind !== 'none' ? r.how.filter(function (x) { return !(miss && x.indexOf('「' + miss.query + '」') >= 0); }) : [], marks: marks, now: now, old: old, dir: dir, i: r.i, p: r.p, only: wrong.length === 1 && wrong[0].id === 'seen', score: (r.act && r.kind !== 'none' ? (r.rank || 0) * 10 : 0) + (miss ? 15 : 0) + must.length * 5 + wrong.length * 3 + Math.min(9, r.i / 5) };
+    }).sort(function (a, b) { return b.score - a.score || b.i - a.i; });
+    var g = function (k) { return rows.filter(function (r) { return r.group === k; }); }; return { fix: g('fix'), wait: g('wait'), ok: g('ok'), dup: adv.dup, thin: adv.thin };
+  }
+  // 上次復盤滿兩週就該看了
+  function due(last, today) { if (!last) return { due: true, next: today, first: true }; var n = new Date(+new Date(last) + 14 * 864e5).toISOString().slice(0, 10); return { due: today >= n, next: n, first: false }; }
+  return { span: span, weeks: weeks, lookup: lookup, review: review, due: due, rankView: rankView, daily: daily, aiView: aiView, plan: plan, useful: useful, skeleton: skeleton, life: life, yearIdeas: yearIdeas, advise: advise, ganzhi: ganzhi, clean: clean };
 });
