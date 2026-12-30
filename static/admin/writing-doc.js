@@ -64,7 +64,7 @@
       [].forEach.call(p.childNodes, function (n) {
         var t = n.nodeName, s; if (!(n.nodeType === 1 && (BLOCK.test(t) || n.querySelector('p,h1,h2,h3,h4,ul,ol,blockquote')))) { buf += out(n); return; }
         flush();
-        if (/^H[1-6]$/.test(t)) { s = [].map.call(n.childNodes, function (c) { return out(c, true); }).join('').replace(/\s*\n\s*/g, ' ').trim(); if (s) B.push('#'.repeat(+t[1]) + ' ' + stars(s)); }
+        if (/^H[1-6]$/.test(t)) [].map.call(n.childNodes, function (c) { return out(c, true); }).join('').split('\n').map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (x, i) { B.push((i ? '' : '#'.repeat(+t[1]) + ' ') + stars(x)); });   // 標題只有第一行，換行後面的是內文
         else if (t === 'HR') B.push('---');
         else if (t === 'UL' || t === 'OL') { var i = 0, r = []; (function list(u) { [].forEach.call(u.children, function (li) { if (/^(UL|OL)$/.test(li.nodeName)) return list(li); var c = li.cloneNode(true); [].forEach.call(c.querySelectorAll('ul,ol'), function (x) { x.remove(); }); var s = [].map.call(c.childNodes, function (x) { return out(x); }).join('').replace(/\s*\n\s*/g, ' ').trim(); if (s) r.push((t === 'OL' ? ++i + '. ' : '- ') + stars(s)); [].forEach.call(li.children, function (x) { if (/^(UL|OL)$/.test(x.nodeName)) list(x); }); }); })(n); if (r.length) B.push(r.join('\n')); }
         else if (t === 'BLOCKQUOTE') { s = toMd(n); if (s) B.push(s.split('\n').map(function (x) { return x ? '> ' + x : '>'; }).join('\n')); }

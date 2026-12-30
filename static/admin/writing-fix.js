@@ -47,6 +47,7 @@
     var links = function (t, f) { return t.replace(LINK, function (m, x, w, u, r) { var y = f(w, u, r, m.slice(x.length)); return y == null ? m : x + y; }); };
     each('h1', '最大標題改成大標題', function (t) { return t.replace(/^#\s/gm, '## '); });
     if (bad.h1) bad.skip = 1; var last = 1; each('skip', '標題層級接回來', function (t) { return t.replace(/^(#{2,6})(\s)/gm, function (m, s, sp) { var l = Math.min(s.length, last + 1); last = l; return new Array(l + 1).join('#') + sp; }); });
+    each('h-stuck', '內文從標題裡分出來', function (t, i) { return C.stuck(t, i && C.blocks(G[i - 1].text).pop()) || t; });
     each('hidden', '拿掉看不見的註解', function (t) { return t.replace(/<!--[\s\S]*?-->/g, '').trim(); });
     each('old-url', '換成正式的網址', function (t) { return t.replace(OLD, function (m, p) { return p || '/'; }); });
     if (posts.length) each('dead', '連到不存在的文章，改回文字', function (t) { return links(t, function (w, u) { var s = slugIn(u); return s && !by[s] ? w : null; }); });
