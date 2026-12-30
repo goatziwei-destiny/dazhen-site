@@ -140,3 +140,4 @@ p.tip{margin:10px 0 0}#tips{margin-top:28px;padding:14px 18px;background:var(--w
 .lh{display:flex;justify-content:space-between;align-items:center;gap:10px}.steps{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
 .steps button{width:38px;padding:0}.steps .ok{background:var(--ok-bg);color:var(--ok);border-color:transparent}.steps [aria-current=true]{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold);font-weight:700}
 .got{max-height:46vh;overflow:auto;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:var(--paper);margin:0 0 12px}#ai input[type=url]{margin:6px 0 2px}#dsug{margin-top:8px}
+.item small.new1{color:var(--warm);font-weight:700}.oneline{margin:12px 0 0}.oneline .say1{margin:6px 0 10px;padding:10px 14px;background:var(--paper);border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}.oneline .row{margin:0 0 6px}.first .note .r{border-top:0}

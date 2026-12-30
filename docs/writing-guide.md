@@ -197,9 +197,13 @@ seo:
 
 1. Cloudflare：建立一個 D1 資料庫，再到 Pages 的 dazhen-site →「設定」→「繫結」，在正式環境新增 D1 資料庫，變數名稱 `DESK_DB`，重新部署。
 2. Claude：在 https://claude.ai/customize/connectors 新增自訂連接器，網址 `https://starrygoat.com/api/cms/mcp`，按連接，看完說明頁按同意，用 GitHub 登入。Muse：在對話裡請它建立自訂連接器，用同一個網址，方式選 Streamable HTTP 和 OAuth（還沒實際試過）。
-3. 工作台按「AI 校正」→「打開 Claude」，把複製好的那句話貼上送出。
+3. GitHub：在「大正網站後台」這個 OAuth App 的設定，授權後的網址要有 `https://starrygoat.com/api/cms/callback/link`，不然登入會出現 redirect_uri 錯誤（2026-12-30 已加）。
+4. 改舊文章或一段一段寫：工作台按「AI 校正」或「帶我寫」→「打開 Claude」，把複製好的那句話貼上送出。
+5. 寫新的一篇：直接在 Claude 或 Muse 說「用寫作工作台幫我寫一篇〈題目〉，寫好直接放進工作台」。AI 會用 get_rules 拿規範和架構，用 new_draft 交稿；工作台當場檢查，沒過的會請它改，最多改兩次。大正動過的稿它不能再蓋掉。
 
-程式：functions/api/cms/mcp.js（給 AI 用）、link.js（給工作台用）、mcp/ 和 callback/link.js（登入）、lib/desk-link.js（共用）、static/.well-known/（說明檔）。測試：`node tools/desk-link-test.mjs`。這個連接只能讀交辦的那一篇、交回建議或草稿；不能存檔、發布，也碰不到客人資料。文章在 D1 最多放一天，GitHub 的權杖不存。登入完只准回到 desk-link.js 的 APPS 那幾個網址，Muse 的是照第三方資料寫的，不通的話先查這裡。要中斷：「AI 校正」→「固定用同一個對話、中斷連接」。
+**自動備份**：還沒存進後台的稿子，登入時會自動留一份在同一個 D1（不公開），換電腦登入就看得到，清瀏覽器也還在。正本是後台草稿（GitHub）：存進後台、發布或刪掉後，備份就清掉。沒動的稿留 90 天。兩台都改過同一篇，兩份都會留著。封面圖太大時只備份文字。
+
+程式：functions/api/cms/mcp.js（給 AI 用）、link.js（給工作台用）、mcp/ 和 callback/link.js（登入）、lib/desk-link.js（共用）、static/.well-known/（說明檔）。測試：`node tools/desk-link-test.mjs`。規範和檢查在 lib/desk-write.js，直接用 static/admin/writing-core.js 和 writing-plan.js，不要另外抄一份。AI 只能讀交辦的那一篇和寫稿規範、交回建議或草稿；不能存進後台、發布，讀不到其他稿子，也碰不到客人資料。交辦的文章在 D1 最多放一天，GitHub 的權杖不存。登入完只准回到 desk-link.js 的 APPS 那幾個網址，Muse 的是照第三方資料寫的，不通的話先查這裡。要中斷：「AI 校正」→「固定用同一個對話、中斷連接」。
 
 不想用了：在 Search Console 移除那個使用者，或在 Google Cloud 刪掉金鑰。
 
