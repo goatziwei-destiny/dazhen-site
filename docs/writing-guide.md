@@ -216,7 +216,7 @@ seo:
 
 **自動備份**：還沒存進後台的稿子，登入時會自動留一份在同一個 D1（不公開），換電腦登入就看得到，清瀏覽器也還在。正本是後台草稿（GitHub）：存進後台、發布或刪掉後，備份就清掉。沒動的稿留 90 天。兩台都改過同一篇，兩份都會留著。封面圖太大時只備份文字。
 
-程式：functions/api/cms/mcp.js（給 AI 用）、link.js（給工作台用）、mcp/ 和 callback/link.js（登入）、lib/desk-link.js（共用）、static/.well-known/（說明檔）。測試：`node tools/desk-link-test.mjs`。規範和檢查在 lib/desk-write.js，直接用 static/admin/writing-core.js 和 writing-plan.js，不要另外抄一份。AI 只能讀交辦的那一篇（接上的 AI 都讀得到，中斷連接就清掉）和寫稿規範、交回建議或草稿；不能存進後台、發布，讀不到其他稿子，也碰不到客人資料。交辦的文章在 D1 最多放一天，GitHub 的權杖不存。登入完只准回到 desk-link.js 的 APPS 那幾個網址，Muse 的 2026-12-30 接通過。要中斷：「交給 AI 校正」→「固定用同一個對話、中斷連接」。
+程式：functions/api/cms/mcp.js（給 AI 用）、link.js（給工作台用）、mcp/ 和 callback/link.js（登入）、lib/desk-link.js（共用）、static/.well-known/（說明檔）。測試：`node tools/desk-link-test.mjs`。規範和檢查在 lib/desk-write.js，直接用 static/admin/writing-core.js 和 writing-plan.js，不要另外抄一份。AI 只能讀交辦的那一篇（接上的 AI 都讀得到，中斷連接就清掉）和寫稿規範、交回建議或草稿；不能存進後台、發布，讀不到其他稿子，也碰不到客人資料。每次交辦都帶篇名：貼給 AI 的那句、get_task 開頭、結果視窗都會寫是哪一篇；篇名對不上不給讀，交回的段落和原文幾乎都不同會先退一次；換一篇交辦時，工作台先問上一篇要不要等。交辦的文章在 D1 最多放一天，GitHub 的權杖不存。登入完只准回到 desk-link.js 的 APPS 那幾個網址，Muse 的 2026-12-30 接通過。要中斷：「交給 AI 校正」→「固定用同一個對話、中斷連接」。
 
 不想用了：在 Search Console 移除那個使用者，或在 Google Cloud 刪掉金鑰。
 
