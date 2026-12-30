@@ -11,7 +11,7 @@
   (function () { try { var o = JSON.parse(localStorage.getItem('dazhen-writing-draft') || 'null'); if (o && (o.title || o.body)) { var d = blank(); d.title = o.title || ''; d.keyword = o.keyword || ''; d.description = o.description || ''; d.body = o.body || ''; DB.docs[d.id] = d; DB.cur = d.id; } localStorage.removeItem('dazhen-writing-draft'); } catch (e) { /* 沒有舊稿 */ } })();
   function blank() { return { id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title: '', keyword: '', description: '', body: '', slug: '', sub: '', tags: [], faq: [], image: '', imageAlt: '', imageData: '', autoSlug: true, autoSub: true, at: 0, remote: null, front: null, dirty: false }; }
   var has = function (d) { return !!(d.title.trim() || d.body.trim() || d.keyword.trim() || d.description.trim()); };
-  function persist() { clearTimeout(syT); if (syOn()) syT = setTimeout(sync, 6000); return local(); }
+  function persist() { if (DB.trash) DB.trash = trash(); clearTimeout(syT); if (syOn()) syT = setTimeout(sync, 6000); return local(); }
   function local() { if (behind()) { halt(); return false; } try { var t = JSON.stringify(DB); localStorage.setItem(KEY, t); mine = t; return true; } catch (e) { say('這台電腦的瀏覽器存不下了，請先按「存成草稿」。', true); return false; } }
   // 別的分頁寫過：它改的和我改的不是同一篇，就合在一起；同一篇兩邊都有份，這一頁停手
   function behind() {
@@ -176,7 +176,7 @@
   function left() {
     var L = [h('button', { type: 'button', className: 'new', onClick: function () { open(blank()); if ($('idea')) $('idea').focus(); } }, '寫新的一篇')], act = live(), docs = Object.keys(DB.docs).map(function (k) { return DB.docs[k]; }).filter(function (d) { return has(d) || d === cur && d.remote; }).sort(function (a, b) { return b.at - a.at; });
     var only = remote.filter(function (r) { return r.doc && !docs.some(function (d) { return d.remote && d.remote.branch === r.branch; }); });
-    L.push(h('section', null, h('h2', null, '寫到一半'), docs.length || only.length ? h('ul', null, docs.map(function (d) { return h('li', null, h('button', { type: 'button', className: 'item', 'aria-current': String(d === cur), onClick: function () { open(d); } }, dot('draft'), h('span', { className: 't' }, d.title || d.keyword || '還沒有標題', h('small', { className: d.ai && !d.ai.seen ? 'new1' : '' }, d.ai && !d.ai.seen ? d.ai.by + ' 剛寫好，還沒看' : d.remote ? (d.dirty ? '有修改還沒存' + (backed(d) ? '，有備份' : '') : '在後台草稿') : backed(d) ? '還沒存進後台，有備份' : '只在這台電腦')))); }), only.map(function (r) { return h('li', null, h('button', { type: 'button', className: 'item', onClick: function () { openRemote(r); } }, dot('draft'), h('span', { className: 't' }, r.doc.title || '還沒有標題', h('small', null, '在後台草稿')))); })) : h('p', { className: 'sub' }, '目前沒有。'), remoteState === 'login' ? h('p', { className: 'sub' }, '登入過期了，請重新登入，才看得到後台的草稿。這台電腦的都在。') : remoteState === 'fail' ? h('p', { className: 'sub' }, '後台的草稿暫時讀不到，這台電腦的都在。') : null));
+    L.push(h('section', null, h('h2', null, '寫到一半'), docs.length || only.length ? h('ul', null, docs.map(function (d) { return h('li', { className: 'mine' }, h('button', { type: 'button', className: 'item', 'aria-current': String(d === cur), onClick: function () { open(d); } }, dot('draft'), h('span', { className: 't' }, d.title || d.keyword || '還沒有標題', h('small', { className: d.ai && !d.ai.seen ? 'new1' : '' }, d.ai && !d.ai.seen ? d.ai.by + ' 剛寫好，還沒看' : d.remote ? (d.dirty ? '有修改還沒存' + (backed(d) ? '，有備份' : '') : '在後台草稿') : backed(d) ? '還沒存進後台，有備份' : '只在這台電腦'))), delBtn(d.title || d.keyword, function () { del(d); })); }), only.map(function (r) { return h('li', { className: 'mine' }, h('button', { type: 'button', className: 'item', onClick: function () { openRemote(r); } }, dot('draft'), h('span', { className: 't' }, r.doc.title || '還沒有標題', h('small', null, '在後台草稿'))), delBtn(r.doc.title, function () { del(Object.assign(blank(), r.doc, { remote: { branch: r.branch, path: r.path, sha: r.sha, pr: r.pr, isNew: r.isNew }, at: Date.now() })); })); })) : h('p', { className: 'sub' }, '目前沒有。'), bin(), remoteState === 'login' ? h('p', { className: 'sub' }, '登入過期了，請重新登入，才看得到後台的草稿。這台電腦的都在。') : remoteState === 'fail' ? h('p', { className: 'sub' }, '後台的草稿暫時讀不到，這台電腦的都在。') : null));
     if (act) {
       var dup = C.seriesIssues(all()), busy = docs.concat(only.map(function (r) { return r.doc; }));
       L.push(h('section', null, h('h2', null, '文章系列'), h('div', { className: 'key sub' }, h('span', null, dot('live'), '已上線'), h('span', null, dot('draft'), '草稿'), h('span', null, dot(''), '還沒寫')), h('p', { className: 'sub' }, dup.length ? h('b', { style: { color: 'var(--must)' } }, '有 ' + dup.length + ' 個題目重複，下面用紅字標出來。') : '題目沒有重複。照這個順序寫，讀的人比較好懂。'),
@@ -740,13 +740,44 @@ h('div', { className: 'row foot' }, h('button', { type: 'button', className: 'go
       if (ix) { var li = C.linkIdeas(a, live()).out; if (li.length) out.push(fold('link', '可以連的文章', h('ul', null, li.map(function (l) { return h('li', { className: 'r' }, h('div', null, l.title, h('div', { className: 'sub' }, l.tag)), h('button', { type: 'button', onMouseDown: null, onClick: function () { putLink(l); } }, '插入')); })), !idea && !must.length)); }
       if (cur.keyword.trim()) out.push(fold('peer', '同行怎麼下標題', serp(cur.keyword.trim())));
       if (fresh(cur) && !isLive(cur)) out.push(fold('muse', '請 AI 寫這篇', [h('p', null, '它只用你發過的貼文，缺的地方留【大正補】。寫好會自動檢查。'), h('button', { type: 'button', onClick: function () { helpWrite({ title: cur.title, keyword: cur.keyword, from: cur.id }); } }, '幫我寫')], true));
-      if (has(cur) && !(isLive(cur) && !cur.dirty)) out.push(h('p', { style: { marginTop: '18px' } }, h('button', { type: 'button', onClick: remove }, isLive(cur) ? '放棄這次的修改' : cur.remote ? '從這台電腦移除' : '刪掉這份稿')));
+      if (has(cur) && !(isLive(cur) && !cur.dirty)) out.push(h('p', { style: { marginTop: '18px' } }, h('button', { type: 'button', onClick: function () { del(cur); } }, isLive(cur) ? '放棄這次的修改' : '刪除這份草稿')));
     }
     box.replaceChildren.apply(box, out.filter(Boolean)); box.scrollTop = at; $('dockr').hidden = !on; $('dockr').textContent = n ? '提醒（要修 ' + n + '）' : '提醒';
     $('kwheat').replaceChildren.apply($('kwheat'), cur.keyword.trim() ? [hotTag(cur.keyword.trim())].filter(Boolean) : []);
   }
   var charts = {}; function heatNode(k) { return charts[k] || (charts = {}, charts[k] = V.heatChart(k)); }   // 重畫時留著同一張圖，不重新載入
-  function remove() { if (!confirm(isLive(cur) ? '只會丟掉這次的修改，網站上的文章不變。要放棄嗎？' : cur.remote ? '只會從這台電腦移除，後台那份草稿還在。要移除嗎？' : (DB.sync || {})[cur.id] ? '備份也會一起刪掉，找不回來。要刪嗎？' : '這份稿只在這台電腦，刪掉就找不回來。要刪嗎？')) return; delete DB.docs[cur.id]; open(blank()); }
+  /* 刪除草稿：這台電腦、自動備份、後台草稿一起刪。先放進「最近刪除」（DB.trash，只在這台電腦），30 天內可以放回來。已上線的文章不會動到 */
+  var nameOf = function (d) { return '〈' + (d.title.trim() || d.keyword.trim() || '還沒有標題') + '〉'; }, deling = {};
+  function trash() { return (DB.trash || []).filter(function (t) { return t && t.doc && Date.now() - t.at < 30 * 864e5; }); }
+  function bury(d, head) {
+    var L = [{ at: Date.now(), head: head || '', doc: d }].concat(trash().filter(function (t) { return t.doc.id !== d.id; })); while (L.length > 1 && (L.length > 30 || JSON.stringify(L).length > 1500000)) L.pop();   // 太多就先清最舊的
+    DB.trash = L; delete DB.docs[d.id];
+  }
+  function delBtn(t, go) { return h('button', { type: 'button', className: 'del', 'aria-label': '刪除〈' + (t || '還沒有標題') + '〉', onClick: go }, '刪除'); }
+  function del(d) {
+    var r = d.remote && d.remote.pr ? d.remote : null, old = !!d.remote && d.remote.isNew === false; if (deling[d.id] || (r && deling[r.branch])) return; if (r && !S.token()) return login(function () { del(d); });
+    if (!confirm((isLive(d) ? '要放棄' + nameOf(d) + '這次的修改嗎？' : '要刪除' + nameOf(d) + '嗎？') + '\n\n' + (old ? '只會刪掉這次的修改，網站上的文章不變。' : r ? '後台那份草稿也會一起刪掉。' : '') + '30 天內，可以在這台電腦的「最近刪除」放回來。')) return;
+    var end = function () { delete deling[d.id]; if (r) delete deling[r.branch]; }; deling[d.id] = 1; if (r) { deling[r.branch] = 1; say('刪除中…'); }
+    return (r ? S.drop(r) : Promise.resolve('')).then(function (head) {
+      end(); bury(d, head); if (r) remote = remote.filter(function (x) { return x.branch !== r.branch; }); if (d === cur) { open(blank()); top(); } else { persist(); draw(); }
+      var t = DB.trash[0]; say([h('span', null, '刪掉' + nameOf(d) + '了。'), ' ', h('button', { type: 'button', onClick: function () { unbury(t); } }, '放回來')]);
+    }, function (x) { end(); status(); oops(x, function () { del(d); }); });
+  }
+  function unbury(t) {
+    t = trash().filter(function (x) { return x.doc.id === t.doc.id; })[0]; if (!t) return; var d = t.doc, r = d.remote && d.remote.pr ? d.remote : null; if (deling[d.id]) return; if (r && !S.token()) return login(function () { unbury(t); });
+    var put = function (n, note) { delete deling[d.id]; DB.trash = trash().filter(function (x) { return x.doc.id !== d.id; }); if (n) openRemote(n); else { d.at = Date.now(); open(d); } if (note || !cur.remote || cur.dirty) say(note || nameOf(d) + '放回來了。'); };
+    if (!r) return put(); deling[d.id] = 1; say('放回來…');
+    return S.undrop(r, t.head).then(function () {
+      return readDrafts().catch(function () { return null; }).then(function () { var n = remote.filter(function (x) { return x.branch === r.branch; })[0]; put(n && !d.dirty && n.sha !== r.sha ? n : null); });   // 刪的時候後台那份比較新：打開後台那份
+    }, function (x) {
+      if (x.code !== 'taken') { delete deling[d.id]; return oops(x, function () { unbury(t); }); }
+      if (r.isNew === false) d.remote = Object.assign({}, r, { pr: 0, live: true }); else { d.remote = null; d.front = null; } d.dirty = true; put(null, nameOf(d) + '放回來了，但後台那份接不回去，請再存一次草稿。');
+    });
+  }
+  function bin() {
+    var L = trash(); if (!L.length) return null; var det = h('details', { className: 'bin', open: !!opened['最近刪除'] }, h('summary', null, '最近刪除 ', h('span', { className: 'sub' }, String(L.length))), h('p', { className: 'sub' }, '最多留 30 天，只在這台電腦。'), h('ul', null, L.map(function (t) { var a = new Date(t.at); return h('li', { className: 'mine' }, h('span', { className: 't' }, t.doc.title || t.doc.keyword || '還沒有標題', h('small', null, (a.getMonth() + 1) + '/' + a.getDate() + ' 刪除')), h('button', { type: 'button', className: 'del', 'aria-label': '放回來' + nameOf(t.doc), onClick: function () { unbury(t); } }, '放回來')); })));
+    det.firstChild.addEventListener('click', function () { opened['最近刪除'] = !det.open; }); return det;
+  }
   var sel = null; document.addEventListener('selectionchange', function () { var s = getSelection(); if (s.rangeCount && bodyEl.contains(s.anchorNode)) sel = s.getRangeAt(0).cloneRange(); });
   function caret() { var s = getSelection(); if (document.activeElement === bodyEl && s.rangeCount && bodyEl.contains(s.anchorNode)) return; bodyEl.focus(); s = getSelection(); if (sel && bodyEl.contains(sel.startContainer)) { s.removeAllRanges(); s.addRange(sel); } else { s.selectAllChildren(bodyEl); s.collapseToEnd(); } }
   // 換成列點或標題後，瀏覽器有時會把游標丟回行首；照字數放回原位
@@ -808,10 +839,15 @@ h('div', { className: 'row foot' }, h('button', { type: 'button', className: 'go
   // 打開頁面、重新登入後讀草稿：讀不到也不擋寫文章
   function firstDrafts() { return readDrafts().then(draw, function (x) { remoteState = x.code === 'login' ? 'login' : 'fail'; draw(); if (x.code === 'login') oops(x); }); }
   function readDrafts() { return S.drafts().then(function (rs) { remote = rs.map(function (x) { return Object.assign(x, { doc: fromDraft(x.text) }); }); remoteState = 'ok'; return tidy(); }); }
-  // 已經在後台發布的：沒有新修改就從「寫到一半」拿掉，有的話改成修改已上線的那篇
+  // 已經在後台發布的：沒有新修改就從「寫到一半」拿掉，有的話改成修改已上線的那篇。在別台刪掉的：沒有新修改就一起收進「最近刪除」，有的話留著當還沒存的稿
   function tidy() {
-    var gone = Object.keys(DB.docs).map(function (k) { return DB.docs[k]; }).filter(function (d) { return d.remote && d.remote.pr && !remote.some(function (r) { return r.branch === d.remote.branch; }); });
-    return Promise.all(gone.map(function (d) { return S.merged(d.remote.pr).then(function (yes) { if (!yes) return; mark(d.slug, { live: Date.now(), title: d.title }); if (d.dirty) d.remote = Object.assign({}, d.remote, { pr: 0, isNew: false, live: true }); else { delete DB.docs[d.id]; if (cur === d) open(blank()); } }); })).then(persist);
+    var gone = Object.keys(DB.docs).map(function (k) { return DB.docs[k]; }).filter(function (d) { return d.remote && d.remote.pr && !deling[d.id] && !remote.some(function (r) { return r.branch === d.remote.branch; }); });
+    return Promise.all(gone.map(function (d) { var n = d.remote.pr; return S.fate(n).then(function (f) {
+      if (!f.is || DB.docs[d.id] !== d || !d.remote || d.remote.pr !== n) return;
+      if (f.is === 'live') { mark(d.slug, { live: Date.now(), title: d.title }); if (d.dirty) d.remote = Object.assign({}, d.remote, { pr: 0, isNew: false, live: true }); else { delete DB.docs[d.id]; if (cur === d) open(blank()); } return; }
+      if (d.dirty) { if (d.remote.isNew === false) d.remote = Object.assign({}, d.remote, { pr: 0, live: true }); else { d.remote = null; d.front = null; } return; }
+      bury(d, f.head); if (cur === d) { open(blank()); say(nameOf(d) + '在別的地方刪掉了，所以這裡收進「最近刪除」。'); }
+    }); })).then(persist);
   }
   function dock() { [].forEach.call(document.querySelectorAll('.dock [data-side]'), function (b) { b.setAttribute('aria-expanded', String(document.body.classList.contains(b.dataset.side))); }); }
 
