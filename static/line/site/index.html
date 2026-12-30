@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>大正．命理諮詢</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f8f5ef;color:#1b2845;font:16px/1.7 "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}a{color:#1b2845}</style></head>
+<body><p>正在打開官方網站…<br><a href="/">沒有自動打開請按這裡</a></p>
+<script>
+// LINE 選單「官方網站」（12/30 大正）：從大正的聊天室打開這一頁 → 用客人的身分傳出「官方網站」四個字（大正的聊天室才看得到他）→ 直接到官網首頁。
+// LINE 規定：要從聊天室打開、LIFF 開了 chat_message.write 權限、客人按過允許，才傳得出去。傳不了也一定打開官網，不讓客人卡在這裡。
+(function () {
+  var LIFF_ID = '';   // LINE Developers 建立「官方網站」LIFF 之後填進來（Endpoint URL：https://starrygoat.com/line/site/）
+  var gone = false, KEY = 'dz_line_site';
+  function go() { if (gone) return; gone = true; location.replace('/'); }
+  function sentBefore() { try { return Date.now() - Number(sessionStorage.getItem(KEY) || 0) < 60000; } catch (e) { return false; } }   // 重新整理、按上一頁：不重傳
+  if (!LIFF_ID || sentBefore()) return go();
+  var s = document.createElement('script'), t = setTimeout(go, 6000);   // LINE 的程式載不下來：最多等 6 秒
+  s.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js'; s.onerror = go;
+  s.onload = function () {
+    liff.init({ liffId: LIFF_ID }).then(function () {
+      if (!liff.isInClient()) return go();   // 電腦版 LINE、一般瀏覽器：不能代傳
+      clearTimeout(t); setTimeout(go, 4000);
+      return liff.sendMessages([{ type: 'text', text: '官方網站' }]).then(function () { try { sessionStorage.setItem(KEY, String(Date.now())); } catch (e) {} go(); });
+    }).catch(go);
+  };
+  document.head.appendChild(s);
+})();
+</script></body></html>
