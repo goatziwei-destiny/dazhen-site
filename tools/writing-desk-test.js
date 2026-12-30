@@ -97,6 +97,13 @@ assert.equal(C.RULES.length, 7); assert.equal(C.AFTER.length, 3);
     const t = F.advice('kw-title', { ...art({ ...base, title: '感情怎麼看', body: '' }) }, index).use; assert(t.length && t.every((u) => u.text.length <= 32 && u.text.includes('夫妻宮'))); assert(F.advice('faq', art({ ...base, body: '' }), index).use[0].item.add.length >= 2);
     index.posts.forEach((p) => { const b = fs.readFileSync(path.join(root, 'content/blog', p.file), 'utf8').replace(/\r/g, '').replace(/^---\n[\s\S]*?\n---\n/, '').trim(), a = { ...p, body: b, image: 'x', imageAlt: '兩個人' }, must = (d) => C.check(d, index).filter((q) => !q.ok && q.level === 'must').length; assert(must({ ...a, ...F.apply({ body: b, faq: [], tags: [] }, F.fixes(a, index, kw, '2026-12-29', { live: true }).filter((q) => q.k === 'body')) }) <= must(a), p.slug); });
   },
+  '7 條的引導和名詞清單': () => {
+    assert.deepEqual(Object.keys(C.GUIDE), C.RULES.map((x) => x[0])); Object.values(C.GUIDE).forEach((g) => { assert(g.look && g.fix && g.was && g.now); assert(!/財庫|開運|改運|注定|保證/.test(JSON.stringify(g))); if (g.fill) assert.equal(C.check({ title: 'a', body: g.fill }, index).filter((x) => x.id === 'hole')[0].ok, false, '沒填完要擋下來'); });
+    const P = (b) => C.read({ title: 'a', body: b }).filter((x) => x.id === 'plain')[0].show, no = (b) => P(b).filter((x) => !x.ok).map((x) => x.h);
+    assert.deepEqual(no('先看命宮、財帛宮（怎麼賺錢）和田宅宮。'), ['命宮', '田宅宮'], '一個名詞有括號，不代表整句都解釋了');
+    assert.deepEqual(no('財帛宮看的是你怎麼賺錢。'), []); assert.deepEqual(no('先看財帛宮。它講你怎麼賺錢。'), []); assert.deepEqual(no('先看財帛宮和命宮。它講你怎麼賺錢。'), ['財帛宮', '命宮']);
+    assert.deepEqual(no('借星、廟旺、落陷、祿存、擎羊都先不用管。'), ['借星', '廟旺', '落陷', '祿存', '擎羊']); assert.deepEqual(no('紫微斗數是一種命理。'), []);
+    const all = '命宮兄弟宮夫妻宮子女宮財帛宮疾厄宮遷移宮交友宮官祿宮田宅宮福德宮父母宮。'; assert.equal(P(all).length, 12, '全部列出，不只 8 個'); assert.equal(P(all + '\n\n' + all).length, 12, '同一個名詞只列一次'); },
   '7 條逐條看': () => { const b = '很多人看財帛宮會先擔心。\n\n其實先看主星就好。\n\n## 財帛宮先看什麼\n\n財帛宮看的是你怎麼賺錢。再看化忌。\n\n## 空的\n\n## 整理一下\n\n- 先看主星\n\n我在諮詢時常看到有人先看缺點。\n\n今天先找出你的主星。\n\n## 參考資料\n\n某網站', L = C.read({ title: '財帛宮怎麼看', body: b }), g = (id) => L.filter((x) => x.id === id)[0];
     assert.deepEqual(L.map((x) => x.id), C.RULES.map((x) => x[0])); assert(L.every((x) => x.ask && x.key)); assert.equal(g('answer').show.length, 2); assert.equal(g('answer').top, '財帛宮怎麼看'); assert.deepEqual(g('lead').show.map((x) => [x.h, x.t]), [['財帛宮先看什麼', '財帛宮看的是你怎麼賺錢。'], ['空的', '']]); assert.equal(g('promise').show.length, 3); assert(/諮詢/.test(g('unique').show[0].t)); assert(/今天先找出/.test(g('next').show[1].t), '參考資料不算結尾');
     assert.equal(g('plain').show.filter((x) => x.h === '主星').length, 1, '同一個詞只看第一次'); assert(!g('plain').show.filter((x) => x.h === '化忌')[0].ok);
