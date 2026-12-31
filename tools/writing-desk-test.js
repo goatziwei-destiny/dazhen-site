@@ -3,6 +3,8 @@ const fs = require('fs'), path = require('path'), assert = require('assert'), ro
 const C = require('../static/admin/writing-core.js'), P = require('../static/admin/writing-plan.js'), F = require('../static/admin/writing-fix.js');
 const read = (f) => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8'));
 const index = read('public/blog/writing-index.json'), kw = read('static/admin/keywords.json');
+// 還沒寫 2027 流年時的樣子，這樣發了新文章，下面兩個排順序的測試也不會變
+const unwritten = { ...index, posts: index.posts.filter((p) => !/^2027 流年/.test(p.keyword || '')), series: index.series.map((s) => ({ ...s, items: s.items.map((i) => i.keyword === '2027 流年' ? { ...i, slug: '' } : i) })) };
 const failed = (a) => C.check(a, index).filter((x) => !x.ok).map((x) => x.id);
 const top = (title, keyword, body) => C.overlap({ title, body, seo: { keyword } }, index)[0];
 const T = {
@@ -13,11 +15,19 @@ const T = {
   '沒寫過的題目不誤報': () => assert.equal(top('官祿宮怎麼看：你適合什麼工作', '官祿宮').level, 'low'),
   '編輯自己時不算撞題': () => assert(!C.overlap({ title: 'x', slug: index.posts[0].slug }, index).some((o) => o.slug === index.posts[0].slug)),
   '個資一定擋': () => ['0912-345-678', 'someone@example.com', '1990年5月3日早上8點'].forEach((s) => assert(failed({ title: 'x', body: '客人的資料是' + s + '。' }).includes('pii'), s)),
+  '內文黏在標題裡：看得出來，也分得開': () => {
+    const S = (b, p) => C.stuck(b, p), q = '## 左輔、右弼、天魁、天鉞，都是怎麼幫你的？', x = '左輔右弼是不管怎樣都挺你的手下、夥伴，是陪你出生入死的好兄弟。比較像是長輩的角色。';
+    assert.equal(S(q + ' ' + x), q + '\n\n' + x); assert.equal(S(q + x), q + '\n\n' + x); assert.equal(S('## 擎羊是勇往直前、努力堅持；陀羅是耐心等待、慢工出細活。 擎羊與陀羅', '## 各是怎麼使力？'), '擎羊是勇往直前、努力堅持；陀羅是耐心等待、慢工出細活。\n\n### 擎羊與陀羅');
+    assert.equal(S('### 左輔與右弼 左輔是不管怎樣都會挺你的手下和夥伴，陪你走過低潮。'), '### 左輔與右弼\n\n左輔是不管怎樣都會挺你的手下和夥伴，陪你走過低潮。');
+    ['## 2027 流年要看什麼？先看這三個地方', q, '## 地空的「半空折翅」和地劫的「浪裡行舟」', '## 先別急。先看命盤', x, '# ' + x].forEach((h) => assert.equal(S(h), null, h));
+    fs.readdirSync('content/blog').filter((f) => f !== '_index.md').forEach((f) => C.blocks(fs.readFileSync('content/blog/' + f, 'utf8').replace(/^---[\s\S]*?\n---/, '')).forEach((b) => assert.equal(S(b), null, f + b)));
+  },
+  '標題、關鍵字、標籤、圖片說明的個資也擋': () => [{ title: '找 someone@example.com' }, { keyword: '0912-345-678' }, { tags: ['0912345678'] }, { imageAlt: 'someone@example.com 的命盤' }].forEach((x) => assert(failed(Object.assign({ title: 'x', body: '內文。' }, x)).includes('pii'), JSON.stringify(x))),
   '一般日期不當個資': () => assert(!failed({ title: 'x', body: '這篇寫於 2026 年 12 月，2027 年會再更新。' }).includes('pii')),
   '必修規則': () => { const f = failed({ title: 'x', body: '# 大標\n\n財庫很重要。[這裡](/blog/no-such-post/)\n\n<!-- 藏字 -->' }); ['h1', 'caiku', 'dead', 'hidden', 'anchor'].forEach((k) => assert(f.includes(k), k)); },
   '空白文章不會壞': () => { assert(Array.isArray(C.check({}, index))); assert.deepEqual(C.overlap({}, index), []); assert(C.check({ title: 'x' }, null).length); C.linkIdeas({}, index); },
   '系列設定完整': () => index.series.forEach((s) => { assert(C.TOPIC[s.topic], s.name); s.items.forEach((i) => { assert(i.title, s.name); if (i.slug) assert(index.posts.some((p) => p.slug === i.slug) || i.slug === 'children-palace-guide', i.slug); }); }),
-  '有時間性的題目排前面': () => assert.equal(C.next(index, kw, '2026-12-23')[0].keyword, '2027 流年'),
+  '有時間性的題目排前面': () => assert.equal(C.next(unwritten, kw, '2026-12-23')[0].keyword, '2027 流年'),
   '關鍵字判斷': () => { assert.equal(C.covered('復合儀式有用嗎', index).how, '寫過'); assert.equal(C.covered('紫微斗數 夫妻宮 七殺', index), null); assert.equal(C.covered('紫微斗數 離婚', index).how, '提過'); },
   '熱門度': () => { assert.equal(C.heat('化忌', kw).level, 'hot'); assert.equal(C.heat('調頻復合', kw).level, 'cold'); assert.equal(C.heat('沒量過的字', kw), null); assert.equal(C.shorter('紫微斗數 命宮', kw).word, '命宮'); assert.equal(C.shorter('命宮', kw), null); },
   '留空的地方要補': () => { assert(failed({ title: 'x', body: '這裡【大正補：你的例子】。' }).includes('hole')); assert(!failed({ title: 'x', body: '【提醒】先看命宮。' }).includes('hole')); },
@@ -59,7 +69,7 @@ assert.equal(C.RULES.length, 7); assert.equal(C.AFTER.length, 3);
     assert(/^12\/10 要求建立索引/.test(go(null, { [s]: '2026-12-10' }).text)); assert(/^12\/20 改過/.test(go({ [s]: '2026-12-20' }, { [s]: '2026-12-10' }).text)); assert.equal(go(null, { [s]: '2026-11-01' }).kind, 'none');
   },
   '先寫哪一篇：先看期限，再照排行': () => {
-    const add = (k) => ({ ...index, posts: index.posts.concat(k.map((x, i) => ({ slug: 'n' + i, title: x, keyword: x, url: '/x/' }))) }), f = (k, d) => C.first(add(k), kw, d || '2026-12-24');
+    const add = (k) => ({ ...unwritten, posts: unwritten.posts.concat(k.map((x, i) => ({ slug: 'n' + i, title: x, keyword: x, url: '/x/' }))) }), f = (k, d) => C.first(add(k), kw, d || '2026-12-24');
     assert.deepEqual([f([]).keyword, f([]).by, f([]).rank], ['2027 流年', 'due', 2]); const n = f(['2027 流年']); assert.deepEqual([n.keyword, n.by], ['夫妻宮', 'rank']); assert.notEqual(f(['2027 流年', '夫妻宮']).keyword, '夫妻宮'); assert.equal(f([], '2027-03-01').by, 'rank');
   },
   '同行標題': () => {
@@ -74,6 +84,25 @@ assert.equal(C.RULES.length, 7); assert.equal(C.AFTER.length, 3);
     assert.equal(go('[4]\n有 70% 會好。').items[0].num, '70'); assert.equal(go('看不懂的回覆').items.length, 0);
     const y = C.applyPolish({ ...a, body: '新加的一段。\n\n' + a.body }, r.items); assert.equal(y.done, 2); assert(y.body.startsWith('新加的一段。') && y.body.includes('第四段比較容易好。') && y.title === '夫妻宮怎麼看？'); assert.equal(C.applyPolish({ ...a, body: '全部重寫。' }, r.items).miss, 1);
     [['一樣', '一樣'], ['夫妻宮注定好', '夫妻宮比較容易好'], ['', '新'], ['舊', '']].forEach(([p, q]) => { const d = C.diff(p, q); assert.equal(d.filter((x) => x[0] < 1).map((x) => x[1]).join(''), p); assert.equal(d.filter((x) => x[0] > -1).map((x) => x[1]).join(''), q); });
+  },
+  'AI 校正：不套錯段、不弄壞格式': () => {
+    const T = (body, L, more, only) => C.matchPolish({ title: '題', body, ...more }, { items: L.map(([k, text]) => ({ k, text, why: '' })), tips: [] }, true, only), use = (now, items, more) => C.applyPolish({ title: '題', body: now, ...more }, items);
+    let r = T('相同\n\n相同', [[2, '改好']]); assert.equal(use('相同\n\n我改的', r.items).body, '相同\n\n我改的'); assert.deepEqual(use('相同\n\n我改的', r.items).missed, ['第 2 段']); assert.equal(use('相同\n\n相同', r.items).body, '相同\n\n改好'); assert.equal(use('新的\n\n相同\n\n相同', r.items).body, '新的\n\n相同\n\n改好');
+    r = T('相同\n\n相同', [[1, '甲'], [2, '乙']]); assert.equal(use('相同\n\n相同', r.items).body, '甲\n\n乙'); r = T('甲段\n\n乙段', [[1, '改']]); assert.equal(use('甲段\n\n乙段\n\n甲段', r.items).miss, 1);
+    // [原文, AI 交回, 要不要收]
+    [['- 一\n- 二', '- 改一', 0], ['- 一\n- 二', '- 改一\n- 改二', 1], ['- 一\n- 二', '- 一\n- 二\n- 三', 0], ['- 一\n  - 子', '- 一\n- 子', 0], ['> 一\n> 二', '> 一\n二', 0], ['1. 一\n2. 二', '1. 一\n5. 二', 0], ['1. 一\n2. 二', '1. 甲\n2. 乙', 1], ['## 題\n內文', '## 題新', 0], ['## 題', '### 題', 0], ['## 題', '## 新題', 1], ['內文一。', '內文一。\n\n## 新標題', 0], ['內文一。內文二。', '內文一。\n\n內文二。', 1], ['內文', '內文\n---', 0], ['第一行\n第二行', '第一行接第二行', 1],
+      ['看[甲](/a)', '看[乙](/a)', 1], ['看[甲](/a)', '看甲](/a)', 0], ['看[甲](/a)', '看[甲](/b)', 0], ['看[甲](/a)', '看[](/a)', 0], ['看[甲](/a)', '看甲', 0], ['看', '看[甲](/a)', 0], ['[甲](/a)和[乙](/b)', '[甲](/b)和[乙](/a)', 0], ['[甲](/a)和[乙](/b)', '先[乙](/b)，再[甲](/a)', 1], ['看[甲](https://x.com/a_(b))', '先看[甲](https://x.com/a_(b))', 1], ['![圖](/i)', '[圖](/i)', 0], ['![圖](/i)', '![新圖](/i)', 0], ['【大正補：甲】', '【大正補：乙】', 0], ['有【大正補：甲】。', '還有【大正補：甲】。', 1]
+    ].forEach(([o, t, ok]) => { const x = T(o, [[1, t]]); assert.equal(x.items.length, ok, o + ' → ' + t); assert.equal(x.lost.length, 1 - ok); if (!ok) assert(x.lost[0].at === '第 1 段' && x.lost[0].why && x.lost[0].text === t); });
+    r = T('甲\n\n乙\n\n丙', [[2, '改乙'], [1, '改甲'], ['title', '新題'], ['slug', 'new-one']], {}, [2]); assert.deepEqual(r.items.map((x) => x.k), [2]); assert.equal(r.lost.length, 3); assert.deepEqual(r.rules, []);
+    const faq = [{ q: '問一', a: '今年會換工作嗎' }, { q: '問二', a: '【大正補：四化】' }]; r = T('內文', [['a1', '答：2027 年會換工作嗎'], ['a2', '我幫你補好了'], ['q9', 'x']], { faq }); assert.deepEqual(r.items.map((x) => [x.k, x.text]), [['a1', '2027 年會換工作嗎']]); assert.deepEqual(r.lost.map((x) => x.at), ['常見問題第 2 題的回答', '常見問題第 9 題的問題']); let y = use('內文', r.items, { faq }); assert.equal(y.faq[0].a, '2027 年會換工作嗎'); assert.equal(faq[0].a, '今年會換工作嗎'); y = use('內文', r.items, { faq: [{ q: '問一', a: '我改了' }] }); assert.equal(y.faq[0].a, '我改了'); assert.equal(y.miss, 1);
+  },
+  'AI 校正：7 條逐條回報': () => {
+    const a = { title: '題', body: '內文', faq: [{ q: '問', a: '答' }] }, p = C.polish(a), t = C.polish(a, [], null, ['缺一'], { tool: true }); assert(/每一條都要回報/.test(p) && /\[7條\]/.test(p) && /\[答1\]/.test(p)); assert(/rules/.test(t) && /faq/.test(t) && /- 缺一/.test(t)); const one = C.polish(a, [1], null, ['缺一']); assert(!/7條|缺一|\[問1\]\n改/.test(one) && /只看，不用改/.test(one)); assert(!/rules/.test(C.polish(a, [1], null, null, { tool: true })));
+    const r = C.matchPolish(a, C.parsePolish('[答1]\n新的答\n原因：順\n\n[7條]\n1. 有做到\n2. 要改：第 3 段\n沒有先回答\n第 5 條：要你確認，例子\n\n[建議]\n- 補例子')); assert.deepEqual(r.items.map((x) => x.k), ['a1']); assert.deepEqual(r.tips, ['補例子']); assert.deepEqual(r.rules.map((x) => x.s), ['ok', 'fix', '', '', 'ask', '', '']); assert.equal(r.rules[1].t, '第 3 段 沒有先回答'); assert.equal(C.ruleLine('第 1 段缺例子'), null); assert.equal(C.ruleLine('2027 年要確認'), null);
+  },
+  '留空和年份，常見問題也要查': () => {
+    const go = (o, id) => C.check({ title: '題', body: '內文', ...o }, null).find((x) => x.id === id), faq = [{ q: '問', a: '答' }, { q: '今年呢', a: '【大正補：確認四化】' }]; assert(!go({ faq }, 'hole').ok && /第 2 題的回答/.test(go({ faq }, 'hole').text)); assert.equal(go({ faq }, 'hole').level, 'must'); assert(/第 2 題的問題/.test(go({ faq }, 'when').text) && go({ faq }, 'when').level === 'should'); assert(go({ faq: faq.slice(0, 1) }, 'hole').ok && go({ body: '2027 年' }, 'when').ok); assert(!go({ title: '【大正補：題】' }, 'hole').ok);
+    const L = C.needs(C.check({ title: '題', body: '這一定會發生。今年【大正補：甲】' }, null)); assert(L.some((x) => /一定會/.test(x)) && L.some((x) => /今年/.test(x)) && !L.some((x) => /封面|分類|要你補/.test(x)), L.join('|'));
   },
   '現有文章切成段落再接回去不變': () => index.posts.forEach((p) => { const f = path.join(root, 'content/blog', p.file), b = fs.readFileSync(f, 'utf8').replace(/\r/g, '').replace(/^---\n[\s\S]*?\n---\n/, '').trim(); assert.equal(C.blocks(b).join('\n\n'), b.replace(/\n[ \t]*\n+/g, '\n\n').replace(/[ \t]+(?=\n\n|$)/g, ''), p.slug); }),
   '近期熱門和時節': () => { assert(C.recent('夫妻宮', kw)); assert(C.recent('流年', kw)); assert.equal(C.recent('紫微斗數 免費', kw), null); assert.equal(C.season('2026-12-23')[0].name, '農曆新年'); assert.deepEqual(C.season('2030-01-01'), []); },
@@ -97,6 +126,13 @@ assert.equal(C.RULES.length, 7); assert.equal(C.AFTER.length, 3);
     const t = F.advice('kw-title', { ...art({ ...base, title: '感情怎麼看', body: '' }) }, index).use; assert(t.length && t.every((u) => u.text.length <= 32 && u.text.includes('夫妻宮'))); assert(F.advice('faq', art({ ...base, body: '' }), index).use[0].item.add.length >= 2);
     index.posts.forEach((p) => { const b = fs.readFileSync(path.join(root, 'content/blog', p.file), 'utf8').replace(/\r/g, '').replace(/^---\n[\s\S]*?\n---\n/, '').trim(), a = { ...p, body: b, image: 'x', imageAlt: '兩個人' }, must = (d) => C.check(d, index).filter((q) => !q.ok && q.level === 'must').length; assert(must({ ...a, ...F.apply({ body: b, faq: [], tags: [] }, F.fixes(a, index, kw, '2026-12-29', { live: true }).filter((q) => q.k === 'body')) }) <= must(a), p.slug); });
   },
+  '7 條的引導和名詞清單': () => {
+    assert.deepEqual(Object.keys(C.GUIDE), C.RULES.map((x) => x[0])); Object.values(C.GUIDE).forEach((g) => { assert(g.look && g.fix && g.was && g.now); assert(!/財庫|開運|改運|注定|保證/.test(JSON.stringify(g))); if (g.fill) assert.equal(C.check({ title: 'a', body: g.fill }, index).filter((x) => x.id === 'hole')[0].ok, false, '沒填完要擋下來'); });
+    const P = (b) => C.read({ title: 'a', body: b }).filter((x) => x.id === 'plain')[0].show, no = (b) => P(b).filter((x) => !x.ok).map((x) => x.h);
+    assert.deepEqual(no('先看命宮、財帛宮（怎麼賺錢）和田宅宮。'), ['命宮', '田宅宮'], '一個名詞有括號，不代表整句都解釋了');
+    assert.deepEqual(no('財帛宮看的是你怎麼賺錢。'), []); assert.deepEqual(no('先看財帛宮。它講你怎麼賺錢。'), []); assert.deepEqual(no('先看財帛宮和命宮。它講你怎麼賺錢。'), ['財帛宮', '命宮']);
+    assert.deepEqual(no('借星、廟旺、落陷、祿存、擎羊都先不用管。'), ['借星', '廟旺', '落陷', '祿存', '擎羊']); assert.deepEqual(no('紫微斗數是一種命理。'), []);
+    const all = '命宮兄弟宮夫妻宮子女宮財帛宮疾厄宮遷移宮交友宮官祿宮田宅宮福德宮父母宮。'; assert.equal(P(all).length, 12, '全部列出，不只 8 個'); assert.equal(P(all + '\n\n' + all).length, 12, '同一個名詞只列一次'); },
   '7 條逐條看': () => { const b = '很多人看財帛宮會先擔心。\n\n其實先看主星就好。\n\n## 財帛宮先看什麼\n\n財帛宮看的是你怎麼賺錢。再看化忌。\n\n## 空的\n\n## 整理一下\n\n- 先看主星\n\n我在諮詢時常看到有人先看缺點。\n\n今天先找出你的主星。\n\n## 參考資料\n\n某網站', L = C.read({ title: '財帛宮怎麼看', body: b }), g = (id) => L.filter((x) => x.id === id)[0];
     assert.deepEqual(L.map((x) => x.id), C.RULES.map((x) => x[0])); assert(L.every((x) => x.ask && x.key)); assert.equal(g('answer').show.length, 2); assert.equal(g('answer').top, '財帛宮怎麼看'); assert.deepEqual(g('lead').show.map((x) => [x.h, x.t]), [['財帛宮先看什麼', '財帛宮看的是你怎麼賺錢。'], ['空的', '']]); assert.equal(g('promise').show.length, 3); assert(/諮詢/.test(g('unique').show[0].t)); assert(/今天先找出/.test(g('next').show[1].t), '參考資料不算結尾');
     assert.equal(g('plain').show.filter((x) => x.h === '主星').length, 1, '同一個詞只看第一次'); assert(!g('plain').show.filter((x) => x.h === '化忌')[0].ok);

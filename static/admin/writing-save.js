@@ -83,20 +83,69 @@
     });
   }
   /* 預覽網址：Cloudflare 會寫在 PR 留言裡，存好後大約一兩分鐘才有 */
-  function preview(n) { return api('GET', '/issues/' + n + '/comments?per_page=100').then(function (cs) { var u = ''; cs.forEach(function (c) { if (c.user && c.user.login !== 'cloudflare-workers-and-pages[bot]') return; var m = /successful/i.test(c.body) && c.body.match(/https:\/\/[a-z0-9-]+\.dazhen-site\.pages\.dev/g); if (m) u = m[m.length - 1]; }); return u; }); }
+  // 留言寫的是哪一次存檔的，和最新的對不上就當作還沒好，免得看到舊的
+  function preview(n) { return Promise.all([api('GET', '/issues/' + n + '/comments?per_page=100'), api('GET', '/pulls/' + n)]).then(function (x) { var u = '', head = String(x[1].head.sha || ''); x[0].forEach(function (c) { if (c.user && c.user.login !== 'cloudflare-workers-and-pages[bot]') return; var of = c.body.match(/<code>([0-9a-f]{7,40})<\/code>/), m = /successful/i.test(c.body) && c.body.match(/https:\/\/[a-z0-9-]+\.dazhen-site\.pages\.dev/g); if (m && !(of && head.indexOf(of[1]) !== 0)) u = m[m.length - 1]; }); return u; }); }
   // 已上線文章的原稿（公開的，沒登入也讀得到）
   function read(path) { return file(path, 'main').then(function (c) { if (!c) throw err('404', '找不到這篇的原稿，請重新整理再試。'); return { path: path, sha: c.sha, text: unb64(c.content) }; }); }
-  var merged = function (n) { return api('GET', '/pulls/' + n).then(function (p) { return !!p.merged_at; }, function () { return false; }); };
+  // 後台那份草稿後來怎麼了：live 發布了、gone 沒發布就關掉（刪掉）了、空白是還在或讀不到
+  var fate = function (n) { return api('GET', '/pulls/' + n).then(function (p) { return { is: p.merged_at ? 'live' : p.state === 'closed' ? 'gone' : '', head: p.head.sha }; }, function () { return { is: '', head: '' }; }); };
+  // 這份草稿只能有這一篇和它的圖。混到別的檔案就停，不然會一起發布或一起刪掉
+  function only(r, what) {
+    return api('GET', '/pulls/' + r.pr + '/files?per_page=100').then(function (fs) {
+      var x = fs.filter(function (f) { return f.filename !== r.path && !/^static\/images\/uploads\/[^/]+$/.test(f.filename); })[0];
+      if (x || fs.length >= 100) throw err('bad', '這份草稿裡還混到別的檔案' + (x ? '（' + x.filename + '）' : '') + '，所以沒有' + what + '。請把這句話貼給 Claude 處理。');
+    });
+  }
+  // 清掉分支：內容還是剛剛那一版才刪。回傳有沒有清乾淨
+  function sweep(branch, head) {
+    var go = function () { return none(api('GET', '/git/ref/heads/' + enc(branch))).then(function (b) { return !b ? true : b.object.sha !== head ? false : api('DELETE', '/git/refs/heads/' + enc(branch)).then(function () { return true; }); }); };
+    return go().catch(go).catch(function () { return false; });
+  }
+  /* 刪掉後台草稿：關掉那個 PR、刪掉它的分支（跟 Decap 一樣）。只動 cms/blog/ 開頭、還沒發布的。回傳最後的版本 head（放回來時要用）和分支有沒有清乾淨 */
+  function drop(r) {
+    if (String(r.branch).indexOf('cms/blog/') !== 0 || !r.pr) return Promise.reject(err('bad', '這份不在後台草稿，沒有刪。'));
+    if (!token()) return Promise.reject(err('login', '請先登入後台，再回來按一次。'));
+    return api('GET', '/pulls/' + r.pr).then(function (p) {
+      if (p.merged_at) throw err('live', '這篇已經發布了，不能當草稿刪。請重新整理再看一次。');
+      if (p.head.ref !== r.branch || p.base.ref !== 'main') throw err('bad', '後台的草稿對不起來，沒有刪。請重新整理再試。');
+      if (p.state === 'closed') return { head: p.head.sha, clean: true };
+      return only(r, '刪').then(function () { return api('PATCH', '/pulls/' + r.pr, { state: 'closed' }); }).then(function (q) { var head = (q && q.head && q.head.sha) || p.head.sha; return sweep(r.branch, head).then(function (ok) { return { head: head, clean: ok }; }); });
+    }).catch(function (e) { throw e.code === '404' ? err('bad', '後台找不到這份草稿，沒有刪。請重新整理再看一次。') : e.code === 'http' || e.code === 'busy' ? err(e.code, 'GitHub 沒有收，草稿還在。過幾分鐘再試一次。') : e.code === 'net' ? err('net', '連不上 GitHub，草稿還在。請檢查網路再試一次。') : e; });
+  }
+  /* 封面只在刪掉的那份草稿裡：照那一版拿回來。網站上本來就有的不用拿。{} 不用拿、{ data } 拿到了、{ none } 找不到 */
+  function pic(image, head) {
+    var p = 'static' + image; return file(p, 'main').then(function (c) {
+      if (c) return {}; if (!head) return { none: true };
+      return file(p, head).then(function (x) { return !x ? null : x.content ? x : api('GET', '/git/blobs/' + x.sha); }).then(function (x) { return x && x.content ? { data: 'data:image/' + (/\.png$/i.test(p) ? 'png' : /\.webp$/i.test(p) ? 'webp' : 'jpeg') + ';base64,' + x.content.replace(/\s/g, '') } : { none: true }; });
+    });
+  }
+  /* 放回來：分支接回原來的版本，再把 PR 打開。同一個網址代稱已經有新的草稿就不動它（taken） */
+  function undrop(r, head) {
+    if (String(r.branch).indexOf('cms/blog/') !== 0 || !r.pr || !head) return Promise.reject(err('taken', ''));
+    if (!token()) return Promise.reject(err('login', '請先登入後台，再回來按一次。'));
+    return none(api('GET', '/git/ref/heads/' + enc(r.branch))).then(function (b) {
+      if (b && b.object.sha !== head) throw err('taken', ''); return b ? null : api('POST', '/git/refs', { ref: 'refs/heads/' + r.branch, sha: head });
+    }).then(function () { return api('PATCH', '/pulls/' + r.pr, { state: 'open' }); }).then(function () { return r.pr; }).catch(function (e) { throw e.code === 'http' || e.code === 'busy' ? err(e.code, 'GitHub 沒有收，還沒放回來。過幾分鐘再試一次。') : e.code === 'net' ? err('net', '連不上 GitHub，還沒放回來。請檢查網路再試一次。') : e; });
+  }
   /* 發布上線：合併這份草稿的 PR。草稿在別處改過、或跟網站現在的版本合不起來，就停下來 */
-  function publish(r) {
+  function publish(r, anyway) {
     if (String(r.branch).indexOf('cms/blog/') !== 0 || !r.pr) return Promise.reject(err('bad', '這份還沒存成草稿，不能發布。'));
     if (!token()) return Promise.reject(err('login', '請先登入後台，再回來按一次。'));
     return Promise.all([api('GET', '/pulls/' + r.pr), file(r.path, r.branch)]).then(function (x) {
-      var p = x[0]; if (p.merged_at) return null; if (p.state !== 'open' || p.head.ref !== r.branch || p.base.ref !== 'main') throw err('bad', '後台找不到這份草稿了，請重新整理再看一次。');
+      var p = x[0]; if (p.merged_at) return null;   // 已經在別處發布了。同名的分支可能是後來的新修改，不要碰
+      if (p.state !== 'open' || p.head.ref !== r.branch || p.base.ref !== 'main') throw err('bad', '後台找不到這份草稿了，請重新整理再看一次。');
       if (!x[1] || x[1].sha !== r.sha) throw err('newer', '後台那份草稿比較新，沒有發布。請從左邊重新打開那篇，看過再發布。');
-      return api('PUT', '/pulls/' + r.pr + '/merge', { merge_method: 'merge', sha: p.head.sha, commit_title: p.title }).catch(function (e) { throw e.code === 'login' || e.code === 'busy' || e.code === 'net' ? e : err('merge', '沒有發布成功。可能網站上這篇剛被改過，請到後台「作業流程」看一下。草稿還在。'); });
-    }).then(function () { return api('DELETE', '/git/refs/heads/' + enc(r.branch)).catch(function () { return null; }); });
+      return only(r, '發布').then(function () { return Promise.all([anyway || r.isNew !== false ? false : moved(r), broken(p.head.sha)]); }).then(function (y) {
+        if (y[1]) throw err('bad', '後台自動檢查沒過（' + y[1] + '），沒有發布。請把這句話貼給 Claude 處理。');
+        if (y[0]) throw err('moved', '你存這份草稿之後，網站上這篇又改過。現在發布，會把兩邊的修改合在一起。');
+        return api('PUT', '/pulls/' + r.pr + '/merge', { merge_method: 'merge', sha: p.head.sha, commit_title: p.title });
+      }).catch(function (e) { throw /^(login|busy|net|bad|moved)$/.test(e.code) ? e : err('merge', '沒有發布成功。可能網站上這篇剛被改過，請到後台「作業流程」看一下。草稿還在。'); }).then(function () { return sweep(r.branch, p.head.sha); });
+    });
   }
+  // 網站上這篇，和當初拉出來改的那一版還一樣嗎
+  function moved(r) { return none(api('GET', '/compare/main...' + encodeURIComponent(r.branch))).then(function (c) { var b = c && c.merge_base_commit; return !b ? false : Promise.all([file(r.path, b.sha), file(r.path, 'main')]).then(function (x) { return !!x[0] && !!x[1] && x[0].sha !== x[1].sha; }); }); }
+  // 後台的自動檢查有沒有失敗的。還在跑的、讀不到的不擋
+  function broken(head) { return api('GET', '/commits/' + head + '/check-runs').then(function (c) { var x = (c.check_runs || []).filter(function (k) { return k.conclusion === 'failure' && (k.app || {}).slug !== 'netlify'; })[0]; return x ? x.name : ''; }, function (e) { if (e.code === 'login') throw e; return ''; }); }
   /* AI 校正：網站自己的程式去問 Claude，金鑰不會到瀏覽器。邊收邊回報收到幾個字 */
   function polish(prompt, tick) {
     var t = token(), H = { 'Content-Type': 'application/json' }; if (t) H.Authorization = 'Bearer ' + t; var bad = function (c) { var e = new Error(c); e.code = c; return e; };
@@ -116,5 +165,5 @@
   function gsc() { var t = token(); return fetch('/api/cms/gsc', { headers: t ? { Authorization: 'Bearer ' + t } : {}, cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () { return { error: 'net' }; }); }
   // 交給 Claude 或 Muse 的對話：送出、看好了沒、中斷。程式在 functions/api/cms/link.js
   function link(d) { var t = token(); return fetch('/api/cms/link', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, t ? { Authorization: 'Bearer ' + t } : {}), body: JSON.stringify(d), cache: 'no-store' }).then(function (r) { return r.status === 404 || r.status === 405 ? { error: 'setup' } : r.json(); }).catch(function () { return { error: 'net' }; }); }
-  window.WritingSave = { link: link, read: read, merged: merged, gsc: gsc, token: token, drafts: drafts, save: save, preview: preview, publish: publish, polish: polish, login: login };
+  window.WritingSave = { link: link, read: read, fate: fate, drop: drop, undrop: undrop, pic: pic, gsc: gsc, token: token, drafts: drafts, save: save, preview: preview, publish: publish, polish: polish, login: login };
 })();
