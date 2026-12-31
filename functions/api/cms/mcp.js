@@ -5,7 +5,7 @@ import { draft, facts, judge, rules } from '../../../lib/desk-write.js';
 const VER = ['2025-11-25', '2025-06-18', '2025-03-26'], MAX = 400000;
 const S = (d, more) => ({ type: 'string', description: d, ...more });
 const TOOLS = [
-  { name: 'get_task', title: '讀交辦的文章', description: '讀大正剛從寫作工作台交辦的那一篇，裡面有大正寫的要求和文章全文。大正說「讀我剛交辦的」「校正」「改」工作台的文章時用這個。要寫一篇全新的，改用 get_rules。', inputSchema: { type: 'object', properties: {}, additionalProperties: false }, annotations: { title: '讀交辦的文章', readOnlyHint: true, destructiveHint: false, openWorldHint: false } },
+  { name: 'get_task', title: '讀交辦的文章', description: '讀大正剛從寫作工作台交辦的那一篇，裡面有大正寫的要求和文章全文。大正說「讀我剛交辦的」「校正」「改」工作台的文章時用這個。每次交辦都要重新用這個讀，不要拿對話裡之前讀過的文章來改。要寫一篇全新的，改用 get_rules。', inputSchema: { type: 'object', properties: { title: S('大正說要改的那一篇的標題。有說就填，工作台會核對', { maxLength: 200 }) }, additionalProperties: false }, annotations: { title: '讀交辦的文章', readOnlyHint: true, destructiveHint: false, openWorldHint: false } },
   { name: 'send_edits', title: '交回校正建議', description: '校正完，把要改的地方交回工作台。只列要改的，沒改的不用列。大正會在工作台逐項看過再決定要不要用，所以不會直接改到文章。', inputSchema: { type: 'object', additionalProperties: false, required: ['task_id'], properties: { task_id: S('get_task 給的編號'), title: S('改好的標題。不用改就不要給', { maxLength: 200 }), description: S('改好或新寫的摘要。不用改就不要給', { maxLength: 600 }), slug: S('網址代稱：小寫英文和 -，2～5 個字。交辦裡有請你想才給', { maxLength: 80 }),
     paragraphs: { type: 'array', maxItems: 300, description: '要改的段落', items: { type: 'object', additionalProperties: false, required: ['number', 'text'], properties: { number: { type: 'integer', minimum: 1, description: '段落編號' }, text: S('改好的整段'), why: S('為什麼改，一句話') } } },
     faq: { type: 'array', maxItems: 10, description: '要改的常見問題。問題或回答有改才填', items: { type: 'object', additionalProperties: false, required: ['number'], properties: { number: { type: 'integer', minimum: 1, description: '第幾題' }, q: S('改好的問題'), a: S('改好的回答'), why: S('為什麼改，一句話') } } },
@@ -27,6 +27,14 @@ async function fresh(db, who, a, F) {
   const more = v.must.concat(v.should), done = !more.length || n >= 3;
   return text(`已經放進工作台的「寫到一半」，draft_id：${id}\n` + (more.length ? `還有 ${more.length} 項規範沒過：\n- ${more.join('\n- ')}\n` + (done ? '已經改過兩次，不用再交。把剩下的告訴大正，請大正在工作台處理。' : '請改好，用同一個 draft_id 整篇再交一次。') : '電腦能查的規範都過了。') + (done ? '\n用兩三句話告訴大正：寫好了、哪幾處要補，請大正打開寫作工作台看。不用把全文再貼一次。' : ''));
 }
+const name1 = (j) => (j && j.title ? `〈${j.title}〉` : '');
+// 交回來的段落和原文幾乎沒有相同的字：多半是拿別篇來改
+const pairs = (t) => { t = String(t).replace(/[\s\p{P}\p{S}]/gu, ''); const s = new Set(); for (let i = 0; i < t.length - 1; i++) s.add(t.slice(i, i + 2)); return s; };
+function other(j, items) {
+  const P = {}; (j.text.split('以下是文章。')[1] || '').split(/\n(?=\[(?:\d+|問\d+)\]\n)|\n(?=常見問題)/).forEach((b) => { const m = b.match(/^\[(\d+)\]\n([\s\S]+)$/); if (m) P[m[1]] = m[2]; });
+  const L = items.filter((x) => typeof x.k === 'number').map((x) => [P[x.k], x.text]).filter(([o, t]) => !o || (o.length >= 30 && t.length >= 30)); if (L.length < 2) return false;
+  return L.every(([o, t]) => { if (!o) return true; const A = pairs(o), B = pairs(t); let n = 0; B.forEach((x) => { if (A.has(x)) n++; }); return n / Math.min(A.size, B.size) < 0.12; });
+}
 async function call(db, who, name, a, site) {
   a = a && typeof a === 'object' ? a : {};
   if (name === 'get_rules') return text(rules(str(a.title, 100), str(a.keyword, 40), await site()));
@@ -34,12 +42,14 @@ async function call(db, who, name, a, site) {
   if (name === 'get_task') {
     const last = await db.get('last'), j = last && await db.get('job:' + last.id);
     if (!j || j.reply) return text(j ? '最新那篇已經交回去了。請大正在工作台再交辦一次。' : '現在沒有交辦的文章。要寫新的一篇，用 get_rules 拿規範；要校正，請大正先在寫作工作台按「交給 AI 校正」。');
+    const want = str(a.title, 200).replace(/[〈〉\s]/g, ''), is = (j.title || '').replace(/[〈〉\s]/g, ''); if (want && is && want !== is && !is.includes(want) && !want.includes(is)) return text(`沒有給，因為篇名對不上。大正要的是〈${str(a.title, 200)}〉，工作台最新交辦的是${name1(j)}。先不要改，請大正在工作台打開要改的那一篇，再按一次「交給 AI 校正」。`, true);
     if (!j.seen) { j.seen = now(); j.by = who; await db.put('job:' + last.id, j, DAY); }
-    return text(`交辦編號：${last.id}\n做完用 ${j.kind === 'polish' ? 'send_edits' : 'send_draft'} 交回工作台，task_id 填上面的編號。交回後，用一兩句話告訴大正改了什麼，不用把全文再貼一次。\n\n${j.text}`);
+    return text(`${j.title ? `這次交辦的是${name1(j)}。只處理這一篇，對話裡之前讀過的文章都不要用。大正說的篇名如果不是這一篇，先停下來問大正。\n` : ''}交辦編號：${last.id}\n做完用 ${j.kind === 'polish' ? 'send_edits' : 'send_draft'} 交回工作台，task_id 填上面的編號。交回後，用一兩句話告訴大正改了什麼，不用把全文再貼一次。\n\n${j.text}`);
   }
   if (!TOOLS.some((x) => x.name === name)) return null;
   const id = str(a.task_id, 80), j = id && await db.get('job:' + id); if (!j) return text('找不到這個編號，可能已經過期。請大正在工作台再交辦一次。', true);
-  if (j.reply) return text('這份已經交回過了，工作台收的是第一次交的。不用再交，直接告訴大正回工作台看。');
+  const last = await db.get('last'), next = last && last.id !== id ? await db.get('job:' + last.id) : null, more = next && !next.reply ? `大正最新交辦的是${name1(next) || '另一份'}，還沒處理，編號不一樣。請重新用 get_task 讀那一篇，再交一次。` : '';
+  if (j.reply) return text(`${name1(j) || '這份'}已經交回過了，工作台收的是第一次交的。` + (more || '不用再交，直接告訴大正回工作台看。'), !!more);
   let r;
   if (name === 'send_edits') {
     if (j.kind !== 'polish') return text('這次交辦的是寫草稿，請用 send_draft。', true);
@@ -47,6 +57,7 @@ async function call(db, who, name, a, site) {
     [['title', 300], ['description', 1000], ['slug', 80]].forEach(([k, n]) => { const t = str(a[k], n); if (t) r.items.push({ k, text: t, why: '' }); });
     const seen = {}; (Array.isArray(a.paragraphs) ? a.paragraphs : []).slice(0, 300).forEach((p) => { const n = Number(p && p.number), t = str(p && p.text, 20000); if (Number.isInteger(n) && n > 0 && t && !seen[n]) { seen[n] = 1; r.items.push({ k: n, text: t, why: str(p.why, 300) }); } });
     (Array.isArray(a.faq) ? a.faq : []).slice(0, 10).forEach((p) => { const n = Number(p && p.number); if (Number.isInteger(n) && n > 0) ['q', 'a'].forEach((k) => { const t = str(p[k], 5000); if (t && !seen[k + n]) { seen[k + n] = 1; r.items.push({ k: k + n, text: t, why: str(p.why, 300) }); } }); });
+    if (!j.far && other(j, r.items)) { j.far = 1; await db.put('job:' + id, j, DAY); return text(`還沒收。這些段落和${name1(j) || '這次交辦的文章'}的原文幾乎都不一樣，可能拿成別篇了。請重新用 get_task 讀一次，照那一篇的段落編號再交。`, true); }
     // 7 條逐條回報。寫在 notes 的「第 1 條：有做到」也算；少了就退回一次，請 AI 補齊
     if (j.full) {
       const got = {}; (Array.isArray(a.rules) ? a.rules : []).forEach((x) => { const y = x && C.ruleLine(`${Number(x.number)}. ${str(x.result, 20)}：${str(x.note, 600)}`); if (y && !got[y.n]) got[y.n] = y; }); r.tips = r.tips.filter((t) => { const y = C.ruleLine(t); if (y && !got[y.n]) got[y.n] = y; return !y; }); r.rules = Object.values(got);
@@ -57,7 +68,7 @@ async function call(db, who, name, a, site) {
     r = { markdown: str(a.markdown, MAX) }; if (!r.markdown) return text('草稿是空的，請把全文放在 markdown。', true);
   } else return null;
   j.reply = r; j.done = now(); j.by = who; await db.put('job:' + id, j, DAY);
-  return text('已經交回工作台。請大正回到工作台看，勾選要用的才會套用。');
+  return text(`${name1(j)}已經交回工作台。請大正回到工作台看，勾選要用的才會套用。` + more);
 }
 export async function onRequest({ request, env }) {
   const u = new URL(request.url), db = store(env); if (!db) return json(503, { error: 'setup' });
