@@ -195,7 +195,7 @@ function renderHome(stale){var d=S.data,m=d.member,up=d.upcoming,name=m.name||"�
      '<div class="actions">'+(up.meet?'<a class="btn btn-main btn-sm" href="'+esc(up.meet)+'" target="_blank" rel="noopener">進入 Google Meet</a>':'')+(up.cal?'<a class="btn btn-sm" href="'+esc(up.cal)+'" target="_blank" rel="noopener">加到行事曆</a>':'')+
      (up.pay?'<a class="btn btn-main btn-sm" href="'+esc(up.pay)+'">回報匯款</a>':'')+(up.resched?'<a class="btn btn-sm" href="'+esc(up.resched)+'">改約</a>':'')+'</div>'+
      '<p class="muted" style="margin:10px 0 0">改約要在諮詢開始 '+((d.rules&&d.rules.reschedHours)||24)+' 小時前提出。</p></section>';}
-  top+='<button class="btn btn-main" id="rebook">'+(d.orders.length?'再預約一次（自動帶入上次資料）':'預約諮詢')+'</button></div>';
+  top+='<button class="btn btn-main" id="rebook">'+(d.rb?'再預約一次（自動帶入上次資料）':d.orders.length?'再預約一次':'預約諮詢')+'</button></div>';
   var bottom='<div class="stack"><section class="card" aria-labelledby="oh"><div class="sec-h"><h2 id="oh">購買紀錄</h2><span class="muted">'+d.orders.length+' 筆</span></div>'+
    (d.orders.length?d.orders.map(function(o){return '<div class="order"><div style="min-width:0"><div class="id"><span class="mono">'+esc(o.id)+'</span><button type="button" data-copy="'+esc(o.id)+'">複製</button></div><div class="title">'+esc(o.title)+'</div><div class="muted mono">'+esc(o.when)+'</div></div>'+
      '<div><div class="amt">'+money(o.amount)+'</div>'+(o.off?'<div class="muted" style="text-align:right;font-size:12.5px">專屬優惠 −'+money(o.off)+'</div>':'')+'<div style="text-align:right"><span class="pill '+pillOf(o.status)+'">'+esc(o.status)+'</span></div></div>'+
