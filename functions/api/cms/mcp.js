@@ -37,7 +37,7 @@ function other(j, items) {
 }
 async function call(db, who, name, a, site) {
   a = a && typeof a === 'object' ? a : {};
-  if (name === 'get_rules') return text(rules(str(a.title, 100), str(a.keyword, 40), await site()));
+  if (name === 'get_rules') return text(rules(str(a.title, 100), str(a.keyword, 40), await site(), await db.list('mat:')));
   if (name === 'new_draft') return fresh(db, who, a, await site());
   if (name === 'get_task') {
     const last = await db.get('last'), j = last && await db.get('job:' + last.id);
