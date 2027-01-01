@@ -55,7 +55,7 @@ function checkFile(file) {
   else if (tp[0] && !String(st[0]).startsWith(tp[0] + '-')) warns.push('subtopics「' + st[0] + '」看起來不屬於主題「' + tp[0] + '」');
   if (!f.description) errs.push('缺 description（搜尋結果與文章開頭的快速解答）');
   else if (len(f.description) < 60 || len(f.description) > 160) warns.push('description ' + len(f.description) + ' 字，建議 80～120 字');
-  if (!f.image || Array.isArray(f.image)) warns.push('沒有封面 image（分享到 LINE、FB 會沒有圖）');
+  if (!f.image || Array.isArray(f.image)) warns.push('沒有封面 image（不放也可以，分享時會用網站的預設圖）');
   else {
     const img = path.join(ROOT, 'static', String(f.image).replace(/^\//, ''));
     if (/^https?:\/\//i.test(String(f.image))) warns.push('封面是外部網址，請確認圖片能長期使用（外站刪圖文章就沒封面）');   // 版型支援外部網址，不擋（Codex #18）

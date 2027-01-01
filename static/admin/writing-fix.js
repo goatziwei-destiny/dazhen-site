@@ -45,6 +45,9 @@
     var B = C.blocks(a.body), G = B.map(function (t, i) { return { src: [i], text: t, why: [], ids: [] }; });
     var set = function (g, id, t, why) { if (t === g.text) return; g.text = t; if (g.ids.indexOf(id) < 0) { g.ids.push(id); g.why.push(why); } }, each = function (id, why, f) { if (bad[id]) G.forEach(function (g, i) { set(g, id, f(g.text, i), why); }); };
     var links = function (t, f) { return t.replace(LINK, function (m, x, w, u, r) { var y = f(w, u, r, m.slice(x.length)); return y == null ? m : x + y; }); };
+    each('punct', '標點疊在一起，留一個', C.tidy);
+    each('bullets', '列點一項一行', C.unpack);
+    var year = +opt.year || +String(today || new Date().getFullYear()).slice(0, 4); each('when', '改成寫這篇那年的年份', function (t) { return C.dated(t, year); });
     each('h1', '最大標題改成大標題', function (t) { return t.replace(/^#\s/gm, '## '); });
     if (bad.h1) bad.skip = 1; var last = 1; each('skip', '標題層級接回來', function (t) { return t.replace(/^(#{2,6})(\s)/gm, function (m, s, sp) { var l = Math.min(s.length, last + 1); last = l; return new Array(l + 1).join('#') + sp; }); });
     each('h-stuck', '內文從標題裡分出來', function (t, i) { return C.stuck(t, i && C.blocks(G[i - 1].text).pop()) || t; });
@@ -64,26 +67,28 @@
       var done = 0; C.linkIdeas(input, index).out.forEach(function (l) { if (done >= 2) return; var p = by[l.slug], k = p && String(p.keyword || '').trim(); if (!k || len(k) < 2 || norm(k) === norm(a.keyword)) return; G.some(function (g) { if (!isP(g.text) || /\]\(|【/.test(g.text) || g.text.indexOf(k) < 0) return false; set(g, 'inner', g.text.replace(k, function () { return '[' + k + '](' + l.url + ')'; }), '提到的題目連到你寫過的文章'); done++; return true; }); });
     }
     if (bad['one-line']) {   // 一句一段的，接到前後段，留兩句給你強調用
-      var one = function (g) { return isP(g.text) && !/【|\]\(/.test(g.text) && (g.text.match(/[。！？]/g) || []).length <= 1 && len(plain(g.text)) < 60; }, join = function (x, y) { return x + (/[。！？…：」』）*]$/.test(x) ? '' : '。') + y; }, ok = function (x) { return x && x.text && isP(x.text) && !/【/.test(x.text); }, go = true;
+      var one = function (g) { return isP(g.text) && !/\n/.test(g.text) && !/【|\]\(/.test(g.text) && (g.text.match(/[。！？]/g) || []).length <= 1 && len(plain(g.text)) < 60; }, join = function (x, y) { return x + (/[。！？…：」』）*]$/.test(x) ? '' : '。') + y; }, ok = function (x) { return x && x.text && isP(x.text) && !/\n\n/.test(x.text) && !/【/.test(x.text); }, go = true;
       while (go && G.filter(one).length > 2) go = G.some(function (g, i) { if (!one(g)) return false; var p = G[i - 1], n = G[i + 1], A = ok(p) && !p.said && len(plain(p.text + g.text)) <= 180 ? [p, g] : ok(n) && !g.said && len(plain(g.text + n.text)) <= 180 ? [g, n] : null; if (!A) return false; var m = { src: A[0].src.concat(A[1].src), text: join(A[0].text, A[1].text), ids: A[0].ids.concat(A[1].ids), why: A[0].why.concat(A[1].why) }; if (m.ids.indexOf('one-line') < 0) { m.ids.push('one-line'); m.why.push('太碎的句子接在一起'); } m.said = A[0].said || /：$/.test(A[0].text); G.splice(G.indexOf(A[0]), 2, m); return true; });
     }
-    each('long', '太長的段落分成幾段', function (t) { return isP(t) ? split(t) : t; });
+    each('long', '太長的段落分成幾段', function (t) { return C.blocks(t).map(function (b) { return isP(b) ? split(b) : b; }).join('\n\n'); });
     G.forEach(function (g) { var old = g.src.map(function (i) { return B[i]; }).join('\n\n'); if (g.text !== old) out.push({ k: 'body', src: g.src, old: old, text: g.text, ids: g.ids, why: g.why.join('、') }); });
 
     // 欄位
-    var F = [], field = function (k, old, t, id, why) { if (t && String(t) !== String(old)) F.push({ k: k, old: old, text: t, ids: [].concat(id), why: why }); };
+    var F = [], clean = function (t) { return C.dated(C.tidy(t), year); }, reason = function (t) { return [C.tidy(t) !== t ? '標點疊在一起，留一個' : '', C.dated(t, year) !== t ? '改成寫這篇那年的年份' : ''].filter(Boolean).join('、'); }, field = function (k, old, t, id, why) { if (t && String(t) !== String(old)) F.push({ k: k, old: old, text: t, ids: [].concat(id), why: why }); };
     var kword = a.keyword; if (bad.keyword) { kword = keyword(a, kw); field('keyword', '', kword, 'keyword', '標題裡有人搜的字'); }
-    if (bad.description || bad['description-len'] || bad['description-unique']) { var S = summary(bad['description-unique'] ? Object.assign({}, a, { description: '' }) : a); if (norm(S) !== norm(a.description)) field('description', a.description, S, ['description', 'description-len', 'description-unique'].filter(function (x) { return bad[x]; }), a.description ? '調到適合的長度' : '先用內文開頭的句子，你再順一次'); }
+    if (bad.description || bad['description-len'] || bad['description-unique']) { var S = summary(bad['description-unique'] ? Object.assign({}, a, { description: '' }) : a); S = clean(S); if (norm(S) !== norm(a.description)) field('description', a.description, S, ['description', 'description-len', 'description-unique'].filter(function (x) { return bad[x]; }), a.description ? '調到適合的長度' : '先用內文開頭的句子，你再順一次'); }
     if (bad.slug && !opt.live) field('slug', a.slug, C.suggestSlug(Object.assign({}, a, { slug: '', seo: { keyword: kword } }), index, today), 'slug', '格式改正');
     if (bad.topic) { var se = index ? C.seriesOf(input, index)[0] : null; field('sub', a.subtopics[0] || '', C.guessSub(Object.assign({}, a, { seo: { keyword: kword } }), se && se.topic), 'topic', '最接近的分類'); }
     if (bad.tags) { var T = tags(a, index); if (T.length >= 3) field('tags', a.tags.join('、'), T.join('、'), 'tags', a.tags.length > 6 ? '留前 6 個' : '這篇有講到的主題'); }
     if (bad['faq-full'] && a.faq.some(function (x) { return !x.q && !x.a; })) F.push({ k: 'faq', old: a.faq.length + ' 題', text: a.faq.filter(function (x) { return x.q || x.a; }).length + ' 題', ids: ['faq-full'], why: '拿掉空白的題目' });
+    C.cells(a).forEach(function (c) { var t = c.k === 'body' ? c.t : clean(c.t); if (t === c.t || F.some(function (x) { return x.k === c.k && c.k !== 'faq'; })) return; F.push(Object.assign(C.cell(c, t), { ids: ['punct', 'when'].filter(function (x) { return bad[x]; }), why: reason(c.t), at: c.at })); });
     return F.concat(out);
   }
   // 套用。d 是工作台的稿（tags、faq 是陣列，sub 是小類），回傳要改的欄位
   function apply(d, items) {
     var r = {}, B = C.blocks(d.body), body = items.filter(function (x) { return x.k === 'body'; });
-    items.forEach(function (x) { if (x.k === 'body') return; r[x.k] = x.k === 'tags' ? x.text.split('、') : x.k === 'faq' ? (x.add ? (d.faq || []).concat(x.add) : d.faq.filter(function (f) { return f.q.trim() || f.a.trim(); })) : x.text; });
+    items.forEach(function (x) { if (x.k === 'body') return; if (x.k !== 'faq') { r[x.k] = x.k === 'tags' ? x.text.split('、') : x.text; return; } if (x.f) { if (String((d.faq[x.i] || {})[x.f] || '').trim() === x.old.trim()) { r.faq = (r.faq || d.faq).slice(); r.faq[x.i] = Object.assign({}, r.faq[x.i]); r.faq[x.i][x.f] = x.text; } } });
+    items.forEach(function (x) { if (x.k !== 'faq' || x.f) return; var L = r.faq || d.faq || []; r.faq = x.add ? L.concat(x.add) : L.filter(function (f) { return f.q.trim() || f.a.trim(); }); });
     body.forEach(function (x) { if (x.src.map(function (i) { return B[i]; }).join('\n\n') !== x.old) return; x.src.forEach(function (i, n) { B[i] = n ? null : x.text; }); }); if (body.length) r.body = B.filter(Boolean).join('\n\n'); return r;
   }
 
@@ -91,7 +96,9 @@
   function advice(id, input, index) {
     var a = C.normalize(input), k = a.keyword, t = a.title, B = C.blocks(a.body), out = { say: '', use: [] }, title = function (x) { x = x.replace(/^[，：:、\s]+|[，：:、\s]+$/g, ''); if (x && x !== t && len(x) <= 32 && len(x) >= 5 && !out.use.some(function (u) { return u.text === x; })) out.use.push({ text: x, item: { k: 'title', old: t, text: x } }); }, para = function (i, x) { out.use.push({ text: x, item: { k: 'body', src: [i], old: B[i], text: x } }); };
     var plans = function () { if (k) P.plan(k, k, '').titles.slice(0, 2).forEach(title); };
-    if (id === 'title' || id === 'title-unique') plans();
+    if (id === 'hole') C.holes(input).forEach(function (x) { out.use.push({ at: x.at, hole: x, item: x.item, go: '拿掉這裡', diff: 1 }); });
+    else if (id === 'echo') C.echoes(input).forEach(function (x) { out.use.push({ at: x.at, text: x.item ? '' : x.s, w: x.w, item: x.item, go: '拿掉重複的', diff: x.item ? 1 : 0, pass: x.key }); });
+    else if (id === 'title' || id === 'title-unique') plans();
     else if (id === 'kw-title') { if (k) title(k + '：' + t); plans(); }
     else if (id === 'title-len') { t.split(/(?<=[？?！!])|[：:｜|，,]/).filter(function (x) { return !k || norm(x).indexOf(norm(k)) >= 0; }).slice(0, 2).forEach(title); if (!out.use.length) plans(); }
     else if (id === 'title-hype') title(t.replace(/保證|百分之百|100%|最準的?|第一名的?|絕對|驚人的?|必看[！!：:]?/g, ''));
