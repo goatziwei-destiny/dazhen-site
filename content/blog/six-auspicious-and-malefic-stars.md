@@ -8,6 +8,7 @@ subtopics:
   - basics-stars
 description: 紫微斗數的六吉星與六煞星各在講什麼？從左輔右弼的幫忙、天魁天鉞的提拔，到文昌文曲的才華，再用大彎刀、磨劍、煙火與浪裡行舟來看六煞星。最後用天同和貪狼的例子，看看主星碰到不同的輔星，做事的方式會怎麼變。
 image: /images/blog/six-auspicious-and-malefic-stars/cover.jpg
+hideCover: true
 tags:
   - 紫微斗數
   - 六吉星
