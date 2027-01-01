@@ -60,6 +60,57 @@
     put(a.title, '標題'); put(a.description, '摘要'); put(a.body, '內文'); a.faq.forEach(function (f, i) { put(f.q, '常見問題第 ' + (i + 1) + ' 題的問題'); put(f.a, '常見問題第 ' + (i + 1) + ' 題的回答'); }); return out;
   }
 
+  /* ── 不出錯 ── 標點疊在一起、留空沒補、重複的字。標題、摘要、內文每一段、常見問題都看 */
+  // 一格一格：k 是欄位，body 用 src 記第幾段（從 0 開始），faq 用 i 和 f 記第幾題的問或答。和 writing-fix.js 的 apply 同一種寫法
+  function cells(a) {
+    var out = [], put = function (c, t) { if (String(t || '').trim()) out.push(Object.assign(c, { t: String(t) })); };
+    put({ k: 'title', at: '標題' }, a.title); put({ k: 'description', at: '摘要' }, a.description); blocks(a.body).forEach(function (b, i) { put({ k: 'body', src: [i], at: '第 ' + (i + 1) + ' 段' }, b); });
+    a.faq.forEach(function (f, i) { put({ k: 'faq', i: i, f: 'q', at: '常見問題第 ' + (i + 1) + ' 題的問題' }, f.q); put({ k: 'faq', i: i, f: 'a', at: '常見問題第 ' + (i + 1) + ' 題的回答' }, f.a); }); return out;
+  }
+  var cell = function (c, text) { return c.k === 'body' ? { k: 'body', src: c.src, old: c.t, text: text } : c.k === 'faq' ? { k: 'faq', i: c.i, f: c.f, old: c.t, text: text } : { k: c.k, old: c.t, text: text }; };
+  // 「，。」「？。」疊在一起；「！？」是語氣，不算
+  var PUNCT = /(?:[，。、；：][ \u3000]*[，。、；：！？]|[！？]+[ \u3000]*[，。、；：])(?:[ \u3000]*[，。、；：！？])*/g;
+  function tidy(t) { return String(t || '').replace(PUNCT, function (m) { var x = m.replace(/[ \u3000]/g, ''); return /^。{3,}$/.test(x) ? '……' : (x.match(/[！？]+/) || [])[0] || (x.match(/。/) || x.match(/；/) || x.match(/：/) || x.match(/，/) || ['、'])[0]; }); }
+  // 留給大正補的地方，沒有關起來的【大正補、填空的底線也算
+  var HOLE = /【[^】\n]{0,30}(?:補|待)[^】\n]{0,200}】|【大正補|＿{2,}/g;
+  function holes(input) {
+    var out = []; cells(normalize(input)).forEach(function (c) { var m; HOLE.lastIndex = 0; while ((m = HOLE.exec(c.t))) out.push({ at: c.at, t: m[0], ask: m[0].replace(/^【(?:大正)?(?:待)?補?[：:，,\s]*|】$/g, '').replace(/^[＿\s]+$/, ''), cell: c, item: cell(c, unhole(c.t, m.index, m[0].length)) }); }); return out;
+  }
+  // 拿掉一處：自己一句（或在括號裡）就只拿掉它；夾在句子中間，整句都不完整了，就拿掉整句
+  function unhole(t, i, n) {
+    var a = t.slice(0, i), b = t.slice(i + n), w = a.match(/[（(]\s*$/), z = b.match(/^\s*[）)]/); if (w && z) return a.slice(0, w.index) + b.slice(z[0].length);
+    if (/(^|[。！？\n」』）])\s*$/.test(a) && /^\s*($|[。！？\n])/.test(b)) return (a.replace(/[ \t]+$/, '') + b.replace(/^[ \t]*[。！？]?/, '')).replace(/\n\s*[-*]?\s*$/, '').trim();
+    var x = a.match(/[^。！？\n]*$/)[0], y = b.replace(/【[^】\n]*】/g, function (h) { return new Array(h.length + 1).join('〇'); }).match(/^[^。！？\n]*[。！？]*[」』）]?/)[0], mark = (x.match(/^\s*(?:#{1,6}|[-*>]|\d+\.)\s+/) || [''])[0], rest = b.slice(y.length), head = a.slice(0, a.length - x.length);
+    return (head + (/^[ \t]*\S/.test(rest) ? mark : '') + rest).replace(/\n{2,}/g, '\n').replace(/^\n|\n$/g, '').trim();
+  }
+  // 打字或貼上時重複的字：「提醒他提醒他」「的的」「通常會先看通常我會看」、整句貼兩次。「是不是不」「一個一個」這種本來就疊的不算
+  var TWICE = /^(?:.不|一.|[很越].|.越|非常|真的|好好|慢慢|考慮|討論|研究|休息|了解|瞭解|認識|整理|觀察|練習|溝通|比較|商量|嘗試|準備|打扮|體會|感受|想想|看看|試試|哈哈|呵呵|謝謝|常常|天天|人人|種種|處處|時時|漸漸|剛剛)$/;
+  var ONCE = /([的了是會就也都把被讓跟我你他她它這那])\1/g, FINE = { 的: /目$|^的確/, 了: /^了解|[除為].$/, 是: /[但可還只總於]$|^是非/, 會: /[社機約聚誤體學宴大協工年都]$/, 就: /[成遷將]$/, 都: /[首古京故]$/, 把: /^把關/, 對: /^對方/ };
+  var ADV = /通常|常常|其實|可能|因為|所以|如果|雖然|但是|而且|然後|應該|大概|已經|建議|提醒/g;
+  function echoes(input) {
+    var ok = (input && input.passed) || {}, out = [], put = function (c, s, w, text) { var key = hash(s + '|' + w); if (!ok[key] && !out.some(function (x) { return x.key === key; })) out.push({ at: c.at, s: s.trim(), w: w, key: key, cell: c, item: text === null ? null : cell(c, text) }); };
+    cells(normalize(input)).forEach(function (c) {
+      var re = /[^。！？\n]+[。！？]?/g, m; while ((m = re.exec(c.t))) {
+        var s = m[0], at = m.index, x, hit = false, cut = function (from, n) { return c.t.slice(0, at + from) + c.t.slice(at + from + n); };
+        var A = /([\u4e00-\u9fff]{2,12})\1/g; while ((x = A.exec(s))) { var u = x[1]; if (TWICE.test(u) || /^.不$|^越|不不/.test(u) || (u.length === 2 && u[0] === u[1]) || /^.[不一越]$/.test(u)) { A.lastIndex = x.index + 1; continue; } put(c, s, x[0], cut(x.index, u.length)); hit = true; }
+        ONCE.lastIndex = 0; while ((x = ONCE.exec(s))) { var f = FINE[x[1]], l = s.slice(0, x.index), q = s.slice(x.index + 1); if (f && (f.test(l) || f.test(q) || f.test(l + x[1]))) continue; put(c, s, x[0], cut(x.index, 1)); hit = true; }
+        if (hit) continue;
+        s.split(/[，、；：「」『』（）]/).some(function (p) { var L = p.match(ADV) || [], d = L.filter(function (w, i) { return L.indexOf(w) < i; })[0]; if (!d || len(p) > 40) return false; put(c, s, d, null); return hit = true; }); if (hit) continue;
+        var h = plain(s).replace(/[^\u4e00-\u9fff]/g, ''); for (var i = 0; i + 16 <= h.length; i++) { var g = h.substr(i, 8); if (h.indexOf(g, i + 8) < 0) continue; while (h.indexOf(h.substr(i, g.length + 1), i + g.length + 1) >= 0 && i + 2 * g.length + 2 <= h.length) g = h.substr(i, g.length + 1); put(c, s, g, null); break; }
+      }
+    }); return out;
+  }
+  // 擠成一段的「•」，分成清單
+  var DOT = /[•●▪◦‧][ \t\u3000]*/g;
+  function unpack(t) {
+    if (/^(#|>|\||```)/.test(t) || (t.match(DOT) || []).length < 2) return t; var i = t.search(/[•●▪◦‧]/), head = t.slice(0, i).replace(/\s+$/, ''), L = t.slice(i).split(/[•●▪◦‧]/).map(function (x) { return x.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+    return (head ? head + '\n\n' : '') + L.map(function (x) { return '- ' + x; }).join('\n');
+  }
+  // 「今年、明年」換成年份。「」裡是別人講的話，不動；後面已經寫年份的也不動
+  function dated(t, y) { return String(t || '').replace(/「[^」]*」|『[^』]*』|(今年|明年|去年|後年|前年)(?!\s*[（(]?\s*20\d\d)/g, function (m, w, i, all) { return w ? (/[\u4e00-\u9fff]$/.test(all.slice(0, i)) ? ' ' : '') + (y + { 今年: 0, 明年: 1, 後年: 2, 去年: -1, 前年: -2 }[w]) + ' 年' : m; }); }
+  // 校正錯字看過哪些：一格一個記號，改到哪一格就只有那一格要再看
+  function pieces(input) { return cells(normalize(input)).filter(function (c) { return /[\u4e00-\u9fff]/.test(plain(c.t)); }).map(function (c) { return { at: c.at, k: c.k, n: c.k === 'body' ? c.src[0] + 1 : 0, key: hash(c.t.trim()) }; }); }
+
   /* ── 逐項檢查 ── level：must 上線前要修／should 建議 */
   function check(input, index) {
     var a = normalize(input), out = [], posts = (index && index.posts) || [], others = posts.filter(function (p) { return !self(a, p); });
@@ -139,11 +190,14 @@
     // 個資：草稿放在公開的 GitHub，這一項一定要擋
     var pii = [body, JSON.stringify(a.faq), a.description, a.title, a.keyword, a.tags.join('、'), a.imageAlt].join('\n').match(/09\d{2}[-\s]?\d{3}[-\s]?\d{3}|[\w.+-]+@[\w-]+\.[\w.]+|(?:19|20)\d{2}\s*[年/.-]\s*\d{1,2}\s*[月/.-]\s*\d{1,2}\s*日?\s*[^，。\n]{0,6}(?:時|生|點)|民國\s*\d{2,3}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日/);
     add('must', 'pii', !pii, '規範', '沒有看到電話、Email 或生辰', '看起來有個人資料「' + (pii ? pii[0].slice(0, 20) : '') + '」。草稿別人也看得到，請先拿掉');
-    var hole = places(a, /【[^】\n]{0,30}(?:補|待)[^】\n]{0,30}】/g);
+    var pt = places(a, PUNCT); add('must', 'punct', !pt.length, '規範', '標點沒有疊在一起', pt.length ? '有 ' + pt.length + ' 處標點疊在一起，第一個在' + pt[0].at + '：「' + pt[0].t + '」' : '');
+    var ec = echoes(input); add('must', 'echo', !ec.length, '規範', '沒有重複的字', ec.length ? '有 ' + ec.length + ' 句的字重複了，第一個在' + ec[0].at + '：「' + ec[0].w + '」' : '');
+    if (body.trim()) { var dt = blocks(body).filter(function (b) { return unpack(b) !== b; }); add('should', 'bullets', !dt.length, '規範', '列點有一項一行', '有 ' + dt.length + ' 段把列點擠在一起，例如「' + plain(dt[0] || '').trim().slice(0, 16) + '…」'); }
+    var hole = places(a, HOLE);
     add('must', 'hole', !hole.length, '規範', '沒有留空的地方', hole.length ? '還有 ' + hole.length + ' 個地方要你補，第一個在' + hole[0].at + '：「' + hole[0].t + '」' : '');
     var when = places(a, WHEN); add('should', 'when', !when.length, '規範', '沒有過一年就不對的字', when.length ? '有 ' + when.length + ' 處寫「' + when[0].t + '」，第一個在' + when[0].at + '，過一年就不對了' : '');
     // 圖片、常見問題
-    add('should', 'cover', a.image, '規範', '有封面', '還沒有封面（分享到 LINE、FB 會沒有圖）');
+    add('should', 'cover', true, '規範', a.image ? '有封面' : '沒有放封面也可以，分享時會用網站的預設圖', '');
     if (a.image) add('should', 'cover-alt', !badAlt(a.imageAlt), 'Google', '封面有說明', '封面還沒寫清楚在畫什麼');
     add('should', 'faq', a.faq.length >= 2 && a.faq.length <= 5, '規範', '常見問題有 ' + a.faq.length + ' 題', a.faq.length ? '常見問題 ' + a.faq.length + ' 題，建議 2～5 題' : '還沒有常見問題，可以放 2～5 題客人真的會問的');
     if (a.faq.length) {
@@ -195,9 +249,12 @@
     "words": "改成「比較容易」「傾向」「可以試著」。如果是在引用別人的話，就留著。",
     "ymyl": "在這一段後面加一句，例如「身體不舒服請先看醫師」。",
     "pii": "整段刪掉，或改成「一位客人」。",
-    "hole": "換成你的內容。用不到就整段刪掉。",
+    "punct": "留一個就好。問句留「？」，一句講完留「。」。",
+    "echo": "拿掉多的那個。本來就要這樣寫的，按「這樣沒錯」。",
+    "bullets": "一項一行，前面用清單的點。",
+    "hole": "講給 AI 整理，或直接拿掉。",
     "when": "改成實際的年份，例如 2027 年。",
-    "cover": "放一張橫的圖，分享出去才會有圖。",
+    "cover": "不放也可以。要放就用橫的圖。",
     "cover-alt": "用一句話寫出圖片在畫什麼。",
     "faq": "放客人真的問過你的問題，每題回答 2～4 句。",
     "faq-full": "把空著的問題或回答補上，用不到就刪掉那題。",
@@ -217,15 +274,15 @@
   // 7 條不用背：從文章裡把每一條該看的句子找出來，大正讀完按「有做到」。key 記住看過的內容，改到那幾句就要再看一次
   var ZW = /生年四化|流年四化|四化表|四化|化祿|化權|化科|化忌|自化|飛星|大限|流年盤|流年|流月|流日|小限|本命盤|三方四正|空宮|借星|雙星|對宮|身宮|來因宮|宮干|天干|地支|廟旺|入廟|落陷|主星|輔星|吉星|煞星|六吉|六煞|命宮|兄弟宮|夫妻宮|子女宮|財帛宮|疾厄宮|遷移宮|僕役宮|交友宮|官祿宮|田宅宮|福德宮|父母宮|紫微(?!斗數)|天機|太陽|武曲|天同|廉貞|天府|太陰|貪狼|巨門|天相|天梁|七殺|破軍|祿存|左輔|右弼|文昌|文曲|天魁|天鉞|擎羊|陀羅|火星|鈴星|地空|地劫|天馬|紅鸞|天喜/g;
   var ASK = { answer: '讀完這裡，標題的問題有答案了嗎？', lead: '每一句都有回答它上面的標題嗎？', promise: '標題說要講的，下面這些段落都有講到嗎？', unique: '這裡有寫出你在諮詢裡看到的情況嗎？', 'true': '這些都是真的嗎？', plain: '沒學過命理的人，看得懂這些詞嗎？', next: '讀者看完，知道可以先做哪一件事嗎？' };
-  // 每一條怎麼看、怎麼改。例子只示範寫法；fill 是可以放進稿紙的填空句，沒填完會被「沒有留空的地方」擋下來
+  // 每一條怎麼看、怎麼改。例子只示範寫法；qs 是問大正的問題，回答交給 AI 整理成一段（tellAsk），不放填空句
   var GUIDE = {
-    answer: { look: '只讀開頭兩段，就知道標題的答案。', fix: '把答案搬到最前面，背景往後放。', was: '2027 年快到了，很多人開始關心新的一年。', now: '看 2027 流年，先找化祿和化忌落在哪一宮。', fill: '如果你正在煩惱【大正補：讀者的處境】，可以先看【大正補：最重要的一個答案】。' },
+    answer: { look: '只讀開頭兩段，就知道標題的答案。', fix: '把答案搬到最前面，背景往後放。', was: '2027 年快到了，很多人開始關心新的一年。', now: '看 2027 流年，先找化祿和化忌落在哪一宮。', qs: ['來看這篇的人，通常在煩惱什麼？', '只能用一句話回答標題，你會怎麼說？'] },
     lead: { look: '只讀大標題和第一句，兩句接得起來。', fix: '第一句直接寫結論，理由放後面。', was: '財帛宮看什麼？講到錢，大家都很關心。', now: '財帛宮看什麼？看你怎麼賺錢、怎麼花錢。' },
     promise: { look: '標題說到的每件事，內文都找得到。', fix: '少了就補一段；不想講的，就從標題拿掉。', was: '標題寫「3 個重點」，內文只講了 2 個。', now: '補上第 3 個，或把標題改成「2 個重點」。' },
-    unique: { look: '有一段別人寫不出來，例如客人常問什麼、你怎麼看。', fix: '寫常見的情況就好，不要寫出是誰。', was: '每個人的狀況不同，要看整張命盤。', now: '很多人來問我＿＿。我通常會先看＿＿，再提醒他＿＿。', fill: '很多人來問我【大正補：客人常問的話】。我通常會先看【大正補：你先看哪裡】，再提醒他【大正補：你會怎麼提醒】。' },
+    unique: { look: '有一段別人寫不出來，例如客人常問什麼、你怎麼看。', fix: '寫常見的情況就好，不要寫出是誰。', was: '每個人的狀況不同，要看整張命盤。', now: '很多人來問我，夫妻宮有煞星是不是不好。我會先看是哪一顆，再看兩個人平常怎麼吵架。', qs: ['客人最常怎麼問你？', '你會怎麼回答？'] },
     'true': { look: '案例真的發生過，數字查得到，命理說法是你平常就這樣講。', fix: '不確定的就刪掉，或改成你平常的說法。', was: '八成的人這一年會換工作。', now: '這一年，你可能會比較想換工作。' },
     plain: { look: '沒學過命理的朋友，不用查就看得懂。', fix: '在名詞後面加括號，用十個字左右說明。', was: '先看財帛宮，再看田宅宮。', now: '先看財帛宮（怎麼賺錢、花錢），再看田宅宮（存不存得住錢）。' },
-    next: { look: '最後有一件今天就能做的事。', fix: '只留一件事，越具體越好。', was: '希望這篇對你有幫助。', now: '今天先打開命盤，找出化忌在哪一宮。', fill: '看完可以先做一件事：【大正補：讀者今天就能做的一件事】。' }
+    next: { look: '最後有一件今天就能做的事。', fix: '只留一件事，越具體越好。', was: '希望這篇對你有幫助。', now: '今天先打開命盤，找出化忌在哪一宮。', qs: ['看完這篇，你會叫讀者先做哪一件事？'] }
   };
   // 這個名詞自己有沒有被解釋到：後面接括號、「看的是」這類說法，或下一句用「它、這」接著講
   function told(w, s, next, only) { return new RegExp(w + '[」』]?\\s*(?:（|[^，。！？、；：]{0,8}(?:是指|指的是|代表|看的是|講的是|說的是|管的是|就是|意思是|是在看|看你))').test(s) || !!only && /^(?:它|這|也就是|意思|簡單說|白話)/.test(next || ''); }
@@ -243,7 +300,7 @@
   var WRAP = /整理|總結|結語|結論|重點|常見問題/;
   function hash(s) { var n = 5381; for (var i = 0; i < s.length; i++) n = (n * 33 ^ s.charCodeAt(i)) >>> 0; return n.toString(36); }
   // 檢查項目分組，讓大正一組一組看
-  var GROUPS = [['標題和摘要', /^(title|description)/], ['關鍵字', /^(keyword|kw-|stuffing)/], ['分類、網址和標籤', /^(slug|topic|tags)$/], ['內文結構', /^(h1|h2|skip|one-line|long|h-stuck|empty-h|dup-h)$/], ['內容和用詞', /^(own|filler|source|caiku|words|ymyl|hole|when)$/], ['連結', /^(inner|old-url|anchor|link-|cta|dead)/], ['圖片', /^(alt|cover)/], ['常見問題', /^faq/], ['隱私和隱藏文字', /^(pii|hidden)$/]];
+  var GROUPS = [['標題和摘要', /^(title|description)/], ['關鍵字', /^(keyword|kw-|stuffing)/], ['分類、網址和標籤', /^(slug|topic|tags)$/], ['內文結構', /^(h1|h2|skip|one-line|long|h-stuck|empty-h|dup-h|bullets)$/], ['內容和用詞', /^(punct|echo|own|filler|source|caiku|words|ymyl|hole|when)$/], ['連結', /^(inner|old-url|anchor|link-|cta|dead)/], ['圖片', /^(alt|cover)/], ['常見問題', /^faq/], ['隱私和隱藏文字', /^(pii|hidden)$/]];
   function grouped(list) { return GROUPS.map(function (g) { return { name: g[0], list: list.filter(function (x) { return g[1].test(x.id); }) }; }).filter(function (g) { return g.list.length; }); }
   // 發布之後要做的
   var AFTER = [
@@ -462,7 +519,7 @@
   function polish(input, only, kw, need, opt) {   // only：只改哪幾段（從 1 開始）；沒給就整篇。need：檢查出來還不符合的，請 AI 先改好。opt.tool：用連接交回；opt.slug：網址代稱還能改
     opt = opt || {}; var part = only && only.length, a = normalize(input), B = blocks(a.body), pe = peers(a.keyword, kw);
     return ['你是繁體中文編輯，幫我校正一篇紫微斗數的部落格文章。讀者大多第一次接觸命理。', '', '怎麼改：',
-      '- 錯字、標點、不通順的句子、太長或重複的句子、放在哪篇都成立的空話，直接改成更好讀的寫法。', '- 保留我的語氣。自稱「我」，稱呼讀者「你」。改得更白話，不要更正式，也不要加感嘆或客套話。',
+      '- 錯字、同音字、標點、重複的字、不通順的句子、太長或重複的句子、放在哪篇都成立的空話，直接改成更好讀的寫法。', '- 保留我的語氣。自稱「我」，稱呼讀者「你」。改得更白話，不要更正式，也不要加感嘆或客套話。',
       '- 意思不能變。不要新增案例、經驗、數字、出處或命理說法，也不要刪掉我的觀點。', '- 「注定」「一定會」這類說太滿的話，改得和緩一點。不用「財庫」，不寫開運改運。',
       '- 連結、網址、圖片、開頭的 # 和 -、** 粗體、【】裡的字，原樣留著。', '- 清單和引言每一項都要在，項數和順序不變。整段一起交回，不要只給改的那一項。', '- 標題改了要保留主要關鍵字，32 字以內。摘要 80～120 字，第一句回答標題。', '- 已經寫得好的不要動，也不要列出來。']
       .concat(part ? [] : ['- 「今年、明年」這種過一年就不對的字，看得出是哪一年就改成年份，看不出來就寫在 [建議]。', '- 下面這些你不要改，看到就寫在 [建議]：談到健康、法律或金錢卻沒有提醒找專業人員；判斷壽命或重大疾病；給投資建議；案例看得出是哪一個人。'])
@@ -554,10 +611,26 @@
     P[i].md = t.join('\n\n').replace(/^#{1,2}(\s)/gm, '###$1'); return P.map(function (x) { return [x.h ? '## ' + x.h : '', x.md].filter(Boolean).join('\n\n'); }).filter(Boolean).join('\n\n');
   }
   function questions(p) { return p.kind === 'open' ? ['客人通常怎麼問這件事？用他們的話講。', '只能用一句話回答的話，你會怎麼說？'] : p.kind === 'wrap' ? ['看完這篇，最想讓讀者記得哪幾件事？', '讀者可以先做哪一件事？'] : ['講到「' + p.h.replace(/[？?。]$/, '') + '」，你會先跟客人說什麼？', '你在諮詢裡看過什麼情況？不要講姓名和生辰。']; }
+  var SPOKEN = '- 我是用講的，會有同音錯字和重複的話，請一起改對，例如「四話」是「四化」。';
+  // 大正回答問題，AI 整理成一段。at：{ id } 是 7 條的哪一條，{ old, t } 是某一段裡的【大正補】
+  function tellAsk(input, at, qs, note, tool) {
+    var a = normalize(input), how = { answer: '寫成文章最開頭的一段，2～3 句。先從讀者的處境說起，再直接回答標題的問題。', unique: '寫成一段，3～4 句。先寫客人常問的話，再寫我怎麼回答。', next: '寫成文章最後的一段，1～2 句，只說一件讀者今天可以做的事。' }[at.id];
+    return ['請把我講的話，整理進部落格文章。我是紫微斗數諮詢師，讀者大多第一次接觸命理。', '', '文章標題：' + a.title, '', '怎麼寫：', '- ' + (how || '下面這一段有一個【】是空的。用我講的內容把它補完，整段順過一次，其他意思不要改，連結和網址照原樣留著。')]
+      .concat(['- 只用我講的內容，不要幫我加案例、經驗、數字、出處或命理說法。我講得少就寫短一點，不要留【】。', SPOKEN, '- 保留我的語氣，自稱「我」，稱呼讀者「你」。用繁體中文，白話，句子要完整通順。', '- 不說「注定」「一定會」，不用「財庫」，不寫開運改運，不判斷疾病、壽命和投資。', '- 看得出是哪位客人的細節都拿掉。'], how ? ['', '文章現在的內容，只用來避免重複：', a.body.slice(0, 6000)] : ['', '要補的那一段：', at.old, '', '空的是：' + at.t])
+      .concat(['', '問題：', qs.join('\n'), '', '我的回答：', note, '', tool ? '寫好用 send_draft 交回，markdown 只放這一段，不要放標題。' : '只給我這一段的內容，不要放標題，前後不要加別的話。']).join('\n');
+  }
+  // 放進文章：開頭放最前面，諮詢經驗放在最後一個大標題前面，結尾放最後（參考資料前面）。補空格的，換掉原本那一段；那一段改過了就回 null
+  function placeTold(body, at, md) {
+    var B = blocks(body), t = blocks(String(md || '').replace(/^\s*```\w*\n([\s\S]*?)\n```\s*$/, '$1')).filter(function (b) { return at.old || !/^#{1,6}\s[^\n]*$/.test(b); }), i, end, H; if (!t.length) return null;
+    if (at.old) { i = B.indexOf(at.old); if (i < 0) return null; B.splice.apply(B, [i, 1].concat(t)); return B.join('\n\n'); }
+    end = B.findIndex(function (b) { return /^#{2,4}\s*(參考|資料來源|來源|出處|延伸閱讀)/.test(b); }); if (end < 0) end = B.length; i = at.id === 'answer' ? 0 : end;
+    if (at.id === 'unique') { H = B.map(function (b, n) { return /^##\s/.test(b) && n < end ? n : -1; }).filter(function (n) { return n >= 0; }); if (H.length > 1 && H[H.length - 1] > 0) i = H[H.length - 1]; }
+    B.splice.apply(B, [i, 0].concat(t)); return B.join('\n\n');
+  }
   function partAsk(input, i, note, tool) {
     var a = normalize(input), P = parts(a.body), p = P[i], how = { open: '寫成文章的開頭，兩段左右。先從讀者的處境說起，再直接回答標題的問題。', mid: '寫成這個大標題底下的內容，2～4 段。第一句先回答標題，再說明。', wrap: '寫成文章最後的整理：3～5 點，用 - 開頭；最後加一句，告訴讀者看完可以先做什麼。' }[p.kind];
     return ['請把我講的話，整理成部落格文章的一段。我是紫微斗數諮詢師，讀者大多第一次接觸命理。', '', '文章標題：' + a.title, '主要關鍵字：' + (a.keyword || '（還沒填）'), '全部段落：' + P.map(function (x) { return x.h || '開頭'; }).join('／'), '這次只寫：' + (p.h || '開頭'), '', '怎麼寫：', '- ' + how,
-      '- 只用我講的內容。不要幫我編案例、經驗、數字、出處或命理說法。不夠的地方寫【大正補：缺什麼】。', '- 保留我的語氣，自稱「我」，稱呼讀者「你」。用繁體中文，白話，每段 2～4 句，不要一句一段。', '- 命理名詞第一次出現，用一句白話解釋。', '- 不說「注定」「一定會」，不用「財庫」，不寫開運改運，不判斷疾病、壽命和投資。', '- 看得出是哪位客人的細節都拿掉。']
+      '- 只用我講的內容。不要幫我編案例、經驗、數字、出處或命理說法。不夠的地方寫【大正補：缺什麼】。', '- 保留我的語氣，自稱「我」，稱呼讀者「你」。用繁體中文，白話，每段 2～4 句，不要一句一段。', SPOKEN, '- 命理名詞第一次出現，用一句白話解釋。', '- 不說「注定」「一定會」，不用「財庫」，不寫開運改運，不判斷疾病、壽命和投資。', '- 看得出是哪位客人的細節都拿掉。']
       .concat(p.done ? ['', '這段現在寫的，可以參考：', p.md] : [], i > 0 && P[i - 1].done ? ['', '前一段寫了這些，不要重複：', P[i - 1].md] : [], ['', '我講的話：', note, '', tool ? '寫好用 send_draft 交回，markdown 只放這一段，不要放標題。' : '只給我這一段的內容，用 Markdown，不要放標題，前後不要加別的話。']).join('\n');
   }
 
@@ -572,5 +645,5 @@
       .concat(ov.length ? ['', '我已經寫過這些，角度要不同，內文可以連過去：'].concat(ov.map(function (o) { return '- [' + o.title + '](' + o.url + ')'; })) : [], li.length ? ['', '內文請自然連到其中 1～2 篇：'].concat(li.map(function (l) { return '- [' + l.title + '](' + l.url + ')'; })) : [],
         tool ? ['', '寫好用 new_draft 交，欄位分開填：title（32 字以內）、keyword、description（80～120 字，直接回答標題）、slug、tags（3～6 個）、markdown（只放內文）、faq（2～5 題）、notes（要我補或確認的）。', '交完會告訴你工作台檢查出哪幾項沒過。改好後用同一個 draft_id 整篇再交一次，最多改兩次。'] : ['', '最後請用 Markdown 給我：標題（32 字以內）、摘要（80～120 字）、內文、2～5 題常見問題。']).join('\n');
   }
-  return { stuck: stuck, needs: needs, ruleLine: ruleLine, spot: spot, WHEN: WHEN, parts: parts, putPart: putPart, questions: questions, partAsk: partAsk, read: read, GUIDE: GUIDE, grouped: grouped, WRAP: WRAP, mild: mild, TOPIC: TOPIC, RULES: RULES, polish: polish, parsePolish: parsePolish, matchPolish: matchPolish, applyPolish: applyPolish, blocks: blocks, diff: diff, peers: peers, first: first, AFTER: AFTER, badAlt: badAlt, FILLER: FILLER, CLAIM: CLAIM, ALONE: ALONE, CTA: CTA, HOW: HOW, check: check, hot: hot, hotList: hotList, overlap: overlap, linkIdeas: linkIdeas, series: series, seriesOf: seriesOf, gaps: gaps, covered: covered, next: next, newUrl: newUrl, heat: heat, shorter: shorter, brief: brief, recent: recent, season: season, seriesIssues: seriesIssues, suggestSlug: suggestSlug, guessSub: guessSub, parseImport: parseImport, normalize: normalize, norm: norm, terms: terms };
+  return { PUNCT: PUNCT, HOLE: HOLE, tidy: tidy, holes: holes, echoes: echoes, unpack: unpack, dated: dated, pieces: pieces, cells: cells, cell: cell, tellAsk: tellAsk, placeTold: placeTold, hash: hash, stuck: stuck, needs: needs, ruleLine: ruleLine, spot: spot, WHEN: WHEN, parts: parts, putPart: putPart, questions: questions, partAsk: partAsk, read: read, GUIDE: GUIDE, grouped: grouped, WRAP: WRAP, mild: mild, TOPIC: TOPIC, RULES: RULES, polish: polish, parsePolish: parsePolish, matchPolish: matchPolish, applyPolish: applyPolish, blocks: blocks, diff: diff, peers: peers, first: first, AFTER: AFTER, badAlt: badAlt, FILLER: FILLER, CLAIM: CLAIM, ALONE: ALONE, CTA: CTA, HOW: HOW, check: check, hot: hot, hotList: hotList, overlap: overlap, linkIdeas: linkIdeas, series: series, seriesOf: seriesOf, gaps: gaps, covered: covered, next: next, newUrl: newUrl, heat: heat, shorter: shorter, brief: brief, recent: recent, season: season, seriesIssues: seriesIssues, suggestSlug: suggestSlug, guessSub: guessSub, parseImport: parseImport, normalize: normalize, norm: norm, terms: terms };
 });
