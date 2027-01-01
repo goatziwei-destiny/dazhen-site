@@ -148,7 +148,8 @@
   </div>
 </div>
 
-{{ with .Params.image }}
+{{/* hideCover: true → 封面只用在文章列表和分享圖，內文最上面不放 */}}
+{{ with and (not .Params.hideCover) .Params.image }}
 <div style="max-width:800px;margin:0 auto;padding:40px 24px 0;">
   {{ $pic := partial "pic.html" (dict "src" . "ws" (slice 480 760 1200)) }}<img src="{{ $pic.src }}"{{ $pic.attrs }} sizes="(max-width:800px) 62vw, 752px" alt="{{ with $.Params.imageAlt }}{{ . }}{{ else }}{{ $.Title }}{{ end }}" fetchpriority="high" style="border-radius:12px;width:100%;height:auto;display:block;">
 </div>
