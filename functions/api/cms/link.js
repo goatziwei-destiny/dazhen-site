@@ -11,7 +11,7 @@ export async function onRequestPost({ request, env }) {
     if (d.do === 'status') return json(200, { apps: await apps() });
     if (d.do === 'send') {
       if (!/^(polish|write)$/.test(d.kind) || typeof d.text !== 'string' || !d.text.trim()) return json(400, { error: 'bad' }); if (d.text.length > 100000) return json(413, { error: 'long' });
-      const id = rand(); await db.put('job:' + id, { kind: d.kind, title: typeof d.title === 'string' ? d.title.trim().slice(0, 200) : '', text: d.text, at: now(), ...(d.full === true ? { full: true } : {}) }, DAY); await db.put('last', { id }, DAY); return json(200, { id });
+      const id = rand(); await db.put('job:' + id, { kind: d.kind, title: typeof d.title === 'string' ? d.title.trim().slice(0, 200) : '', text: d.text, at: now(), ...(d.full === true ? { full: true } : {}), ...(d.reader === true ? { reader: true } : {}) }, DAY); await db.put('last', { id }, DAY); return json(200, { id });
     }
     // 自動備份：每份稿有版本號 rev。拿著舊版本來存就不收（clash），免得兩台電腦互相蓋掉
     if (d.do === 'docs') {

@@ -62,7 +62,7 @@ assert.equal(C.RULES.length, 7); assert.equal(C.AFTER.length, 3);
   '7 條規則在提示詞、規範和 AI 檢查裡': () => {
     const a = { title: '夫妻宮怎麼看', description: '摘要文字', body: '內文文字', faq: [{ q: '問一', a: '答一' }], seo: { keyword: '夫妻宮' } }, b = C.brief(a, index, {}), f = C.polish(a), g = fs.readFileSync(path.join(__dirname, '../docs/writing-guide.md'), 'utf8');
     C.RULES.forEach((r) => { const m = r[1].replace('寫你在', '寫我在'); assert(b.includes(m), r[0]); assert(f.includes(m), r[0]); assert(g.includes(r[1].replace(/寫你|你在/g, (m) => m.replace('你', '大正')).replace(/。$/, '')), '規範 ' + r[0]); });
-    assert(b.includes('【大正補：你在諮詢裡看過什麼情況？】') && b.includes('【大正補：讀者看完可以先做什麼？】')); ['夫妻宮怎麼看', '摘要文字', '內文文字', '問一', '答一', '第 5 條你沒辦法判斷真假'].forEach((x) => assert(f.includes(x), x));
+    assert(b.includes('【大正補：客人最常誤會的是什麼？】') && b.includes('【大正補：讀者看完可以先做什麼？】')); ['夫妻宮怎麼看', '摘要文字', '內文文字', '問一', '答一', '第 5 條你沒辦法判斷真假'].forEach((x) => assert(f.includes(x), x));
   },
   '從要求建立索引那天算 4 週': () => {
     const s = 'how-to-read-wealth-in-chart', go = (m, i, d) => P.advise({ pages: [], prev: [], queries: [] }, index, d || '2026-12-23', m, i).rows.find((r) => r.slug === s);
@@ -99,6 +99,20 @@ assert.equal(C.RULES.length, 7); assert.equal(C.AFTER.length, 3);
   'AI 校正：7 條逐條回報': () => {
     const a = { title: '題', body: '內文', faq: [{ q: '問', a: '答' }] }, p = C.polish(a), t = C.polish(a, [], null, ['缺一'], { tool: true }); assert(/每一條都要回報/.test(p) && /\[7條\]/.test(p) && /\[答1\]/.test(p)); assert(/rules/.test(t) && /faq/.test(t) && /- 缺一/.test(t)); const one = C.polish(a, [1], null, ['缺一']); assert(!/7條|缺一|\[問1\]\n改/.test(one) && /只看，不用改/.test(one)); assert(!/rules/.test(C.polish(a, [1], null, null, { tool: true })));
     const r = C.matchPolish(a, C.parsePolish('[答1]\n新的答\n原因：順\n\n[7條]\n1. 有做到\n2. 要改：第 3 段\n沒有先回答\n第 5 條：要你確認，例子\n\n[建議]\n- 補例子')); assert.deepEqual(r.items.map((x) => x.k), ['a1']); assert.deepEqual(r.tips, ['補例子']); assert.deepEqual(r.rules.map((x) => x.s), ['ok', 'fix', '', '', 'ask', '', '']); assert.equal(r.rules[1].t, '第 3 段 沒有先回答'); assert.equal(C.ruleLine('第 1 段缺例子'), null); assert.equal(C.ruleLine('2027 年要確認'), null);
+  },
+  '寫稿前問對問題': () => {
+    [C.brief({ title: '夫妻宮怎麼看', seo: { keyword: '夫妻宮' } }, index, {}, kw), C.brief({ title: '夫妻宮怎麼看', seo: { keyword: '夫妻宮' } }, index, {}, kw, true)].forEach((b) => { C.ASKS.forEach((q) => assert(b.includes(q), q)); assert(/已經有答案的不要問/.test(b) && /最多 5 處/.test(b)); }); assert.equal(C.ASKS.length, 5);
+  },
+  '當客人讀一遍和小問題': () => {
+    const a = { title: '夫妻宮怎麼看', body: '開頭先說。\n\n## 一\n\n想改善感情，現在就預約。這裡講宮位。\n\n## 整理\n\n最後一段。', faq: [], seo: { keyword: '夫妻宮' } }, p = C.polish(a), t = C.polish(a, [], null, [], { tool: true });
+    assert(/當客人讀一遍/.test(p) && /猜 8 個/.test(p) && /\[客人\]/.test(p) && /\[小問題\]/.test(p) && /「夫妻宮」/.test(p)); assert(/reader/.test(t) && /questions/.test(t)); assert(!/當客人讀/.test(C.polish(a, [1])) && !/當客人讀|\[客人\]/.test(C.polish({ ...a, quiet: 1 })) && !/questions/.test(C.polish({ ...a, quiet: 1 }, [], null, [], { tool: true })));
+    assert.deepEqual(C.lookLine('- 像廣告：「現在就預約」｜太急'), { t: 'ad', text: '現在就預約', why: '太急' }); assert.equal(C.lookLine('第 3 段缺例子'), null); assert.equal(C.lookLine('問題｜不知道｜3'), null);
+    const r = C.matchPolish(a, C.parsePolish('[7條]\n1. 有做到\n\n[客人]\n- 像廣告：想改善感情，現在就預約。｜太急\n- 誰都能說：文章裡沒有的句子｜x\n- 沒答到：要先看哪裡？\n\n[小問題]\n- 空宮怎麼辦？｜沒有｜3｜補：空宮可以先看對宮。\n- 會離婚嗎？｜只提到｜第 4 段｜問我：你怎麼跟客人說？\n- 要看大限嗎？｜沒有｜99｜補：我看過很多客人都這樣。\n- 是什麼？｜有回答｜1\n\n[建議]\n- 補例子'), true, []), L = r.look;
+    assert.deepEqual(r.tips, ['補例子']); assert.equal(L.ad.length, 1); assert.equal(L.any.length, 0, '文章裡沒有的句子不列'); assert.equal(L.left[0].text, '要先看哪裡？'); assert.deepEqual(L.Q.map((q) => q.s), ['no', 'some', 'no', 'yes']); assert.equal(L.Q[0].add, '空宮可以先看對宮。'); assert.equal(L.Q[1].ask, '你怎麼跟客人說？'); assert(!L.Q[2].add && L.Q[2].n === 0, '編的經驗不能選'); assert.equal(r.items.length, 0, '不會自己改文章');
+    const put = (x, q, o) => C.applyPolish(x, [{ k: 'add', old: q.old, nth: q.nth, of: q.of, text: q.add, ...o }]); let y = put(a, L.Q[0]); assert.equal(C.blocks(y.body)[3], '空宮可以先看對宮。'); assert.equal(C.blocks(y.body).length, C.blocks(a.body).length + 1);
+    const moved = { ...a, body: a.body.replace('這裡講宮位', '改過了') }; assert.equal(put(moved, L.Q[0]).miss, 1); y = put(moved, L.Q[0], { any: 1 }); assert.equal(C.blocks(y.body).indexOf('空宮可以先看對宮。'), C.blocks(y.body).indexOf('## 整理') - 1);
+    ['有位客人這樣問我。', '你注定會遇到。', '看[這篇](/a)。', '第一段\n\n第二段', '【大正補：x】', '## 標題', ''].forEach((x) => assert(!C.goodAdd(x), x)); assert(C.goodAdd('空宮可以先看對宮，再看三方四正。'));
+    assert.equal(C.matchPolish(a, { items: [], tips: [], rules: [] }, true, []).look.n, 0, '舊的回覆沒有這兩件事也能用'); assert.equal(C.matchPolish(a, { items: [], tips: [], rules: [], look: L.ad }, true, [1]).look.n, 0);
   },
   '留空和年份，常見問題也要查': () => {
     const go = (o, id) => C.check({ title: '題', body: '內文', ...o }, null).find((x) => x.id === id), faq = [{ q: '問', a: '答' }, { q: '今年呢', a: '【大正補：確認四化】' }]; assert(!go({ faq }, 'hole').ok && /第 2 題的回答/.test(go({ faq }, 'hole').text)); assert.equal(go({ faq }, 'hole').level, 'must'); assert(/第 2 題的問題/.test(go({ faq }, 'when').text) && go({ faq }, 'when').level === 'should'); assert(go({ faq: faq.slice(0, 1) }, 'hole').ok && go({ body: '2027 年' }, 'when').ok); assert(!go({ title: '【大正補：題】' }, 'hole').ok);
