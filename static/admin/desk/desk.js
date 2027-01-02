@@ -372,7 +372,7 @@
   // 帶我寫：先放好架構，一次一段
   function ledWrite(title, keyword) { pick(title, keyword); if (plan) startLed(); }
   function startLed() { useDoc(); say('架構放好了，從開頭開始，一次寫一段。'); }
-  function demoDraft(n, t) { var d = blank(); Object.assign(d, { demo: true, title: '（示範）' + t, keyword: t.replace(/怎麼看.*$/, ''), description: '（示範）這裡會是 AI 寫好的摘要。', body: '（示範）開頭兩段先回答標題的問題。\n\n## 先看哪裡\n\n（示範）每個大標題底下都會有內容。【大正補：客人最常怎麼問這件事？】\n\n【大正補：你在諮詢裡看過什麼情況？】\n\n## 整理一下\n\n- （示範）重點一\n- （示範）重點二', at: Date.now(), dirty: true, ai: { by: n, at: Date.now(), notes: ['（示範）用了你 Threads 的兩則貼文。', '（示範）四化請照你的說法確認。'], seen: false } }); DB.docs[d.id] = d; persist(); left(); start(); arrived([d]); }
+  function demoDraft(n, t) { var d = blank(); Object.assign(d, { demo: true, title: '（示範）' + t, keyword: t.replace(/怎麼看.*$/, ''), description: '（示範）這裡會是 AI 寫好的摘要。', body: '（示範）開頭兩段先回答標題的問題。\n\n## 先看哪裡\n\n（示範）每個大標題底下都會有內容。【大正補：客人最常誤會的是什麼？】\n\n【大正補：你看盤時第一眼先看哪裡？為什麼？】\n\n## 整理一下\n\n- （示範）重點一\n- （示範）重點二', at: Date.now(), dirty: true, ai: { by: n, at: Date.now(), notes: ['（示範）用了你 Threads 的兩則貼文。', '（示範）四化請照你的說法確認。'], seen: false } }); DB.docs[d.id] = d; persist(); left(); start(); arrived([d]); }
 
   // 近 30 天排行：每一列都說你寫了沒、下一步按什麼
   function hotTop(HL) {
